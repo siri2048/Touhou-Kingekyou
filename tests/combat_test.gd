@@ -86,6 +86,7 @@ func _run() -> void:
 	_test_enemy_base()
 	await _test_hitstop_and_shake()
 	await _test_attack_buffer()
+	await _test_dash_directions()
 	await _test_dash_claims_strike()
 	await _test_dash_windows()
 	await _test_thrust()
@@ -507,6 +508,50 @@ func _test_attack_buffer() -> void:
 	attack.get_parent().queue_free()
 
 
+func _test_dash_directions() -> void:
+	# The dash is four-way: left/right beats up/down, up/down beats the facing
+	# direction, and no combination may ever produce a diagonal (a diagonal aimed
+	# into the floor is what used to slide along the ground).
+	var probe := fresh_combat()
+	var actor := probe.get_parent() as CharacterBody2D
+	var sprite := actor.get_node("Sprite") as Sprite2D
+	sprite.flip_h = false
+	var cases := [
+		{"keys": ["move_right"], "expect": Vector2.RIGHT, "why": "right dashes right"},
+		{"keys": ["move_left"], "expect": Vector2.LEFT, "why": "left dashes left"},
+		{"keys": ["move_up"], "expect": Vector2.UP, "why": "up alone dashes up"},
+		{"keys": ["move_down"], "expect": Vector2.DOWN, "why": "down alone dashes down"},
+		{"keys": ["move_left", "move_up"], "expect": Vector2.LEFT, "why": "left beats up"},
+		{"keys": ["move_right", "move_down"], "expect": Vector2.RIGHT, "why": "right beats down"},
+		{"keys": ["move_right", "move_up"], "expect": Vector2.RIGHT, "why": "right beats up-right"},
+	]
+	for entry in cases:
+		for key in entry["keys"]:
+			Input.action_press(key)
+		var dir: Vector2 = actor._get_dash_direction()
+		for key in entry["keys"]:
+			Input.action_release(key)
+		check(dir == entry["expect"], entry["why"])
+		check(dir.x == 0.0 or dir.y == 0.0, "no diagonal dash for %s" % str(entry["keys"]))
+	# flip_h = true is "facing right" here, the same convention player.gd uses.
+	sprite.flip_h = false
+	check(actor._get_dash_direction() == Vector2.LEFT, "no input dashes where the sprite faces (left)")
+	sprite.flip_h = true
+	check(actor._get_dash_direction() == Vector2.RIGHT, "no input dashes where the sprite faces (right)")
+	sprite.flip_h = false
+	Input.action_press("jump")
+	check(actor._get_dash_direction() == Vector2.UP, "jump alone still aims the dash up")
+	Input.action_press("move_right")
+	check(actor._get_dash_direction() == Vector2.RIGHT,
+		"a held side key keeps the dash horizontal even while jump is down")
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	check(not Input.is_action_pressed("jump") and not Input.is_action_pressed("move_right"),
+		"dash direction probes release their input")
+	probe.get_parent().queue_free()
+	await process_frame
+
+
 func _test_dash_claims_strike() -> void:
 	# Attack and dash pressed together: the dash takes the strike as a thrust and
 	# no slash is ever created.
@@ -690,6 +735,7 @@ func _test_thrust_length() -> void:
 	var late_thrust := late_actor.get_node("DashThrust") as DashThrust
 	var late_start := Vector2(600, -100)
 	late_actor.position = late_start
+	late_thrust.length_per_dash = 1.0
 	start_dash(late_actor, Vector2.RIGHT)
 	late_actor.position = late_start + Vector2.RIGHT * 30.0
 	late_thrust.request_attack()

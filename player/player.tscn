@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://d13rec2t2wiuk" path="res://player/player.gd" id="1_rkbax"]
 [ext_resource type="PackedScene" uid="uid://p02wx445grno" path="res://player/basic_attack.tscn" id="3_attack"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="4_hurtbox"]
-[ext_resource type="PackedScene" path="res://player/dash_thrust.tscn" id="5_thrust"]
+[ext_resource type="PackedScene" uid="uid://vgk6nbhqtqir" path="res://player/dash_thrust.tscn" id="5_thrust"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g4v7s"]
 size = Vector2(16, 56)

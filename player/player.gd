@@ -13,8 +13,8 @@ signal dash_started(direction: Vector2)
 #    * FORGIVENESS: coyote time and a jump buffer, so near-misses still jump
 #    * JUMP FEEL: variable height, a heavier fall, and a floaty apex
 #    * DOUBLE JUMP: an extra mid-air jump, refilled on the floor
-#    * AIR DASH: a short fixed-speed burst in any of 8 directions, gated by a
-#                cooldown and one per airtime
+#    * AIR DASH: a short fixed-speed burst along one of the four axes (sideways
+#                wins over vertical), gated by a cooldown and one per airtime
 #    * WALL SLIDE: hug a wall in the air to slow your fall
 #    * WALL JUMP: kick off the wall (up and away), briefly locking steering so the
 #                 push reads as deliberate, and refreshing the dash and air jump so
@@ -179,10 +179,10 @@ func _handle_jump(delta):
 		coyote_timer = max(coyote_timer - delta, 0.0)
 
 	# The jump key also aims a dash upward, so jump + dash must not also spend a
-	# jump. This only applies when the dash would really fire - if it is on
-	# cooldown or already used up, the press still has to jump.
+	# jump. Asked of _get_dash_direction() rather than of the keys, because a
+	# held left/right makes the dash horizontal even while jump is down.
 	var aiming_up_dash = Input.is_action_just_pressed("dash") and _can_dash() \
-		and (Input.is_action_pressed("jump") or Input.is_action_pressed("move_up"))
+		and _get_dash_direction().y < 0.0
 	if Input.is_action_just_pressed("jump") and not aiming_up_dash:
 		jump_buffer_timer = jump_buffer
 	else:
@@ -251,8 +251,8 @@ func _tick_dash(delta):
 		dash_cooldown_timer -= delta
 	if is_dashing:
 		dash_timer -= delta
-		# dash_dir is a unit vector, so a diagonal dash covers the same distance
-		# as a straight one - it just splits the speed between both axes.
+		# dash_dir is axis-aligned, so a dash is exactly one speed on one axis and
+		# never leaves a sideways component to slide on after landing.
 		velocity = dash_dir * dash_speed
 		if dash_timer <= 0.0:
 			is_dashing = false
@@ -271,37 +271,33 @@ func _end_dash():
 		velocity.y = 0.0
 
 
-# The 8 dash directions, indexed by 45-degree sector starting from "right" and
-# going clockwise on screen (+Y is down). A lookup table instead of
-# Vector2.from_angle keeps the axes exactly 0 / +-1, so a straight up or down
-# dash never picks up a stray sideways speed from float rounding. The diagonals
-# are unit vectors (1/sqrt(2) = 0.70710678), so every dash covers the same
-# distance whichever way it points.
-const DASH_DIRECTIONS: Array[Vector2] = [
-	Vector2(1, 0),
-	Vector2(0.70710678, 0.70710678),
-	Vector2(0, 1),
-	Vector2(-0.70710678, 0.70710678),
-	Vector2(-1, 0),
-	Vector2(-0.70710678, -0.70710678),
-	Vector2(0, -1),
-	Vector2(0.70710678, -0.70710678),
-]
+# Whether a horizontal move key is held. Horizontal wins over vertical, so this
+# is also what decides that a dash is going sideways rather than up or down.
+func _has_sideways_input() -> bool:
+	return Input.is_action_pressed("move_left") or Input.is_action_pressed("move_right")
 
-# The direction a dash should go: the held direction snapped to the nearest 45
-# degrees (so a stick or a slightly-off key press still gives a clean 8-way
-# dash), or the way you are facing when nothing is held. The jump key counts as
-# "up" here, so jump + dash aims upward just like up + dash does.
+
+# The direction a dash should go. Four axes only, in this priority order:
+#
+#   1. left / right held            -> dash that way, even if up or down is held
+#   2. up / down held (or jump)     -> dash that way
+#   3. nothing held                 -> dash the way you are facing
+#
+# Diagonal dashes are deliberately gone: a diagonal aimed into the floor used to
+# keep its sideways speed after landing, which read as sliding along the ground
+# instead of as a dash. Axis-aligned dashes are exactly unit vectors, so a
+# straight up or down dash never picks up a stray sideways speed from rounding.
 func _get_dash_direction() -> Vector2:
-	var input_vector = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if Input.is_action_pressed("jump"):
-		input_vector.y -= 1.0
-	if input_vector.length() < 0.3:
-		return Vector2(1.0 if animated_sprite.flip_h else -1.0, 0.0)
-	# get_vector already applies the deadzone; rounding the angle to a 45-degree
-	# sector is what turns "somewhere up-right" into exactly one of the 8.
-	var sector = roundi(input_vector.angle() / (PI / 4.0))
-	return DASH_DIRECTIONS[posmod(sector, 8)]
+	if _has_sideways_input():
+		return Vector2(1.0 if Input.is_action_pressed("move_right") else -1.0, 0.0)
+	# Jump counts as "up", so jump + dash still aims the dash upward.
+	if Input.is_action_pressed("jump") or Input.is_action_pressed("move_up"):
+		return Vector2(0.0, -1.0)
+	if Input.is_action_pressed("move_down"):
+		return Vector2(0.0, 1.0)
+	# flip_h = true means "facing right" in this project, the same convention
+	# _handle_horizontal() and BasicAttack use.
+	return Vector2(1.0 if animated_sprite.flip_h else -1.0, 0.0)
 
 
 # How long the current dash has been running. INF when no dash is active, so a
