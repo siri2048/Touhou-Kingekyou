@@ -377,6 +377,13 @@ func _try_start_dash():
 	if dash_dir.x != 0.0:
 		animated_sprite.flip_h = dash_dir.x > 0.0
 	dash_started.emit(dash_dir)
+	# Exhaust. The air-wave rings belong to every dash; the particle jet and the
+	# perpendicular streaks only to a plain dash, because a dash attack already
+	# fills that space with its beam.
+	var jet := get_node_or_null("DashJet") as DashJet
+	if jet != null:
+		var thrust := get_node_or_null("DashThrust") as DashThrust
+		jet.fire(dash_dir, thrust == null or not thrust.active)
 	# Impact juice. The freeze is short and the camera is shoved along the dash
 	# axis only, so it reads as "the dash went that way" rather than as jitter.
 	if juice != null:

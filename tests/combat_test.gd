@@ -87,6 +87,7 @@ func _run() -> void:
 	await _test_hitstop_and_shake()
 	await _test_dash_juice()
 	await _test_dash_thrust_through_hitstop()
+	await _test_dash_jet()
 	await _test_afterimages()
 	await _test_attack_buffer()
 	await _test_dash_directions()
@@ -565,6 +566,71 @@ func _test_dash_thrust_through_hitstop() -> void:
 	await physics_frame
 	juice.hitstop_enabled = false
 	juice.screen_shake_enabled = false
+
+
+func _test_dash_jet() -> void:
+	# Air waves belong to every dash; the particle jet and the perpendicular
+	# streaks only to a plain dash, because a dash attack already has its beam.
+	var jet := player.get_node("DashJet") as DashJet
+	player.position = Vector2(800, -100)
+	jet.fire(Vector2.RIGHT, true)
+	check(jet._rings.size() == 3, "a dash spawns three air-wave rings")
+	check(jet._particles != null and jet._bars != null,
+		"a plain dash adds the jet particles and the perpendicular streaks")
+	check(is_instance_valid(jet._root) and jet._root.get_parent() == world,
+		"the exhaust lives in the world, not under the player")
+	check(is_zero_approx(jet._root.rotation), "the rings line up with a horizontal dash")
+	var first := jet._rings[0]
+	var start_radius := first.scale.x
+	jet._time = 0.0
+	jet._process(0.02)
+	check(first.visible and not jet._rings[2].visible,
+		"the three rings are staggered, not fired together")
+	jet._process(0.1)
+	check(first.scale.x > start_radius, "the ring grows from small to large")
+	check(first.position.x < 0.0, "the ring drifts opposite the dash")
+	# The speed spread is what separates the three rings into a fan.
+	jet._finish()
+	await process_frame
+
+	# A ring is born where the character is at that moment, not at the dash origin.
+	player.position = Vector2(800, -100)
+	jet.fire(Vector2.RIGHT, true)
+	jet._process(0.02)
+	var first_born := jet._rings[0].position.x
+	player.position += Vector2.RIGHT * 60.0
+	jet._process(0.09)
+	check(jet._rings[2].position.x > first_born + 20.0,
+		"each ring is emitted at the character's current position")
+	jet._finish()
+	await process_frame
+
+	var original_spread := jet.ring_speed_spread
+	jet.ring_speed_spread = 0.0
+	jet.fire(Vector2.RIGHT, true)
+	jet._process(0.15)
+	var flat_x := jet._rings[2].position.x
+	jet._finish()
+	await process_frame
+
+	jet.ring_speed_spread = 0.7
+	jet.fire(Vector2.RIGHT, true)
+	jet._process(0.15)
+	var spread_x := jet._rings[2].position.x
+	check(spread_x < flat_x - 1.0,
+		"the speed spread pushes the later rings further behind")
+	jet._finish()
+	jet.ring_speed_spread = original_spread
+	await process_frame
+
+	jet.fire(Vector2.UP, false)
+	check(jet._rings.size() == 3, "a dash attack still gets the air waves")
+	check(jet._particles == null and jet._bars == null,
+		"a dash attack skips the jet that would fight its beam")
+	check(is_equal_approx(jet._root.rotation, -PI / 2.0), "a vertical dash turns the rings upright")
+	jet._finish()
+	await process_frame
+	check(not is_instance_valid(jet._root), "the exhaust cleans itself up")
 
 
 func _test_afterimages() -> void:

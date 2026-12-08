@@ -5,7 +5,8 @@
 [ext_resource type="PackedScene" uid="uid://p02wx445grno" path="res://player/basic_attack.tscn" id="3_attack"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="4_hurtbox"]
 [ext_resource type="PackedScene" uid="uid://vgk6nbhqtqir" path="res://player/dash_thrust.tscn" id="5_thrust"]
-[ext_resource type="Script" path="res://player/afterimage_trail.gd" id="6_trail"]
+[ext_resource type="Script" uid="uid://lp46astk1l0i" path="res://player/afterimage_trail.gd" id="6_trail"]
+[ext_resource type="Script" uid="uid://brhi2o2rthuwc" path="res://player/dash_jet.gd" id="7_jet"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g4v7s"]
 size = Vector2(16, 56)
@@ -47,5 +48,8 @@ shape = SubResource("RectangleShape2D_g4v7s")
 
 [node name="DashThrust" parent="." unique_id=12739242 instance=ExtResource("5_thrust")]
 
-[node name="AfterimageTrail" type="Node2D" parent="."]
+[node name="AfterimageTrail" type="Node2D" parent="." unique_id=432355968]
 script = ExtResource("6_trail")
+
+[node name="DashJet" type="Node2D" parent="." unique_id=124465494]
+script = ExtResource("7_jet")

@@ -34,6 +34,29 @@
 
 `Juice.shake(intensity, duration, direction)`：传方向时相机只沿该轴做单轴正弦位移，不传则保持原来的双轴抖动（命中震屏仍用后者）。
 
+**冲刺喷气**（`Player → DashJet`，脚本 `player/dash_jet.gd`）：起手时在冲刺起点建立坐标系并沿冲刺方向旋转，三层气波**各自在自己的延迟到点时出现在角色当时的位置**（不是统一从起手点冒出），所以冲刺越快、三层拉得越开，形成层次。
+
+| 层 | 冲刺 | 冲刺攻击 | 说明 |
+| --- | --- | --- | --- |
+| 三层椭圆气波 | ✓ | ✓ | `dash_ring.gdshader`。细椭圆环从 7 px 涨到 30 px，沿**冲刺反方向**漂移，位移用 `1-(1-t)^2.6` 缓出（先快后慢）；每层生成本身所在位置作为锚点，之后不再跟随角色 |
+| 反向蓝色粒子 | ✓ | ✗ | 复用 `common/sweep_particles.tscn`，速度朝冲刺反方向 150–320 px/s，发射点在角色当前位置 |
+| 垂直短竖线 | ✓ | ✗ | `dash_bar.gdshader`。细长竖条沿冲刺反方向掠过并收缩、淡出，跟随角色拖尾 |
+
+冲刺攻击不再叠这两层，因为它自己的前刺刀光已经占满了那片空间。
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| Air Wave / Ring Duration | 0.3 | 单层气波存活时间 |
+| Ring Start / End Radius | 7 / 30 | 气波的起止半径（像素） |
+| Ring Drift | 24 | 每层沿反方向漂移的距离 |
+| Ring Delay | 0.045 | 三层之间的错开间隔 |
+| Ring Speed Spread | 0.35 | **三层速度差**：第 i 层在同一时间内漂移 `Ring Drift × (1 + i × 本值)`。0 = 三层同速叠在一起；0.7 左右会散成明显的扇形 |
+| Dash Jet / Bar Interval | 0.022 | 竖线生成间隔 |
+| Bar Length / Drift | 36 / 30 | 竖线长度与后退距离 |
+| Particle Rate | 240 | 反向粒子每秒发射数 |
+
+特效挂在 `current_scene` 下（不是角色子节点），所以气波留在起手位置、不会跟着角色跑；竖线那一层每帧跟随角色，在它身后拖尾。
+
 ### 全局顿帧 / 震屏系统（`/root/Juice`）
 
 所有冻结与震屏都走这一个单例，调用方不需要知道暂停是怎么实现的：
@@ -58,7 +81,7 @@ Juice.shake(1.2, 0.1)                       # 不给方向 = 双轴抖动
 | Enabled | true | 总开关 |
 | Interval | 0.03 | 生成间隔（秒），一次 0.14 秒的冲刺约 5 个 |
 | Lifetime | 0.24 | 单个残影存活时间 |
-| Color | #D6F0FF | 残影色。HDR 2D 画布下实际渲染约为 **#ADE0FF**，即《蔚蓝》冲刺残影的蓝 |
+| Color | #9ED4FF | 残影色。HDR 2D 画布下实际渲染约为 **#59A9FF**，明确的蔚蓝色（偏白会糊成一片，不要调亮） |
 | Max Alive | 10 | 同时存在上限，超了就不再生成 |
 | Min Travel | 2 | 距上一个残影不足该像素就跳过，避免顶墙时原地叠一摞 |
 
@@ -193,7 +216,7 @@ Godot 4.7.2 回归检查：
 & 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --headless --path . --script res://tests/combat_test.gd
 ```
 
-覆盖独立 C# float32 轨迹对照、立即攻击、无剑身、输入、连段、不同 delta 下的命中、独立拖尾与回收、路径粒子预算、真实命中顿帧、暂停期间的预输入和相机恢复；另含突刺部分：普攻缓冲、缓冲期被冲刺消耗、同帧与次帧两种按键顺序、挥砍被冲刺打断后衔接突刺、单次冲刺只突刺一次、光束不延长冲刺、以及光束的回收。新增窗口用例：冲刺超时后按攻击既不突刺也不出刀、普攻超时后按冲刺不启动且挥砍继续、窗口内仍可转突刺；条带用例：1.0 恰好止于角色、1.6 两端等量延长、贴墙零位移时整层不绘制；冲刺用例：四向方向判定与「任何组合都不产生斜向」、冲刺顿帧与单轴震动、顿帧期间的同帧攻击仍能转突刺、顿帧期间的冲刺按下被缓存、残影按间隔生成／属性复制／静止不再生成／到期回收。参考记录可用 `.\tests\generate_meac_reference.ps1` 重新生成，不加载模组 DLL。
+覆盖独立 C# float32 轨迹对照、立即攻击、无剑身、输入、连段、不同 delta 下的命中、独立拖尾与回收、路径粒子预算、真实命中顿帧、暂停期间的预输入和相机恢复；另含突刺部分：普攻缓冲、缓冲期被冲刺消耗、同帧与次帧两种按键顺序、挥砍被冲刺打断后衔接突刺、单次冲刺只突刺一次、光束不延长冲刺、以及光束的回收。新增窗口用例：冲刺超时后按攻击既不突刺也不出刀、普攻超时后按冲刺不启动且挥砍继续、窗口内仍可转突刺；条带用例：1.0 恰好止于角色、1.6 两端等量延长、贴墙零位移时整层不绘制；冲刺用例：四向方向判定与「任何组合都不产生斜向」、冲刺顿帧与单轴震动、顿帧期间的同帧攻击仍能转突刺、顿帧期间的冲刺按下被缓存、残影按间隔生成／属性复制／静止不再生成／到期回收、喷气三层气波与「冲刺攻击只留气波」的分支。参考记录可用 `.\tests\generate_meac_reference.ps1` 重新生成，不加载模组 DLL。
 
 真实图形检查：
 
@@ -201,4 +224,4 @@ Godot 4.7.2 回归检查：
 & 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --path . --script res://tests/combat_vfx_preview.gd
 ```
 
-`.godot/vfx_previews/slash_progression.png` 展示从挥出到停手淡出的过程；`thrust_progression.png` 展示突刺条带随冲刺逐帧生长的四帧，`thrust_intensity.png` 是 Effect Intensity 0.5 / 1.0 / 1.5 的三档并排对比，`thrust_length.png` 是 `length_per_dash` 1.0 / 1.6 的并排对比，`thrust_stage_*.png` 是单帧原图，`afterimages.png` 是冲刺残影逐帧生长的四帧；`color_left.png`、`color_right.png` 是最大命中提亮的左右镜像对照；其余截图展示实际命中、路径粒子、角色移动后留在原地的拖尾和最终回收。
+`.godot/vfx_previews/slash_progression.png` 展示从挥出到停手淡出的过程；`thrust_progression.png` 展示突刺条带随冲刺逐帧生长的四帧，`thrust_intensity.png` 是 Effect Intensity 0.5 / 1.0 / 1.5 的三档并排对比，`thrust_length.png` 是 `length_per_dash` 1.0 / 1.6 的并排对比，`thrust_stage_*.png` 是单帧原图，`afterimages.png` 是冲刺残影逐帧生长的四帧，`dash_jet.png` 是冲刺喷气（气波 + 粒子 + 竖线）的四帧；`color_left.png`、`color_right.png` 是最大命中提亮的左右镜像对照；其余截图展示实际命中、路径粒子、角色移动后留在原地的拖尾和最终回收。

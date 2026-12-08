@@ -99,6 +99,7 @@ func _run() -> void:
 	await _capture("effects_cleaned_up")
 	await _capture_thrust()
 	await _capture_afterimages()
+	await _capture_dash_jet()
 	print("VFX PREVIEW: %d render checks, %d failures; mirrored colors, sweep particles, independent fades, the layered thrust and the afterimage trail rendered" % [checks, failures])
 	world.queue_free()
 	await process_frame
@@ -330,6 +331,47 @@ func _capture_afterimages() -> void:
 	trail.set_physics_process(true)
 	for ghost in get_nodes_in_group("afterimages"):
 		ghost.queue_free()
+	camera.position = Vector2.ZERO
+	camera.force_update_scroll()
+	await process_frame
+
+
+func _capture_dash_jet() -> void:
+	var jet := player.get_node("DashJet") as DashJet
+	var camera := world.get_node("Camera2D") as Camera2D
+	var sheet := Image.create(1200, 320, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.02, 0.025, 0.04))
+	var start := Vector2(-220, -60)
+	player.position = start
+	player.get_node("Sprite").flip_h = true
+	camera.position = Vector2(-150, -60)
+	camera.force_update_scroll()
+	await physics_frame
+	await physics_frame
+
+	player.is_dashing = true
+	player.dash_dir = Vector2.RIGHT
+	jet.fire(Vector2.RIGHT, true)
+	jet.set_process(false)
+	var elapsed := 0.0
+	for i in range(4):
+		elapsed += 0.035
+		player.position = start + Vector2.RIGHT * player.dash_speed * elapsed
+		await process_frame
+		jet._process(0.035)
+		var frame := await _capture("dash_jet_%d" % i)
+		frame.convert(Image.FORMAT_RGBA8)
+		# Frame the shot on the character's actual screen position, so the rings
+		# are never cut off by the crop.
+		var screen := world.get_viewport().get_canvas_transform() * player.global_position
+		var rect := Rect2i(Vector2i(screen) - Vector2i(150, 170), Vector2i(300, 300))
+		rect = rect.intersection(Rect2i(Vector2i.ZERO, frame.get_size()))
+		sheet.blit_rect(frame, rect, Vector2i(i * 300 + (300 - rect.size.x) / 2, 10))
+	check(jet._rings.size() == 3, "the dash renders its three air-wave rings")
+	sheet.save_png(output_dir.path_join("dash_jet.png"))
+
+	player.is_dashing = false
+	jet._finish()
 	camera.position = Vector2.ZERO
 	camera.force_update_scroll()
 	await process_frame

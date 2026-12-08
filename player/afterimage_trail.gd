@@ -14,7 +14,7 @@ extends Node2D
 @export_range(0.01, 0.2, 0.005) var interval: float = 0.03
 @export_range(0.05, 1.0, 0.01) var lifetime: float = 0.24
 ## Celeste's dash-trail blue. Only the sprite's alpha mask is kept.
-@export var color: Color = Color(0.839, 0.941, 1.0, 1.0)
+@export var color: Color = Color(0.62, 0.83, 1.0, 1.0)
 @export_range(1, 32, 1) var max_alive: int = 10
 ## A ghost is skipped when the character has not moved this far since the last
 ## one, so a dash pinned against a wall does not stack a tower in place.

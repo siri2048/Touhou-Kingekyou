@@ -8,7 +8,7 @@ extends Sprite2D
 const SHADER := preload("res://assets/shaders/afterimage.gdshader")
 
 ## Silhouette colour. Only the sprite's alpha mask is used.
-var tint: Color = Color(0.839, 0.941, 1.0, 1.0)
+var tint: Color = Color(0.62, 0.83, 1.0, 1.0)
 ## Seconds before this ghost is gone. The fade is front-loaded, so it is already
 ## half transparent a third of the way through.
 var lifetime: float = 0.24
