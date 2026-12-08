@@ -1,0 +1,28 @@
+[gd_scene format=3 uid="uid://d32eni4vgc8g"]
+
+[ext_resource type="Texture2D" uid="uid://berpsxqbcrh5k" path="res://assets/characters/player.png" id="1_oul6g"]
+[ext_resource type="Script" uid="uid://d13rec2t2wiuk" path="res://player/player.gd" id="1_rkbax"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_g4v7s"]
+size = Vector2(16, 56)
+
+[node name="Player" type="CharacterBody2D" unique_id=32043150]
+script = ExtResource("1_rkbax")
+speed = 340.0
+acceleration = 1500.0
+friction = 2000.0
+jump_velocity = -400.0
+max_air_jumps = 0
+dash_speed = 600.0
+rise_gravity_mult = 1.1
+fall_gravity_mult = 1.7
+max_fall_speed = 700.0
+apex_speed_threshold = 65.0
+
+[node name="PhysicsBox" type="CollisionShape2D" parent="." unique_id=1783955056]
+position = Vector2(0, -28)
+shape = SubResource("RectangleShape2D_g4v7s")
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=1141130910]
+position = Vector2(0, -48)
+texture = ExtResource("1_oul6g")
