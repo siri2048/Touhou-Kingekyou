@@ -25,6 +25,45 @@
 
 斜向冲刺被刻意移除：斜下冲刺落地后会保留横向速度，表现为在地面上"滑行"而不是冲刺。四向冲刺每帧只有一个轴上有速度，落地即停。站在地面上按下 S 时无法朝地面里冲，仍沿用旧规则——丢掉向下的分量，改为面朝方向的水平冲刺。
 
+**冲刺反馈**（`Player` 的 Dash 分组）：
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| Dash Hitstop | 0.025 | 冲刺起手的轻顿帧，设为 0 关闭；只冻结、不缩短冲刺距离 |
+| Dash Shake Intensity / Duration | 2.0 / 0.12 | 起手震屏。`Juice.shake()` 新增方向参数后，震动**只沿冲刺轴往返**，不会在另一轴上抖 |
+
+`Juice.shake(intensity, duration, direction)`：传方向时相机只沿该轴做单轴正弦位移，不传则保持原来的双轴抖动（命中震屏仍用后者）。
+
+### 全局顿帧 / 震屏系统（`/root/Juice`）
+
+所有冻结与震屏都走这一个单例，调用方不需要知道暂停是怎么实现的：
+
+```gdscript
+Juice.hitstop(0.035)                        # 冻结整棵树 35 毫秒
+Juice.shake(2.0, 0.12, Vector2.RIGHT)       # 沿某轴震屏
+Juice.shake(1.2, 0.1)                       # 不给方向 = 双轴抖动
+```
+
+- **叠加规则**：冻结进行中再来一次请求，取两者较长的时长，不会重开也不会被缩短——冲刺的轻顿帧永远吃不掉重击的顿帧。
+- **不抢暂停所有权**：若树已被菜单等外部系统暂停，`hitstop()` 直接返回 `false`，不会擅自恢复。
+- **输入缓冲**（关键）：暂停期间节点的 `_physics_process` 不执行，按下的键会被吞掉。`Juice` 在**物理步的最后**（`process_physics_priority = 100`）统一采样 `attack / dash / jump`，冻结期间的按下记入缓冲区，冻结结束时通过 `actions_flushed(actions)` 一次性发出，每个动作最多一条。
+  - `BasicAttack` 收到 `attack` → `request_attack()`；`Player` 收到 `dash` → `dash_buffer_timer`、`jump` → `jump_buffer_timer`，在下一个活动帧正常触发。
+  - 之所以要「最后采样」：冲刺的轻顿帧是在玩家自己的 `_physics_process` 里触发的，同一物理步中排在后面的 `BasicAttack` 会被暂停跳过；采样点必须在它之后，否则「按下即冻结」这一帧的按键照样会丢。
+  - 这是「同帧按攻击 + 冲刺却只出普通冲刺」的根因修复。回归用例 `_test_dash_thrust_through_hitstop` 用真实输入覆盖了这条路径。
+
+**人物残影**（`Player → AfterimageTrail`）：冲刺期间（突刺发生在冲刺内，因此同样有残影）按固定间隔在人物**实际位置**生成残影实例。每个残影是一个独立 `Sprite2D`，生成瞬间复制精灵的 `texture / hframes / vframes / frame / region_rect / flip_h / flip_v / offset`，再用纯色着色器 `assets/shaders/afterimage.gdshader` 丢掉原色、只保留 alpha 形状并涂成蔚蓝，随后按 `lifetime` 淡出、自我回收。
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| Enabled | true | 总开关 |
+| Interval | 0.03 | 生成间隔（秒），一次 0.14 秒的冲刺约 5 个 |
+| Lifetime | 0.24 | 单个残影存活时间 |
+| Color | #D6F0FF | 残影色。HDR 2D 画布下实际渲染约为 **#ADE0FF**，即《蔚蓝》冲刺残影的蓝 |
+| Max Alive | 10 | 同时存在上限，超了就不再生成 |
+| Min Travel | 2 | 距上一个残影不足该像素就跳过，避免顶墙时原地叠一摞 |
+
+残影挂在 `current_scene` 下（不是角色子节点），`z_index = 角色 - 1`，所以角色走开后残影留在原地，并且始终在角色身后、在场景之上。
+
 **输入仲裁**（避免普攻与突刺同时出现）。两个方向各有独立的时间窗口，都按秒计，可在 Inspector 里调：
 
 | 窗口 | 位置 | 默认值 | 含义 |
@@ -154,7 +193,7 @@ Godot 4.7.2 回归检查：
 & 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --headless --path . --script res://tests/combat_test.gd
 ```
 
-覆盖独立 C# float32 轨迹对照、立即攻击、无剑身、输入、连段、不同 delta 下的命中、独立拖尾与回收、路径粒子预算、真实命中顿帧、暂停期间的预输入和相机恢复；另含突刺部分：普攻缓冲、缓冲期被冲刺消耗、同帧与次帧两种按键顺序、挥砍被冲刺打断后衔接突刺、单次冲刺只突刺一次、光束不延长冲刺、以及光束的回收。新增窗口用例：冲刺超时后按攻击既不突刺也不出刀、普攻超时后按冲刺不启动且挥砍继续、窗口内仍可转突刺；条带用例：1.0 恰好止于角色、1.6 两端等量延长、贴墙零位移时整层不绘制。参考记录可用 `.\tests\generate_meac_reference.ps1` 重新生成，不加载模组 DLL。
+覆盖独立 C# float32 轨迹对照、立即攻击、无剑身、输入、连段、不同 delta 下的命中、独立拖尾与回收、路径粒子预算、真实命中顿帧、暂停期间的预输入和相机恢复；另含突刺部分：普攻缓冲、缓冲期被冲刺消耗、同帧与次帧两种按键顺序、挥砍被冲刺打断后衔接突刺、单次冲刺只突刺一次、光束不延长冲刺、以及光束的回收。新增窗口用例：冲刺超时后按攻击既不突刺也不出刀、普攻超时后按冲刺不启动且挥砍继续、窗口内仍可转突刺；条带用例：1.0 恰好止于角色、1.6 两端等量延长、贴墙零位移时整层不绘制；冲刺用例：四向方向判定与「任何组合都不产生斜向」、冲刺顿帧与单轴震动、顿帧期间的同帧攻击仍能转突刺、顿帧期间的冲刺按下被缓存、残影按间隔生成／属性复制／静止不再生成／到期回收。参考记录可用 `.\tests\generate_meac_reference.ps1` 重新生成，不加载模组 DLL。
 
 真实图形检查：
 
@@ -162,4 +201,4 @@ Godot 4.7.2 回归检查：
 & 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --path . --script res://tests/combat_vfx_preview.gd
 ```
 
-`.godot/vfx_previews/slash_progression.png` 展示从挥出到停手淡出的过程；`thrust_progression.png` 展示突刺条带随冲刺逐帧生长的四帧，`thrust_intensity.png` 是 Effect Intensity 0.5 / 1.0 / 1.5 的三档并排对比，`thrust_length.png` 是 `length_per_dash` 1.0 / 1.6 的并排对比，`thrust_stage_*.png` 是单帧原图；`color_left.png`、`color_right.png` 是最大命中提亮的左右镜像对照；其余截图展示实际命中、路径粒子、角色移动后留在原地的拖尾和最终回收。
+`.godot/vfx_previews/slash_progression.png` 展示从挥出到停手淡出的过程；`thrust_progression.png` 展示突刺条带随冲刺逐帧生长的四帧，`thrust_intensity.png` 是 Effect Intensity 0.5 / 1.0 / 1.5 的三档并排对比，`thrust_length.png` 是 `length_per_dash` 1.0 / 1.6 的并排对比，`thrust_stage_*.png` 是单帧原图，`afterimages.png` 是冲刺残影逐帧生长的四帧；`color_left.png`、`color_right.png` 是最大命中提亮的左右镜像对照；其余截图展示实际命中、路径粒子、角色移动后留在原地的拖尾和最终回收。

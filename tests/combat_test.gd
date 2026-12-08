@@ -85,6 +85,9 @@ func _run() -> void:
 	await _test_arbitration()
 	_test_enemy_base()
 	await _test_hitstop_and_shake()
+	await _test_dash_juice()
+	await _test_dash_thrust_through_hitstop()
+	await _test_afterimages()
 	await _test_attack_buffer()
 	await _test_dash_directions()
 	await _test_dash_claims_strike()
@@ -402,13 +405,15 @@ func _test_hitstop_and_shake() -> void:
 	event.pressed = true
 	Input.parse_input_event(event)
 	await process_frame
-	check(combat._queued, "attack input is preserved while scene is hitstopped")
+	check(paused and not combat._queued,
+		"an attack pressed during a freeze is held, not applied mid-freeze")
 	event = InputEventAction.new()
 	event.action = "attack"
 	event.pressed = false
 	Input.parse_input_event(event)
 	await _await_unpaused()
 	check(not paused and juice.hitstop_remaining == 0.0, "hitstop resumes scene automatically")
+	check(combat._queued, "the held attack is settled the moment the freeze ends")
 	combat.set_physics_process(false)
 	combat.advance_combat(combat.attack_duration() * 2.0)
 	var camera := world.get_node("Camera2D") as Camera2D
@@ -427,6 +432,189 @@ func _test_hitstop_and_shake() -> void:
 	paused = false
 	juice.hitstop_enabled = false
 	juice.screen_shake_enabled = false
+
+
+func _test_dash_juice() -> void:
+	# A dash should land with a short freeze and a camera shove that follows the
+	# dash axis, so the jolt reads as "you went that way".
+	juice.hitstop_enabled = true
+	juice.screen_shake_enabled = true
+	var thrust := player.get_node("DashThrust") as DashThrust
+	thrust.finish()
+	player.position = Vector2(800, -100)
+	player.velocity = Vector2.ZERO
+	player.is_dashing = false
+	player.dash_timer = 0.0
+	player.dash_cooldown_timer = 0.0
+	player.can_dash = true
+	await physics_frame
+	Input.action_press("move_right")
+	Input.action_press("dash")
+	# The press has to reach the input state before _try_start_dash() reads it.
+	await physics_frame
+	player._try_start_dash()
+	Input.action_release("dash")
+	Input.action_release("move_right")
+	check(player.is_dashing and player.dash_dir == Vector2.RIGHT, "the dash follows the pressed axis")
+	check(player.dash_hitstop > 0.0, "dash hitstop is set up in the inspector")
+	check(paused and juice.hitstop_remaining > 0.0, "a dash freezes the scene briefly")
+	check(juice.shake_axis() == Vector2.RIGHT, "the camera is shoved along the dash direction")
+	await _await_unpaused()
+	player.is_dashing = false
+	player.dash_timer = 0.0
+	player.dash_cooldown_timer = 0.0
+	player.can_dash = true
+	thrust.finish()
+
+	# A vertical dash shoves the camera vertically instead.
+	await physics_frame
+	Input.action_press("move_up")
+	Input.action_press("dash")
+	await physics_frame
+	player._try_start_dash()
+	Input.action_release("dash")
+	Input.action_release("move_up")
+	check(juice.shake_axis() == Vector2.UP, "a vertical dash shoves the camera vertically")
+	await _await_unpaused()
+	check(not paused, "dash hitstop releases the scene")
+	player.is_dashing = false
+	player.dash_timer = 0.0
+	player.dash_cooldown_timer = 0.0
+	player.can_dash = true
+	thrust.finish()
+	await physics_frame
+
+	# The shake must actually travel along one axis, not jitter both.
+	var camera := world.get_node("Camera2D") as Camera2D
+	camera.offset = Vector2.ZERO
+	juice.shake(3.0, 0.2, Vector2.RIGHT)
+	await create_timer(0.03, true, false, true).timeout
+	check(absf(camera.offset.x) > 0.0 and absf(camera.offset.y) < 0.001,
+		"a directional shake only moves along its axis")
+	await create_timer(0.25, true, false, true).timeout
+	check(camera.offset == Vector2.ZERO, "a directional shake restores the camera")
+	juice.hitstop_enabled = false
+	juice.screen_shake_enabled = false
+
+
+func _test_dash_thrust_through_hitstop() -> void:
+	# The reported bug: attack and dash on the same frame. The dash freezes the
+	# scene, the attack press lands inside that freeze, and it used to be
+	# swallowed - so the intended thrust came out as a plain dash.
+	juice.hitstop_enabled = true
+	juice.screen_shake_enabled = false
+	var thrust := player.get_node("DashThrust") as DashThrust
+	thrust.finish()
+	combat.cancel_attack()
+	player.position = Vector2(800, -100)
+	player.velocity = Vector2.ZERO
+	player.is_dashing = false
+	player.dash_timer = 0.0
+	player.dash_cooldown_timer = 0.0
+	player.dash_buffer_timer = 0.0
+	player.can_dash = true
+	await physics_frame
+	player.set_physics_process(true)
+	await physics_frame
+	await physics_frame
+
+	var original_hitstop: float = player.dash_hitstop
+	player.dash_hitstop = 0.12
+	Input.action_press("attack")
+	Input.action_press("dash")
+	await physics_frame
+	await physics_frame
+	check(player.is_dashing, "the dash started from the pressed dash key")
+	check(paused, "the dash froze the scene before the attack could be read")
+	check(not thrust.active, "the attack is held, not fired mid-freeze")
+	Input.action_release("attack")
+	Input.action_release("dash")
+
+	var guard := 0
+	while guard < 90 and not thrust.active:
+		await physics_frame
+		guard += 1
+	check(thrust.active, "an attack held through the dash freeze still becomes a thrust")
+	check(player.is_dashing, "the thrust did not cancel or restart the dash")
+	await _await_unpaused()
+	thrust.finish()
+	if is_instance_valid(thrust.visual):
+		# Do not leave a fading beam behind: later tests count the group.
+		thrust.visual.queue_free()
+	player.dash_hitstop = original_hitstop
+	player.is_dashing = false
+	player.dash_timer = 0.0
+	player.dash_cooldown_timer = 0.0
+	player.can_dash = true
+	player.dash_buffer_timer = 0.0
+	player.set_physics_process(false)
+	combat.cancel_attack()
+	combat.set_physics_process(false)
+	await physics_frame
+
+	# The same buffer has to carry a dash press, not just an attack.
+	player.dash_buffer_timer = 0.0
+	juice.hitstop(0.05)
+	Input.action_press("dash")
+	await physics_frame
+	Input.action_release("dash")
+	await _await_unpaused()
+	check(player.dash_buffer_timer > 0.0,
+		"a dash pressed during a freeze is buffered for the player")
+	player.dash_buffer_timer = 0.0
+	await physics_frame
+	juice.hitstop_enabled = false
+	juice.screen_shake_enabled = false
+
+
+func _test_afterimages() -> void:
+	var trail := player.get_node("AfterimageTrail") as AfterimageTrail
+	var sprite := player.get_node("Sprite") as Sprite2D
+	for ghost in get_nodes_in_group("afterimages"):
+		ghost.free()
+	# Drive the trail by hand: its own physics pass would double up with the
+	# manual ticks below.
+	trail.set_physics_process(false)
+	player.is_dashing = false
+	trail._physics_process(0.016)
+	player.position = Vector2(800, -100)
+	await process_frame
+	player.is_dashing = true
+	for i in range(3):
+		player.position += Vector2.RIGHT * 30.0
+		await process_frame
+		trail._physics_process(trail.interval)
+
+	var ghosts := get_nodes_in_group("afterimages")
+	check(ghosts.size() == 3, "one afterimage per interval while dashing")
+	var ghost := ghosts[0] as Sprite2D
+	check(ghost.texture == sprite.texture, "afterimage copies the frame texture")
+	check(ghost.hframes == sprite.hframes and ghost.frame == sprite.frame,
+		"afterimage copies the current frame index")
+	check(ghost.material is ShaderMaterial, "afterimage is drawn with the flat-colour shader")
+	check(ghost.z_index < player.z_index, "afterimage sits behind the character")
+	var on_spot := false
+	for candidate in ghosts:
+		if (candidate as Node2D).global_position.distance_to(sprite.global_position) < 1.0:
+			on_spot = true
+	check(on_spot, "the newest afterimage lands on the character's actual position")
+
+	# A dash that stopped moving must not stack ghosts in one spot.
+	trail._physics_process(trail.interval)
+	trail._physics_process(trail.interval)
+	check(get_nodes_in_group("afterimages").size() == 3,
+		"a dash that stops moving stops dropping afterimages")
+
+	ghost._process(ghost.lifetime)
+	await process_frame
+	check(get_nodes_in_group("afterimages").size() == 2,
+		"an afterimage frees itself after its lifetime")
+
+	for leftover in get_nodes_in_group("afterimages"):
+		leftover.free()
+	player.is_dashing = false
+	trail.set_physics_process(true)
+	await process_frame
 
 
 func _test_arbitration() -> void:

@@ -56,6 +56,11 @@ signal dash_started(direction: Vector2)
 ## A dash that goes straight up while you are standing on the floor is allowed;
 ## set this to false to make floor dashes horizontal only.
 @export var allow_ground_up_dash: bool = true
+## Light freeze when a dash fires. Short enough to read as impact rather than lag.
+@export_range(0.0, 0.1, 0.005) var dash_hitstop: float = 0.025
+## Camera shove when a dash fires. It only ever moves along the dash direction.
+@export_range(0.0, 8.0, 0.1) var dash_shake_intensity: float = 2.0
+@export_range(0.0, 0.3, 0.01) var dash_shake_duration: float = 0.12
 
 # --- Wall slide & wall jump ---
 @export_group("Wall")
@@ -68,6 +73,8 @@ signal dash_started(direction: Vector2)
 @export_group("Forgiveness")
 @export var coyote_time: float = 0.10
 @export var jump_buffer: float = 0.10
+## How long a dash press is remembered when the scene was paused underneath it.
+@export var dash_buffer: float = 0.10
 
 # --- Gravity feel ---
 var base_gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
@@ -106,8 +113,12 @@ var wall_jump_lock_timer = 0.0
 var is_wall_sliding = false
 var double_jump_timer = 0.0   # >0 while the double-jump flip animation should show
 var can_cut_jump = false      # only a real jump can be cut short, not a dash's lift
+## Holds a dash press that arrived while the scene was frozen, so the dash fires
+## on the first live frame instead of being swallowed by the pause.
+var dash_buffer_timer = 0.0
 
 @onready var animated_sprite = $Sprite
+@onready var juice: Node = get_node_or_null("/root/Juice")
 
 # The offset the scene puts the sprite at (feet on the body's origin). Cached so
 # the snap never reads back its own result.
@@ -117,6 +128,19 @@ var _sprite_offset := Vector2.ZERO
 func _ready():
 	$Hurtbox.owner_actor = self
 	_sprite_offset = animated_sprite.position
+	if juice != null:
+		juice.actions_flushed.connect(_on_actions_flushed)
+
+
+## Inputs that were pressed while a hitstop had the tree paused. They arrive here
+## once, in a batch, the moment the freeze ends.
+func _on_actions_flushed(actions: Array) -> void:
+	for action in actions:
+		match action:
+			&"dash":
+				dash_buffer_timer = dash_buffer
+			&"jump":
+				jump_buffer_timer = jump_buffer
 
 
 func _process(_delta):
@@ -142,6 +166,8 @@ func _physics_process(delta):
 	_tick_dash(delta)
 	if double_jump_timer > 0.0:
 		double_jump_timer -= delta
+	if dash_buffer_timer > 0.0:
+		dash_buffer_timer -= delta
 	if is_dashing:
 		# Keep remembering jump presses during the dash so a dash-then-jump
 		# chain is not lost, and so a dash can end on the floor and jump.
@@ -181,7 +207,7 @@ func _handle_jump(delta):
 	# The jump key also aims a dash upward, so jump + dash must not also spend a
 	# jump. Asked of _get_dash_direction() rather than of the keys, because a
 	# held left/right makes the dash horizontal even while jump is down.
-	var aiming_up_dash = Input.is_action_just_pressed("dash") and _can_dash() \
+	var aiming_up_dash = _dash_pressed() and _can_dash() \
 		and _get_dash_direction().y < 0.0
 	if Input.is_action_just_pressed("jump") and not aiming_up_dash:
 		jump_buffer_timer = jump_buffer
@@ -318,13 +344,19 @@ func _can_dash() -> bool:
 	return attack == null or attack.allows_dash()
 
 
-# Fire a dash on input if one's available. Dashes in the held direction (all 8
-# of them), or the way you're facing if you're not steering.
+# A dash press is either a live key press or one that was held over a hitstop.
+func _dash_pressed() -> bool:
+	return Input.is_action_just_pressed("dash") or dash_buffer_timer > 0.0
+
+
+# Fire a dash on input if one's available. Dashes along the held axis (sideways
+# beats vertical), or the way you're facing if you're not steering.
 func _try_start_dash():
-	if not Input.is_action_just_pressed("dash"):
+	if not _dash_pressed():
 		return
 	if not _can_dash():
 		return
+	dash_buffer_timer = 0.0
 	dash_dir = _get_dash_direction()
 	# You cannot dash into the floor you are standing on, so drop the downward
 	# part. Same for an upward floor dash when it is switched off.
@@ -345,6 +377,11 @@ func _try_start_dash():
 	if dash_dir.x != 0.0:
 		animated_sprite.flip_h = dash_dir.x > 0.0
 	dash_started.emit(dash_dir)
+	# Impact juice. The freeze is short and the camera is shoved along the dash
+	# axis only, so it reads as "the dash went that way" rather than as jitter.
+	if juice != null:
+		juice.hitstop(dash_hitstop)
+		juice.shake(dash_shake_intensity, dash_shake_duration, dash_dir)
 
 
 func _handle_horizontal(delta):
