@@ -98,7 +98,8 @@ func _run() -> void:
 	check(get_nodes_in_group("slash_effects").is_empty(), "all slash instances and sweep emitters clean up")
 	await _capture("effects_cleaned_up")
 	await _capture_thrust()
-	print("VFX PREVIEW: %d render checks, %d failures; mirrored colors, sweep particles, independent fades and the layered thrust rendered" % [checks, failures])
+	await _capture_afterimages()
+	print("VFX PREVIEW: %d render checks, %d failures; mirrored colors, sweep particles, independent fades, the layered thrust and the afterimage trail rendered" % [checks, failures])
 	world.queue_free()
 	await process_frame
 	quit(0 if failures == 0 else 1)
@@ -278,6 +279,59 @@ func _capture_thrust_length(thrust: DashThrust, camera: Camera2D) -> void:
 	thrust.length_per_dash = 1.0
 	for node in get_nodes_in_group("thrust_effects"):
 		node.queue_free()
+	await process_frame
+
+
+func _capture_afterimages() -> void:
+	# Four frames of the dash trail, so the blue ghosts can be judged against the
+	# background instead of only through asserts.
+	var trail := player.get_node("AfterimageTrail") as AfterimageTrail
+	var camera := world.get_node("Camera2D") as Camera2D
+	var sheet := Image.create(1200, 300, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.02, 0.025, 0.04))
+	var start := Vector2(-200, -60)
+	player.position = start
+	player.get_node("Sprite").flip_h = true
+	camera.position = Vector2(0, -40)
+	camera.force_update_scroll()
+	await physics_frame
+	await physics_frame
+
+	trail.set_physics_process(false)
+	player.is_dashing = true
+	player.dash_dir = Vector2.RIGHT
+	player.dash_timer = player.dash_duration
+	player.dash_sequence += 1
+	player.dash_started.emit(Vector2.RIGHT)
+	var elapsed := 0.0
+	for i in range(4):
+		elapsed += 0.035
+		player.position = start + Vector2.RIGHT * player.dash_speed * elapsed
+		await process_frame
+		trail._physics_process(0.035)
+		var frame := await _capture("afterimages_%d" % i)
+		frame.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(frame, Rect2i(60, 60, 300, 220), Vector2i(i * 300, 40))
+	check(get_nodes_in_group("afterimages").size() >= 3, "the dash drops three or more afterimages")
+	sheet.save_png(output_dir.path_join("afterimages.png"))
+
+	# The newest ghost has to actually be Celeste blue on screen.
+	var shot := await _capture("afterimage_tint")
+	var cool := Color(0, 0, 0)
+	for y in range(shot.get_height()):
+		for x in range(shot.get_width()):
+			var pixel := shot.get_pixel(x, y)
+			if pixel.b > pixel.r * 1.02 and pixel.b > 0.1 and pixel.b > cool.b:
+				cool = pixel
+	check(cool.b > 0.6 and cool.g > 0.55 and cool.r < cool.g,
+		"the afterimage renders as a light cyan-blue")
+	player.is_dashing = false
+	player.dash_timer = 0.0
+	trail.set_physics_process(true)
+	for ghost in get_nodes_in_group("afterimages"):
+		ghost.queue_free()
+	camera.position = Vector2.ZERO
+	camera.force_update_scroll()
 	await process_frame
 
 

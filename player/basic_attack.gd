@@ -69,7 +69,7 @@ func _ready() -> void:
 		hitboxes[i].clashed.connect(func(_other: Hitbox, _pos: Vector2): _strike_cancelled[i] = true)
 		hitboxes[i].attack_parried.connect(func(_other: Node2D, _pos: Vector2): _strike_cancelled[i] = true)
 		hitboxes[i].set_physics_process(false)
-	juice.attack_pressed_during_hitstop.connect(request_attack)
+	juice.actions_flushed.connect(_on_actions_flushed)
 	if actor.has_signal("dash_started"):
 		actor.dash_started.connect(_on_actor_dash_started)
 
@@ -78,6 +78,14 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("attack"):
 		request_attack()
 	advance_combat(delta)
+
+
+## Attacks pressed while the scene was frozen. Settled here, once, the moment the
+## freeze ends - which is what keeps a dash-thrust from degrading into a plain
+## dash when the press lands inside the dash's own hitstop.
+func _on_actions_flushed(actions: Array) -> void:
+	if actions.has(&"attack"):
+		request_attack()
 
 
 func request_attack() -> void:
