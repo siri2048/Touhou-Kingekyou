@@ -3,10 +3,17 @@
 [ext_resource type="Texture2D" uid="uid://berpsxqbcrh5k" path="res://assets/characters/player.png" id="1_oul6g"]
 [ext_resource type="Script" uid="uid://d13rec2t2wiuk" path="res://player/player.gd" id="1_rkbax"]
 
+[ext_resource type="PackedScene" path="res://player/basic_attack.tscn" id="3_attack"]
+[ext_resource type="Script" path="res://common/hurtbox.gd" id="4_hurtbox"]
+
+[ext_resource type="PackedScene" path="res://player/dash_thrust.tscn" id="5_thrust"]
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g4v7s"]
 size = Vector2(16, 56)
 
-[node name="Player" type="CharacterBody2D" unique_id=32043150]
+[node name="Player" type="CharacterBody2D" unique_id=32043150 groups=["player"]]
+collision_layer = 2
+collision_mask = 1
 script = ExtResource("1_rkbax")
 speed = 340.0
 acceleration = 1500.0
@@ -26,3 +33,17 @@ shape = SubResource("RectangleShape2D_g4v7s")
 [node name="Sprite" type="Sprite2D" parent="." unique_id=1141130910]
 position = Vector2(0, -48)
 texture = ExtResource("1_oul6g")
+
+[node name="BasicAttack" parent="." instance=ExtResource("3_attack")]
+
+[node name="Hurtbox" type="Area2D" parent="."]
+position = Vector2(0, -28)
+collision_layer = 32
+collision_mask = 144
+monitoring = false
+script = ExtResource("4_hurtbox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("RectangleShape2D_g4v7s")
+
+[node name="DashThrust" parent="." instance=ExtResource("5_thrust")]

@@ -1,7 +1,37 @@
 [gd_scene format=3 uid="uid://2rbg2y5e113i"]
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
-[ext_resource type="Texture2D" uid="uid://ipmqj1pjrr8x" path="res://icon.svg" id="2_vcrq8"]
+[ext_resource type="Script" path="res://ui/placeholder_background.gd" id="2_background"]
+[ext_resource type="Shader" path="res://assets/shaders/dark_stone.gdshader" id="4_stone"]
+
+[ext_resource type="PackedScene" path="res://enemies/dummy_enemy.tscn" id="3_dummy"]
+
+[sub_resource type="Gradient" id="White"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GroundTexture"]
+gradient = SubResource("White")
+width = 1024
+height = 128
+
+[sub_resource type="GradientTexture2D" id="WallTexture"]
+gradient = SubResource("White")
+width = 86
+height = 86
+
+[sub_resource type="ShaderMaterial" id="StoneMaterial"]
+shader = ExtResource("4_stone")
+
+[sub_resource type="Environment" id="Environment_combat"]
+background_mode = 3
+glow_enabled = true
+glow_normalized = true
+glow_intensity = 0.9
+glow_strength = 1.15
+glow_bloom = 0.08
+glow_blend_mode = 0
+glow_hdr_threshold = 1.2
+glow_hdr_scale = 2.0
 
 [sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_g4v7s"]
 
@@ -20,9 +50,9 @@ size = Vector2(86, 86)
 shape = SubResource("WorldBoundaryShape2D_g4v7s")
 
 [node name="Sprite2D" type="Sprite2D" parent="Ground" unique_id=188623664]
-position = Vector2(-3.0000153, 64)
-scale = Vector2(5.65625, 1)
-texture = ExtResource("2_vcrq8")
+material = SubResource("StoneMaterial")
+position = Vector2(0, 64)
+texture = SubResource("GroundTexture")
 
 [node name="Wall" type="StaticBody2D" parent="." unique_id=1562530139]
 
@@ -31,6 +61,20 @@ position = Vector2(121, -43)
 shape = SubResource("RectangleShape2D_g4v7s")
 
 [node name="Sprite2D" type="Sprite2D" parent="Wall" unique_id=588309961]
+material = SubResource("StoneMaterial")
 position = Vector2(121, -43)
-scale = Vector2(0.6718748, 0.671875)
-texture = ExtResource("2_vcrq8")
+texture = SubResource("WallTexture")
+
+[node name="DummyEnemy" parent="." instance=ExtResource("3_dummy")]
+position = Vector2(-150, 0)
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_combat")
+
+[node name="Background" type="Node2D" parent="."]
+z_index = -100
+script = ExtResource("2_background")
+
+[node name="AttackBackBuffer" type="BackBufferCopy" parent="."]
+z_index = 1
+copy_mode = 2

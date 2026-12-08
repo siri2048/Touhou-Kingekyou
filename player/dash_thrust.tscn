@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://player/dash_thrust.gd" id="1"]
+[ext_resource type="Script" path="res://common/hitbox.gd" id="2"]
+[ext_resource type="Script" path="res://common/attack_data.gd" id="3"]
+
+[sub_resource type="Resource" id="Data"]
+script = ExtResource("3")
+resets_air_action = false
+
+[sub_resource type="CapsuleShape2D" id="Shape"]
+resource_local_to_scene = true
+radius = 11.0
+height = 106.0
+
+[node name="DashThrust" type="Node2D"]
+script = ExtResource("1")
+attack_data = SubResource("Data")
+
+[node name="Hitbox" type="Area2D" parent="."]
+collision_layer = 8
+collision_mask = 80
+monitoring = false
+script = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
+shape = SubResource("Shape")

@@ -1,0 +1,50 @@
+[gd_scene format=3 uid="uid://p02wx445grno"]
+
+[ext_resource type="Script" uid="uid://cudpwo0rqcngb" path="res://player/basic_attack.gd" id="1"]
+[ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="2"]
+[ext_resource type="Script" uid="uid://d1krgi3qoxrsx" path="res://common/attack_data.gd" id="3"]
+
+[sub_resource type="Resource" id="AttackData_basic"]
+script = ExtResource("3")
+
+[sub_resource type="CapsuleShape2D" id="Shape_slash_a"]
+resource_local_to_scene = true
+radius = 11.25
+height = 22.5
+
+[sub_resource type="CapsuleShape2D" id="Shape_slash_b"]
+resource_local_to_scene = true
+radius = 11.25
+height = 22.5
+
+[node name="BasicAttack" type="Node2D" unique_id=1955937119]
+script = ExtResource("1")
+attack_data = SubResource("AttackData_basic")
+sweep_particle_count = 48
+impact_particle_count = 128
+hitstop_duration = 0.04
+hit_shake_intensity = 3.1
+
+[node name="SlashA" type="Node2D" parent="." unique_id=1768675162]
+
+[node name="Hitbox" type="Area2D" parent="SlashA" unique_id=1916386103]
+position = Vector2(38, -30)
+collision_layer = 8
+collision_mask = 80
+monitoring = false
+script = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SlashA/Hitbox" unique_id=1139925852]
+shape = SubResource("Shape_slash_a")
+
+[node name="SlashB" type="Node2D" parent="." unique_id=980053421]
+
+[node name="Hitbox" type="Area2D" parent="SlashB" unique_id=945555307]
+position = Vector2(38, -30)
+collision_layer = 8
+collision_mask = 80
+monitoring = false
+script = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SlashB/Hitbox" unique_id=718097131]
+shape = SubResource("Shape_slash_b")

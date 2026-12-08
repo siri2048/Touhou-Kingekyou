@@ -15,6 +15,10 @@ run/main_scene="uid://2rbg2y5e113i"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Juice="*res://autoload/juice.gd"
+
 [display]
 
 window/size/viewport_width=640
@@ -67,6 +71,17 @@ attack={
 ]
 }
 
+[layer_names]
+
+2d_physics/layer_1="World"
+2d_physics/layer_2="PlayerBody"
+2d_physics/layer_3="EnemyBody"
+2d_physics/layer_4="PlayerAttack"
+2d_physics/layer_5="EnemyAttack"
+2d_physics/layer_6="PlayerHurtbox"
+2d_physics/layer_7="EnemyHurtbox"
+2d_physics/layer_8="Traps"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
@@ -75,3 +90,4 @@ attack={
 
 textures/canvas_textures/default_texture_filter=3
 rendering_device/driver.windows="d3d12"
+viewport/hdr_2d=true

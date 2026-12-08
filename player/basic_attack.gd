@@ -1,0 +1,188 @@
+class_name BasicAttack
+extends Node2D
+
+const IMPACT_SCENE := preload("res://common/attack_impact.tscn")
+const SLASH_SCENE := preload("res://player/slash_effect.tscn")
+
+signal attack_started(step: int)
+signal attack_finished(step: int)
+
+@export_group("Basic Attack")
+## Five timing beats, starting at the first active source pose (no preparation).
+@export_range(0.02, 0.15, 0.005) var frame_duration: float = 0.035
+@export_range(0.0, 0.5, 0.005) var combo_followup_window: float = 0.1
+@export var attack_data: AttackData
+
+@export_group("Slash")
+@export_range(0.25, 3.0, 0.05) var slash_scale: float = 1.2
+@export_range(1.0, 8.0, 0.1) var slash_glow_energy: float = 3.2
+@export_range(0.05, 0.6, 0.01) var trail_fade_duration: float = 0.2
+@export_range(0, 256, 16) var sweep_particle_count: int = 112
+@export_range(0.0, 16.0, 0.5) var distortion_strength: float = 7.0
+@export_group("Hit Feedback")
+@export_range(32, 512, 16) var impact_particle_count: int = 192
+@export_range(1.0, 10.0, 0.1) var impact_glow_energy: float = 5.0
+@export_range(0.0, 0.1, 0.005) var hitstop_duration: float = 0.035
+@export_range(0.0, 4.0, 0.1) var hit_shake_intensity: float = 1.2
+@export_range(0.0, 0.3, 0.01) var hit_shake_duration: float = 0.1
+
+var current_step: int = 0
+var is_attacking: bool = false
+var _elapsed: float = 0.0
+var _followup_left: float = 0.0
+var _queued: bool = false
+var _chain_boundary_reached: bool = false
+var _strike_cancelled: Array[bool] = [false, false]
+
+@onready var juice: Node = get_node("/root/Juice")
+@onready var actor: CharacterBody2D = get_parent() as CharacterBody2D
+@onready var body_sprite: Sprite2D = actor.get_node("Sprite")
+@onready var slashes: Array[Node2D] = [$SlashA, $SlashB]
+var visuals: Array[SlashVisual] = [null, null]
+@onready var hitboxes: Array[Hitbox] = [$SlashA/Hitbox, $SlashB/Hitbox]
+
+
+func _ready() -> void:
+	for i in range(2):
+		hitboxes[i].owner_actor = actor
+		hitboxes[i].hit_confirmed.connect(_on_hit_confirmed)
+		hitboxes[i].clashed.connect(func(_other: Hitbox, _pos: Vector2): _strike_cancelled[i] = true)
+		hitboxes[i].attack_parried.connect(func(_other: Node2D, _pos: Vector2): _strike_cancelled[i] = true)
+		hitboxes[i].set_physics_process(false)
+	juice.attack_pressed_during_hitstop.connect(request_attack)
+
+
+func _physics_process(delta: float) -> void:
+	if Input.is_action_just_pressed("attack"):
+		request_attack()
+	advance_combat(delta)
+
+
+func request_attack() -> void:
+	if actor.is_dashing:
+		var thrust := actor.get_node("DashThrust") as DashThrust
+		if thrust.request_attack():
+			cancel_attack()
+		return
+	if not is_attacking:
+		_start_attack(3 - current_step if _followup_left > 0.0 else 1)
+	elif _elapsed + 0.000001 >= frame_duration * 2.0:
+		if _chain_boundary_reached:
+			_start_attack(3 - current_step)
+		else:
+			_queued = true
+
+
+func cancel_attack() -> void:
+	if current_step != 0 and is_instance_valid(visuals[current_step - 1]):
+		visuals[current_step - 1].release()
+	for hitbox in hitboxes:
+		hitbox.deactivate()
+	is_attacking = false
+	_queued = false
+	_followup_left = 0.0
+	current_step = 0
+
+
+func attack_duration() -> float:
+	return frame_duration * 5.0
+
+
+func chain_time() -> float:
+	return frame_duration * 4.0
+
+
+func advance_combat(delta: float) -> void:
+	var remaining := delta
+	while remaining > 0.000001:
+		if not is_attacking:
+			_followup_left = maxf(0.0, _followup_left - remaining)
+			return
+		var event_time := attack_duration() if _chain_boundary_reached else chain_time()
+		var source_step := attack_duration() / SlashVisual.PLAYBACK_TICKS
+		var next_source_tick := (floori(_elapsed / source_step + 0.00001) + 1) * source_step
+		var step_delta := minf(remaining, minf(event_time, next_source_tick) - _elapsed)
+		var i := current_step - 1
+		visuals[i].advance_active(maxf(0.0, step_delta))
+		_update_sword_hitbox(i)
+		_elapsed += step_delta
+		remaining -= step_delta
+		if _elapsed + 0.000001 >= event_time:
+			if not _chain_boundary_reached:
+				_chain_boundary_reached = true
+				if _queued:
+					_start_attack(3 - current_step)
+			else:
+				is_attacking = false
+				hitboxes[i].deactivate()
+				visuals[i].release()
+				_followup_left = combo_followup_window
+				attack_finished.emit(current_step)
+		# Stop at the contact pose. Do not spend the rest of this tick's delta
+		# after pausing the scene, or fast substeps would run through the hitstop.
+		if get_tree().paused:
+			return
+
+
+func _start_attack(step: int) -> void:
+	if current_step != 0 and is_instance_valid(visuals[current_step - 1]):
+		visuals[current_step - 1].release()
+	for hitbox in hitboxes:
+		hitbox.deactivate()
+	current_step = step
+	is_attacking = true
+	_elapsed = 0.0
+	_followup_left = 0.0
+	_queued = false
+	_chain_boundary_reached = false
+	var i := step - 1
+	var facing := 1.0 if body_sprite.flip_h else -1.0
+	slashes[i].scale.x = facing
+	var effect := SLASH_SCENE.instantiate() as SlashVisual
+	effect.follow_actor = actor
+	effect.direction = 1.0 if step == 1 else -1.0
+	effect.slash_scale = slash_scale
+	effect.fade_duration = trail_fade_duration
+	effect.distortion_strength = distortion_strength
+	effect.sweep_particle_count = sweep_particle_count
+	effect.scale = Vector2(facing, 1.0)
+	get_tree().current_scene.add_child(effect)
+	visuals[i] = effect
+	effect.start(attack_duration(), slash_glow_energy)
+	_strike_cancelled[i] = false
+	hitboxes[i].activate(attack_data)
+	_update_sword_hitbox(i)
+	attack_started.emit(step)
+
+
+func _update_sword_hitbox(i: int) -> void:
+	var visual := visuals[i]
+	var vector := visual.main_vector * slash_scale
+	hitboxes[i].position = Vector2(0.0, -28.0) + visual.center_offset + vector * 0.55
+	hitboxes[i].rotation = vector.angle() - PI / 2.0
+	var capsule := hitboxes[i].get_node("CollisionShape2D").shape as CapsuleShape2D
+	capsule.height = maxf(22.5, vector.length() * 0.9 + 22.5)
+	hitboxes[i].active = (i == current_step - 1 and is_attacking
+		and visual.is_active_pose() and not _strike_cancelled[i])
+	if hitboxes[i].active:
+		hitboxes[i]._physics_process(0.0)
+
+
+func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> void:
+	visuals[current_step - 1].flash_hit()
+	var forward := 1.0 if slashes[current_step - 1].scale.x > 0.0 else -1.0
+	play_hit_feedback(data, target, hit_pos, Vector2(forward, -0.2).normalized())
+
+
+func play_hit_feedback(data: AttackData, _target: Node2D, hit_pos: Vector2,
+		direction: Vector2, stop_duration: float = -1.0, allow_bounce: bool = true) -> void:
+	var impact := IMPACT_SCENE.instantiate() as AttackImpact
+	impact.particle_count = impact_particle_count
+	impact.glow_energy = impact_glow_energy
+	impact.direction = direction
+	get_tree().current_scene.add_child(impact)
+	impact.global_position = hit_pos
+	if allow_bounce and data.resets_air_action and not actor.is_on_floor():
+		actor.apply_bounce(Vector2(actor.velocity.x, -220.0), true)
+	juice.hitstop(hitstop_duration if stop_duration < 0.0 else stop_duration)
+	juice.shake(hit_shake_intensity, hit_shake_duration)

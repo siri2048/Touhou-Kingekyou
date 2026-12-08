@@ -92,6 +92,7 @@ var jump_buffer_timer = 0.0
 var air_jumps_left = 0
 
 # Dash + wall state
+var dash_sequence: int = 0
 var is_dashing = false
 var dash_timer = 0.0
 var dash_cooldown_timer = 0.0
@@ -110,6 +111,7 @@ var _sprite_offset := Vector2.ZERO
 
 
 func _ready():
+	$Hurtbox.owner_actor = self
 	_sprite_offset = animated_sprite.position
 
 
@@ -319,6 +321,7 @@ func _try_start_dash():
 		if dash_dir == Vector2.ZERO:
 			dash_dir = Vector2(1.0 if animated_sprite.flip_h else -1.0, 0.0)
 		dash_dir = dash_dir.normalized()
+	dash_sequence += 1
 	is_dashing = true
 	is_wall_sliding = false
 	can_cut_jump = false   # the dash owns the vertical speed from here on
@@ -365,3 +368,15 @@ func _update_animation():
 		animated_sprite.play("run")
 	else:
 		animated_sprite.play("idle")
+
+
+# Shared combat/level interface: an airborne hit refreshes movement resources.
+func apply_bounce(bounce_velocity: Vector2, reset_air_actions: bool = true) -> void:
+	if is_dashing:
+		is_dashing = false
+	velocity = bounce_velocity
+	can_cut_jump = false
+	if reset_air_actions:
+		air_jumps_left = max_air_jumps
+		can_dash = true
+		dash_cooldown_timer = 0.0

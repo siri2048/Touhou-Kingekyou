@@ -1,0 +1,100 @@
+class_name EnemyBase
+extends CharacterBody2D
+
+const HIT_FLASH_SHADER := preload("res://assets/shaders/hit_flash.gdshader")
+
+signal hit_received(attack_data: AttackData, attacker: Node2D)
+signal died
+
+enum State { IDLE, STAGGERED, DEAD }
+
+@export var max_hp: int = 30
+@export var rage_reward: float = 15.0
+@export_range(0.0, 1.0) var knockback_resistance: float = 1.0
+@export var hurtbox: Hurtbox
+@export var hit_flash_sprite: Sprite2D
+
+var _flash_tween: Tween
+
+var current_hp: int
+var target_player: Node2D
+var state: State = State.IDLE
+var stagger_time_left: float = 0.0
+
+
+func _ready() -> void:
+	add_to_group("enemies")
+	if hit_flash_sprite != null:
+		var flash_material := ShaderMaterial.new()
+		flash_material.shader = HIT_FLASH_SHADER
+		hit_flash_sprite.material = flash_material
+	current_hp = max_hp
+	target_player = get_tree().get_first_node_in_group("player") as Node2D
+	if hurtbox != null:
+		hurtbox.owner_actor = self
+		hurtbox.damaged.connect(_on_hurtbox_damaged)
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.DEAD:
+		return
+	stagger_time_left = maxf(0.0, stagger_time_left - delta)
+	if state == State.STAGGERED and stagger_time_left <= 0.0:
+		state = State.IDLE
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	velocity.x = move_toward(velocity.x, 0.0, 800.0 * delta)
+	move_and_slide()
+
+
+func take_damage(attack_data: AttackData, attacker: Node2D) -> void:
+	if state == State.DEAD:
+		return
+	var damage := attack_data.damage
+	if state == State.STAGGERED:
+		damage = roundi(damage * 1.5)
+	current_hp = maxi(0, current_hp - damage)
+	if knockback_resistance > 0.0:
+		var direction := 1.0
+		if attacker != null and attacker.global_position.x > global_position.x:
+			direction = -1.0
+		velocity = Vector2(absf(attack_data.knockback.x) * direction,
+			attack_data.knockback.y) * knockback_resistance
+	flash_hit()
+	hit_received.emit(attack_data, attacker)
+	if current_hp <= 0:
+		die()
+
+
+func on_parried(_parrier: Node2D) -> void:
+	if state != State.DEAD:
+		state = State.STAGGERED
+		stagger_time_left = 1.2
+
+
+func die() -> void:
+	if state == State.DEAD:
+		return
+	state = State.DEAD
+	if hurtbox != null:
+		hurtbox.is_invincible = true
+	var events := get_node_or_null("/root/Events")
+	if events != null and events.has_signal("enemy_killed"):
+		events.emit_signal("enemy_killed", self, rage_reward)
+	died.emit()
+	queue_free()
+
+
+func _on_hurtbox_damaged(data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void:
+	take_damage(data, attacker)
+
+
+func flash_hit() -> void:
+	if hit_flash_sprite == null:
+		return
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	var flash_material := hit_flash_sprite.material as ShaderMaterial
+	flash_material.set_shader_parameter("flash_amount", 1.0)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(flash_material, "shader_parameter/flash_amount", 0.0, 0.085)
