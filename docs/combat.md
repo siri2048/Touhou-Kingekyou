@@ -8,13 +8,61 @@
 - 完整动作结束后，默认仍有 0.1 秒续段窗口。超时从第一段重新开始；没有独立的收尾冷却。
 - 每次挥砍都是新建的世界节点 `player/slash_effect.tscn`。挥砍时跟随玩家，进入下一段或结束攻击时解除跟随，留在释放位置继续淡出。它不依赖角色或下一刀的存活。
 - 淡出同时降低透明度，并继续用静止剑尖替换最旧历史记录，使拖尾沿路径自然缩短。默认淡出参数为 0.2 秒；节点最多再存活 0.45 秒，让扫掠粒子显示完后自动回收。
-- 每刀默认沿实际扫过的区域分布 112 个绿色发光 GPU 粒子，既覆盖角度变化，也覆盖刀光内外之间的区域。粒子使用世界坐标，不随玩家移动。
+- 每刀默认沿实际扫过的区域分布 112 个蓝白色发光 GPU 粒子，既覆盖角度变化，也覆盖刀光内外之间的区域。粒子使用世界坐标，不随玩家移动。
+
+## 突刺：冲刺攻击与输入仲裁
+
+只有在**冲刺的最初几帧**按 J 才会触发突刺；冲刺走过窗口后再按攻击不会有任何动作。冲刺距离由 `Player` 的 `Dash Speed × Dash Duration` 决定，突刺不会延长它：`DashThrust` 只读取冲刺方向和剩余计时，不改写 `dash_timer`、`velocity` 或冲刺资源。
+
+**输入仲裁**（避免普攻与突刺同时出现）。两个方向各有独立的时间窗口，都按秒计，可在 Inspector 里调：
+
+| 窗口 | 位置 | 默认值 | 含义 |
+| --- | --- | --- | --- |
+| Attack Dash Window | `BasicAttack` | 0.05 | 从**按下攻击那一刻**算起，多少秒内按冲刺仍能把这刀转成突刺 |
+| Dash Attack Window | `DashThrust` | 0.05 | 从**冲刺开始那一刻**算起，多少秒内按攻击仍能把它转成突刺 |
+
+规则：
+
+- **冲刺极早期按攻击**（`dash_elapsed ≤ Dash Attack Window`）→ 转突刺。
+- **冲刺中途按攻击**（超过窗口）→ 攻击指令**被吞掉**：不出突刺，也不出普攻。
+- **攻击极早期按冲刺**（`attack_dash_window` 内，含 `attack_buffer` 缓冲期）→ 转突刺。
+- **普攻中途按冲刺**（超过窗口）→ 冲刺**根本不启动**，当前挥砍不受影响继续打完。
+- 缓冲期内按下冲刺一定转突刺：此时还没有刀光节点存在，取消的代价为零。
+- 每次冲刺最多突刺一次（`dash_sequence` 去重）。
+
+普攻按下后不再立刻出刀，先经过 `attack_buffer`（默认 0.04 秒）缓冲；缓冲本身也算在 `attack_dash_window` 之内，所以「同一帧同时按」和「隔一两帧按」都会稳定转成突刺。
+
+窗口实现位置：`BasicAttack.allows_dash()` 决定冲刺能否启动（由 `player.gd` 的 `_can_dash()` 调用），`DashThrust.can_claim_dash()` 决定攻击能否领取这次冲刺。两者互为镜像，任何一边超时都不会产生「既出刀又出突刺」的状态。
+
+**突刺特效**参考 MEAC 的 `DashingLightEff`：条带**锚定在冲刺实际走过的路径上**——尾端在冲刺起点，前端在角色当前位置。长度不是按 `Dash Speed × Dash Duration` 算出来的，而是每帧读取角色的真实位移，因此：
+
+- 贴着墙冲刺（位移为 0）时条带长度就是 0，**什么都不会画**，也不会冒粒子；三层材质整层隐藏，不会留下一条细缝。
+- 被墙斜着卡住、只能贴着墙滑的时候，条带只按真正滑出去的距离画。
+- 只挤出一二十像素就撞墙时，条带长度不足 40 px 会按比例变细，读起来是一道细痕而不是一坨光斑。
+
+`Length Per Dash` 是在这条真实路径上做**两端等量延长**：1.0 时条带正好等于冲刺路径（前端就在角色身上，不越出一步）；调到 1.6 时多出来的 40% 一半加在前端（越过角色）、一半加在尾端（退回冲刺起点之前）。
+
+三层共用同一条带，全部跟随角色并按冲刺方向旋转：
+
+| 层 | 实现 | 作用 |
+| --- | --- | --- |
+| 扰动折射 | `common/attack_distortion.gd` + `assets/shaders/attack_distortion.gdshader` | 采样屏幕纹理并沿条带法线偏移，扭曲背景 |
+| 速度线 | `assets/shaders/thrust_speedline.gdshader` | 随机速度/长度/亮度的反向拖线 |
+| 主条带 | `assets/shaders/thrust.gdshader` | 白热核心 + 柔和外辉；两端都用 alpha 长距离淡出 |
+
+两端都靠透明度长距离消散，**没有任何硬切**——之前“末端像贴图被裁断的白块”就是因为前端收束过快又叠了一个尖端闪光方块。冲击环与尖端闪光已整体移除。
+
+`Effect Intensity` 是统一强度滑块（0–2，默认 1），一次性缩放条带宽度、亮度、折射强度、速度线透明度与粒子密度。设为 0 时视觉完全隐藏但判定照常工作。渲染回归会输出 `thrust_intensity.png`，把 0.5 / 1.0 / 1.5 三档并排对比。
+
+判定长度由 `Hit Reach`（默认 44 px）单独控制，远短于条带长度——与 MEAC 一致，条带是表现而不是额外攻击距离。
+
+突刺命中顿帧默认 0.07 秒，独立于普攻的 0.035 秒；命中反馈复用普攻的 `play_hit_feedback()`，但传入 `allow_bounce = false`，避免突刺把冲刺弹跳打断。
 
 ## 命中反馈与白色拖尾修复
 
 命中时保留红色血液喷溅、默认 192 个蓝青色发光火花／光屑和命中点十字闪光，同时加入 **0.035 秒顿帧**与 **1.2 像素、0.1 秒震屏**。
 
-先前“左向攻击拖尾大片变白”的原因是命中时把整片刀光颜色混成白色；假人位于左侧，向左命中时尤其明显。现在刀光命中仅小幅提高原色亮度，仍保持绿／黄色阶；白色闪光限制在独立的命中点效果内，不再把整条拖尾染白。图形回归直接在左右镜像、最大命中提亮下比较绿色覆盖，并检查白色像素数量。
+先前“左向攻击拖尾大片变白”的原因是命中时把整片刀光颜色混成白色；假人位于左侧，向左命中时尤其明显。现在刀光命中仅小幅提高原色亮度，仍保持蓝白色阶；白色闪光限制在独立的命中点效果内，不再把整条拖尾染白。图形回归直接在左右镜像、最大命中提亮下比较蓝色覆盖，并检查是否出现整片漂白。
 
 `autoload/juice.gd` 以 `Juice` 注册为全局节点：
 
@@ -31,8 +79,11 @@
 | --- | --- | --- |
 | Basic Attack / Frame Duration | 0.035 | 五个时序节拍之一；完整攻击是它的 5 倍 |
 | Combo Followup Window | 0.1 | 动作结束后的续段窗口 |
+| Attack Buffer | 0.04 | 按下到出刀的缓冲；冲刺可在此窗口内把普攻转为突刺 |
+| Attack Dash Window | 0.05 | 按下攻击后多少秒内按冲刺仍可转突刺，超时则冲刺不启动 |
 | Attack Data | 资源 | 伤害、空中刷新等通用战斗参数 |
-| Slash / Slash Scale | 1.2 | 刀光整体尺寸 |
+| Slash / Effect Intensity | 1 | **统一特效强度**，缩放刀光亮度、折射、扫掠粒子与命中爆发；0 只保留判定 |
+| Slash Scale | 1.2 | 刀光整体尺寸（同时影响判定长度，不是纯视觉参数） |
 | Slash Glow Energy | 3.2 | 刀光 HDR 发光强度 |
 | Trail Fade Duration | 0.2 | 释放后的透明度淡出时间 |
 | Sweep Particle Count | 112 | 每刀扫掠区域的粒子总量，可设为 0 |
@@ -42,11 +93,28 @@
 | Hit Shake Intensity | 1.2 | 细微震屏的像素幅度，设为 0 可关闭 |
 | Hit Shake Duration | 0.1 | 震屏持续时间 |
 
+突刺在 `player.tscn → DashThrust` 调整：
+
+| 参数 | 默认值 | 用途 |
+| --- | --- | --- |
+| Thrust / Effect Intensity | 1 | **统一特效强度**（0–2），缩放条带宽度、亮度、折射、速度线与粒子；0 只保留判定 |
+| Length Per Dash | 1.0 | 条带长度 = 实际冲刺位移 × 该倍数，多出的部分**两端各加一半**；1.0 时正好止于角色位置，不向前越界 |
+| Thrust Width | 26 | 条带半宽，同时决定胶囊判定半径 |
+| Dash Attack Window | 0.05 | 冲刺开始后多少秒内按攻击仍可转突刺，超时则攻击被吞掉 |
+| Hit Reach | 44 | 判定在角色前方多远处结束，与条带长度无关 |
+| Hitstop Duration | 0.07 | 突刺顿帧，独立于普攻 |
+| Glow Energy | 3.0 | 条带 HDR 发光强度 |
+| Distortion Strength | 8 | 背景折射像素强度，0 可关闭扰动 |
+| Fade Duration | 0.22 | 冲刺结束后的条带淡出时间 |
+| Start Shake Intensity / Duration | 1.2 / 0.08 | 突刺起手的轻微震屏，设为 0 可关闭 |
+
+`assets/vfx/combat_palette.tres` 是普攻、突刺与扫掠粒子共用的蓝白色阶图；改它等于同时改这三者的配色。
+
 项目已开启 HDR 2D，`main.tscn → WorldEnvironment → Environment → Glow` 控制 Bloom 后处理。命中点白光和刀光使用各自的材质，调整其中一个不影响另一个的色彩。
 
 ## 参考轨迹与 Godot 适配
 
-运动和拖尾参考用户提供的 `C:/Users/21145/Desktop/GameJamRefResources/MEAC` 中普通模式 TerraBlade 第一挥：
+运动和拖尾参考用户提供的 `C:/Users/Cyrilly/Documents/My Games/Terraria/tModLoader/ModReader/MEAC` 中普通模式 TerraBlade 第一挥：
 
 | 参考源码 | 保留内容 |
 | --- | --- |
@@ -72,15 +140,15 @@ Hitbox 沿挥砍线段的 10%–100% 移动，Godot 用宽 22.5 的胶囊形模�
 Godot 4.7.2 回归检查：
 
 ```powershell
-& 'D:\SteamLibrary\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --headless --path . --script res://tests/combat_test.gd
+& 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --headless --path . --script res://tests/combat_test.gd
 ```
 
-覆盖独立 C# float32 轨迹对照、立即攻击、无剑身、输入、连段、不同 delta 下的命中、独立拖尾与回收、路径粒子预算、真实命中顿帧、暂停期间的预输入和相机恢复。参考记录可用 `.\tests\generate_meac_reference.ps1` 重新生成，不加载模组 DLL。
+覆盖独立 C# float32 轨迹对照、立即攻击、无剑身、输入、连段、不同 delta 下的命中、独立拖尾与回收、路径粒子预算、真实命中顿帧、暂停期间的预输入和相机恢复；另含突刺部分：普攻缓冲、缓冲期被冲刺消耗、同帧与次帧两种按键顺序、挥砍被冲刺打断后衔接突刺、单次冲刺只突刺一次、光束不延长冲刺、以及光束的回收。新增窗口用例：冲刺超时后按攻击既不突刺也不出刀、普攻超时后按冲刺不启动且挥砍继续、窗口内仍可转突刺；条带用例：1.0 恰好止于角色、1.6 两端等量延长、贴墙零位移时整层不绘制。参考记录可用 `.\tests\generate_meac_reference.ps1` 重新生成，不加载模组 DLL。
 
 真实图形检查：
 
 ```powershell
-& 'D:\SteamLibrary\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --path . --script res://tests/combat_vfx_preview.gd
+& 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --path . --script res://tests/combat_vfx_preview.gd
 ```
 
-`.godot/vfx_previews/slash_progression.png` 展示从挥出到停手淡出的过程；`color_left.png`、`color_right.png` 是最大命中提亮的左右镜像对照；其余截图展示实际命中、路径粒子、角色移动后留在原地的拖尾和最终回收。
+`.godot/vfx_previews/slash_progression.png` 展示从挥出到停手淡出的过程；`thrust_progression.png` 展示突刺条带随冲刺逐帧生长的四帧，`thrust_intensity.png` 是 Effect Intensity 0.5 / 1.0 / 1.5 的三档并排对比，`thrust_length.png` 是 `length_per_dash` 1.0 / 1.6 的并排对比，`thrust_stage_*.png` 是单帧原图；`color_left.png`、`color_right.png` 是最大命中提亮的左右镜像对照；其余截图展示实际命中、路径粒子、角色移动后留在原地的拖尾和最终回收。

@@ -11,9 +11,22 @@ signal attack_finished(step: int)
 ## Five timing beats, starting at the first active source pose (no preparation).
 @export_range(0.02, 0.15, 0.005) var frame_duration: float = 0.035
 @export_range(0.0, 0.5, 0.005) var combo_followup_window: float = 0.1
+## Delay between the attack press and the first slash actually starting. A dash
+## pressed inside this window claims the strike and becomes a thrust instead, so
+## a slash and a thrust can never run at the same time.
+@export_range(0.0, 0.15, 0.005) var attack_buffer: float = 0.04
+## How long after the attack press a dash still converts that press into a
+## thrust. Measured from the press itself, so it covers the buffer plus the
+## opening frames of the swing. A dash pressed later than this is swallowed
+## entirely: no dash, no thrust, and the swing keeps going untouched.
+@export_range(0.0, 0.2, 0.005) var attack_dash_window: float = 0.05
 @export var attack_data: AttackData
 
 @export_group("Slash")
+## Master dial for how loud the slash looks. Scales glow, refraction, sweep
+## particles and the impact burst together. 0 leaves the hitbox working but
+## hides every visual.
+@export_range(0.0, 2.0, 0.05) var effect_intensity: float = 1.0
 @export_range(0.25, 3.0, 0.05) var slash_scale: float = 1.2
 @export_range(1.0, 8.0, 0.1) var slash_glow_energy: float = 3.2
 @export_range(0.05, 0.6, 0.01) var trail_fade_duration: float = 0.2
@@ -33,6 +46,13 @@ var _followup_left: float = 0.0
 var _queued: bool = false
 var _chain_boundary_reached: bool = false
 var _strike_cancelled: Array[bool] = [false, false]
+## Counts down the pre-swing buffer. While it runs no slash exists yet, so a
+## dash can still claim the press without a slash having to be torn down.
+var _pending_attack: float = 0.0
+## Seconds since the last accepted attack press, buffered or not. This is the
+## clock the dash window is measured against, so "early in the attack" means
+## early relative to the press and not to the first active frame.
+var _since_press: float = -1.0
 
 @onready var juice: Node = get_node("/root/Juice")
 @onready var actor: CharacterBody2D = get_parent() as CharacterBody2D
@@ -50,6 +70,8 @@ func _ready() -> void:
 		hitboxes[i].attack_parried.connect(func(_other: Node2D, _pos: Vector2): _strike_cancelled[i] = true)
 		hitboxes[i].set_physics_process(false)
 	juice.attack_pressed_during_hitstop.connect(request_attack)
+	if actor.has_signal("dash_started"):
+		actor.dash_started.connect(_on_actor_dash_started)
 
 
 func _physics_process(delta: float) -> void:
@@ -60,17 +82,69 @@ func _physics_process(delta: float) -> void:
 
 func request_attack() -> void:
 	if actor.is_dashing:
-		var thrust := actor.get_node("DashThrust") as DashThrust
-		if thrust.request_attack():
-			cancel_attack()
+		# Only the opening frames of a dash can turn an attack press into a
+		# thrust. Later than that the dash is committed and the press is
+		# swallowed, so no slash ever runs alongside a dash.
+		var thrust := actor.get_node_or_null("DashThrust") as DashThrust
+		if thrust != null and thrust.can_claim_dash():
+			_fire_thrust()
 		return
 	if not is_attacking:
-		_start_attack(3 - current_step if _followup_left > 0.0 else 1)
+		_since_press = 0.0
+		if _followup_left > 0.0:
+			# Chaining inside the followup window is already committed input.
+			_start_attack(3 - current_step)
+		elif attack_buffer > 0.0:
+			_pending_attack = attack_buffer
+		else:
+			_start_attack(1)
 	elif _elapsed + 0.000001 >= frame_duration * 2.0:
+		_since_press = 0.0
 		if _chain_boundary_reached:
 			_start_attack(3 - current_step)
 		else:
 			_queued = true
+
+
+## Whether a dash may start right now. The dash is only allowed to interrupt the
+## opening moments of an attack; past that window it is refused so a slash can
+## never be cut short mid-swing.
+func allows_dash() -> bool:
+	if _pending_attack > 0.0 or not is_attacking:
+		return true
+	return _since_press >= 0.0 and _since_press <= attack_dash_window
+
+
+## Whether a press is still waiting out its buffer. The dash needs this: a
+## pending press is an attack the player already asked for, so a dash arriving
+## inside the window should turn it into a thrust.
+func has_pending_attack() -> bool:
+	return _pending_attack > 0.0
+
+
+func _on_actor_dash_started(_direction: Vector2) -> void:
+	# Defense in depth: player.gd already refuses a dash outside the window, but
+	# if one is forced through, the swing must not be torn down for it.
+	if not allows_dash():
+		return
+	# A dash inside the window claims the strike. Stop a slash that is already
+	# swinging, and consume a press that was still buffered, then hand the frame
+	# to the thrust.
+	var claimed := is_attacking or _pending_attack > 0.0
+	_pending_attack = 0.0
+	if not claimed:
+		return
+	if is_attacking:
+		cancel_attack()
+	_fire_thrust()
+
+
+func _fire_thrust() -> bool:
+	var thrust := actor.get_node_or_null("DashThrust") as DashThrust
+	if thrust == null or not thrust.request_attack():
+		return false
+	cancel_attack()
+	return true
 
 
 func cancel_attack() -> void:
@@ -81,6 +155,8 @@ func cancel_attack() -> void:
 	is_attacking = false
 	_queued = false
 	_followup_left = 0.0
+	_pending_attack = 0.0
+	_since_press = -1.0
 	current_step = 0
 
 
@@ -93,8 +169,19 @@ func chain_time() -> float:
 
 
 func advance_combat(delta: float) -> void:
+	if _since_press >= 0.0:
+		_since_press += delta
 	var remaining := delta
 	while remaining > 0.000001:
+		if _pending_attack > 0.0:
+			# No slash exists during the buffer, so it costs nothing to sit here.
+			var spent := minf(remaining, _pending_attack)
+			_pending_attack -= spent
+			remaining -= spent
+			if _pending_attack > 0.000001:
+				return
+			_pending_attack = 0.0
+			_start_attack(1)
 		if not is_attacking:
 			_followup_left = maxf(0.0, _followup_left - remaining)
 			return
@@ -143,12 +230,12 @@ func _start_attack(step: int) -> void:
 	effect.direction = 1.0 if step == 1 else -1.0
 	effect.slash_scale = slash_scale
 	effect.fade_duration = trail_fade_duration
-	effect.distortion_strength = distortion_strength
-	effect.sweep_particle_count = sweep_particle_count
+	effect.distortion_strength = distortion_strength * effect_intensity
+	effect.sweep_particle_count = roundi(sweep_particle_count * effect_intensity)
 	effect.scale = Vector2(facing, 1.0)
 	get_tree().current_scene.add_child(effect)
 	visuals[i] = effect
-	effect.start(attack_duration(), slash_glow_energy)
+	effect.start(attack_duration(), slash_glow_energy * effect_intensity)
 	_strike_cancelled[i] = false
 	hitboxes[i].activate(attack_data)
 	_update_sword_hitbox(i)
@@ -177,8 +264,8 @@ func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> vo
 func play_hit_feedback(data: AttackData, _target: Node2D, hit_pos: Vector2,
 		direction: Vector2, stop_duration: float = -1.0, allow_bounce: bool = true) -> void:
 	var impact := IMPACT_SCENE.instantiate() as AttackImpact
-	impact.particle_count = impact_particle_count
-	impact.glow_energy = impact_glow_energy
+	impact.particle_count = maxi(1, roundi(impact_particle_count * effect_intensity))
+	impact.glow_energy = impact_glow_energy * effect_intensity
 	impact.direction = direction
 	get_tree().current_scene.add_child(impact)
 	impact.global_position = hit_pos

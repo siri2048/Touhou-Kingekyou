@@ -28,7 +28,33 @@ func fresh_combat() -> BasicAttack:
 	actor.set_physics_process(false)
 	var attack := actor.get_node("BasicAttack") as BasicAttack
 	attack.set_physics_process(false)
+	# The swing-timing tests measure the slash itself, not the input pipeline,
+	# so they run with the pre-swing buffer switched off.
+	attack.attack_buffer = 0.0
 	return attack
+
+
+## Simulates a real dash the way player.gd does, so the attack controllers react
+## exactly as they would in play. Returns false when the attack window refuses
+## the dash, mirroring player.gd's _can_dash().
+func start_dash(actor: CharacterBody2D, direction: Vector2) -> bool:
+	var attack := actor.get_node_or_null("BasicAttack") as BasicAttack
+	if attack != null and not attack.allows_dash():
+		return false
+	actor.is_dashing = true
+	actor.dash_dir = direction
+	actor.dash_timer = actor.dash_duration
+	actor.dash_sequence += 1
+	actor.dash_started.emit(direction)
+	return true
+
+
+## Waits for a hitstop to release the scene instead of guessing a duration.
+func _await_unpaused() -> void:
+	var guard := 0
+	while paused and guard < 400:
+		await create_timer(0.004, true, false, true).timeout
+		guard += 1
 
 
 func _run() -> void:
@@ -41,6 +67,7 @@ func _run() -> void:
 	dummy = world.get_node("DummyEnemy") as DummyEnemy
 	player.set_physics_process(false)
 	combat.set_physics_process(false)
+	combat.attack_buffer = 0.0
 	dummy.hit_received.connect(func(_data: AttackData, _attacker: Node2D): hits += 1)
 	await physics_frame
 	await physics_frame
@@ -58,10 +85,18 @@ func _run() -> void:
 	await _test_arbitration()
 	_test_enemy_base()
 	await _test_hitstop_and_shake()
+	await _test_attack_buffer()
+	await _test_dash_claims_strike()
+	await _test_dash_windows()
+	await _test_thrust()
+	await _test_thrust_length()
+	await _test_blocked_thrust()
+	await _test_effect_intensity()
 	await create_timer(0.85).timeout
 	check(_blood_count() == 0, "blood bursts clean up")
 	check(get_nodes_in_group("attack_impacts").is_empty(), "impact bursts clean up")
 	check(get_nodes_in_group("slash_effects").is_empty(), "all independent slash instances clean up")
+	check(get_nodes_in_group("thrust_effects").is_empty(), "all thrust beams clean up")
 	print("COMBAT TESTS: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	await process_frame
@@ -348,9 +383,11 @@ func _test_hitstop_and_shake() -> void:
 	check(paused and juice.hitstop_remaining > 0.0 and combat._elapsed < 0.06,
 		"real confirmed hit freezes at contact instead of spending the remaining frame")
 	check(juice.shake_remaining > 0.0, "real confirmed hit also triggers camera shake")
-	await create_timer(0.05, true, false, true).timeout
+	await _await_unpaused()
 	combat.advance_combat(combat.attack_duration())
 	player.position = Vector2(800, -100)
+	await physics_frame
+	await physics_frame
 	combat._start_attack(1)
 	combat.advance_combat(0.09)
 	combat.set_physics_process(true)
@@ -369,7 +406,7 @@ func _test_hitstop_and_shake() -> void:
 	event.action = "attack"
 	event.pressed = false
 	Input.parse_input_event(event)
-	await create_timer(0.06, true, false, true).timeout
+	await _await_unpaused()
 	check(not paused and juice.hitstop_remaining == 0.0, "hitstop resumes scene automatically")
 	combat.set_physics_process(false)
 	combat.advance_combat(combat.attack_duration() * 2.0)
@@ -454,6 +491,336 @@ func _test_enemy_base() -> void:
 	check(enemy.state == EnemyBase.State.STAGGERED and enemy.current_hp == 15, "enemy parry stagger and 1.5 multiplier preserved")
 	enemy.take_damage(AttackData.new(), player)
 	check(enemy.state == EnemyBase.State.DEAD and enemy.is_queued_for_deletion(), "enemy base dies at zero HP")
+
+
+func _test_attack_buffer() -> void:
+	var attack := fresh_combat()
+	attack.attack_buffer = 0.05
+	attack.request_attack()
+	check(attack.has_pending_attack() and not attack.is_attacking,
+		"attack press waits out its buffer instead of swinging at once")
+	check(attack.visuals[0] == null, "no slash exists while the buffer runs")
+	attack.advance_combat(0.03)
+	check(not attack.is_attacking, "buffer still holding after 30 ms")
+	attack.advance_combat(0.03)
+	check(attack.is_attacking and attack.current_step == 1, "slash starts once the buffer expires")
+	attack.get_parent().queue_free()
+
+
+func _test_dash_claims_strike() -> void:
+	# Attack and dash pressed together: the dash takes the strike as a thrust and
+	# no slash is ever created.
+	var attack := fresh_combat()
+	var actor := attack.get_parent() as CharacterBody2D
+	actor.position = Vector2(-40, 0)
+	actor.get_node("Sprite").flip_h = false
+	attack.attack_buffer = 0.05
+	attack.request_attack()
+	start_dash(actor, Vector2.RIGHT)
+	var thrust := actor.get_node("DashThrust") as DashThrust
+	check(not attack.has_pending_attack(), "dash consumes the buffered press")
+	check(not attack.is_attacking and attack.current_step == 0, "buffered press never becomes a slash")
+	check(thrust.active, "simultaneous attack and dash becomes a thrust")
+	check(get_nodes_in_group("thrust_effects").size() == 1, "thrust beam is alive")
+	thrust.finish()
+	await process_frame
+	attack.get_parent().queue_free()
+	await process_frame
+
+	# Same frame, but the dash lands first: pressing attack on an already-dashing
+	# actor must also become a thrust rather than a slash.
+	attack = fresh_combat()
+	actor = attack.get_parent() as CharacterBody2D
+	actor.position = Vector2(-40, 0)
+	actor.get_node("Sprite").flip_h = false
+	attack.attack_buffer = 0.05
+	start_dash(actor, Vector2.RIGHT)
+	attack.request_attack()
+	thrust = actor.get_node("DashThrust") as DashThrust
+	check(not attack.has_pending_attack() and not attack.is_attacking,
+		"attack pressed during a dash does not start a slash")
+	check(thrust.active, "attack pressed during a dash becomes a thrust")
+	thrust.finish()
+	await process_frame
+	attack.get_parent().queue_free()
+	await process_frame
+
+	# A dash arriving mid-slash stops it immediately and chains into the thrust.
+	attack = fresh_combat()
+	actor = attack.get_parent() as CharacterBody2D
+	actor.position = Vector2(-40, 0)
+	actor.get_node("Sprite").flip_h = false
+	attack.request_attack()
+	attack.advance_combat(0.02)
+	check(attack.is_attacking, "slash is running before the dash")
+	var old := attack.visuals[0]
+	start_dash(actor, Vector2.RIGHT)
+	thrust = actor.get_node("DashThrust") as DashThrust
+	check(not attack.is_attacking and attack.current_step == 0, "dash cancels the running slash")
+	check(old.released and old.trail_opacity == 1.0, "cancelled slash releases its visible tail")
+	check(thrust.active, "cancelled slash chains straight into the thrust")
+	check(attack.hitboxes[0].active == false, "cancelled slash no longer owns damage")
+	thrust.finish()
+	await process_frame
+	attack.get_parent().queue_free()
+	await process_frame
+
+
+func _test_dash_windows() -> void:
+	# 1) A dash past its opening frames refuses the attack: no thrust, and no
+	# slash either, because the dash is already committed.
+	var attack := fresh_combat()
+	var actor := attack.get_parent() as CharacterBody2D
+	var thrust := actor.get_node("DashThrust") as DashThrust
+	start_dash(actor, Vector2.RIGHT)
+	check(thrust.can_claim_dash(), "a fresh dash still accepts an attack")
+	actor.dash_timer = actor.dash_duration - (thrust.dash_attack_window + 0.02)
+	check(not thrust.can_claim_dash(), "dash past its window refuses the thrust")
+	var beams := get_nodes_in_group("thrust_effects").size()
+	attack.request_attack()
+	check(not thrust.active, "attack pressed late in the dash does not thrust")
+	check(not attack.is_attacking and not attack.has_pending_attack(),
+		"attack pressed late in the dash does not start a slash")
+	check(get_nodes_in_group("thrust_effects").size() == beams,
+		"the refused press spawns no beam")
+	actor.is_dashing = false
+	attack.get_parent().queue_free()
+	await process_frame
+
+	# 2) A swing past its opening frames refuses the dash outright, so the dash
+	# never starts and nothing has to be cancelled.
+	attack = fresh_combat()
+	actor = attack.get_parent() as CharacterBody2D
+	thrust = actor.get_node("DashThrust") as DashThrust
+	attack.request_attack()
+	attack.advance_combat(attack.attack_dash_window + 0.03)
+	check(attack.is_attacking, "the swing is running")
+	check(not attack.allows_dash(), "swing past its window refuses a dash")
+	check(not actor._can_dash(), "player will not start a dash mid-swing")
+	check(not start_dash(actor, Vector2.RIGHT) and not actor.is_dashing,
+		"dash pressed mid-swing never starts")
+	check(attack.is_attacking and not thrust.active,
+		"the refused dash leaves the swing running and spawns no thrust")
+	attack.get_parent().queue_free()
+	await process_frame
+
+	# 3) Inside the window the dash still takes over the swing.
+	attack = fresh_combat()
+	actor = attack.get_parent() as CharacterBody2D
+	thrust = actor.get_node("DashThrust") as DashThrust
+	attack.request_attack()
+	attack.advance_combat(0.01)
+	check(attack.allows_dash(), "dash inside the attack window is allowed")
+	check(start_dash(actor, Vector2.RIGHT), "dash inside the window starts")
+	check(thrust.active, "dash inside the window becomes a thrust")
+	check(not attack.is_attacking, "the opening swing is replaced by the thrust")
+	thrust.finish()
+	actor.is_dashing = false
+	attack.get_parent().queue_free()
+	await process_frame
+
+	# 4) A press still in the buffer always accepts the dash: no swing exists
+	# yet, so the window has nothing to protect.
+	attack = fresh_combat()
+	actor = attack.get_parent() as CharacterBody2D
+	thrust = actor.get_node("DashThrust") as DashThrust
+	attack.attack_buffer = 0.04
+	attack.attack_dash_window = 0.0
+	attack.request_attack()
+	check(attack.has_pending_attack(), "press is buffered")
+	check(attack.allows_dash(), "a buffered press accepts the dash regardless of the window")
+	start_dash(actor, Vector2.RIGHT)
+	check(not attack.has_pending_attack() and not attack.is_attacking,
+		"the dash consumes the buffered press instead of swinging")
+	check(thrust.active, "buffered press becomes a thrust")
+	thrust.finish()
+	actor.is_dashing = false
+	attack.get_parent().queue_free()
+	await process_frame
+
+
+func _test_thrust_length() -> void:
+	# length_per_dash stretches both ends of the band: past the actor AND back
+	# behind the dash origin. At 1.0 there must be no overhang at all, so the
+	# streak ends exactly where the actor stands.
+	var attack := fresh_combat()
+	var actor := attack.get_parent() as CharacterBody2D
+	var thrust := actor.get_node("DashThrust") as DashThrust
+	var dash_travel: float = actor.dash_speed * actor.dash_duration
+	var start := Vector2(700, -100)
+	actor.position = start
+
+	thrust.length_per_dash = 1.0
+	start_dash(actor, Vector2.RIGHT)
+	thrust.request_attack()
+	var beam := thrust.visual
+	actor.position = start + Vector2.RIGHT * dash_travel
+	beam.advance_active(0.0)
+	check(is_equal_approx(beam.band_span(), dash_travel),
+		"length_per_dash 1.0 keeps the band exactly on the dash path")
+	check(is_zero_approx(beam.front_reach()),
+		"1.0 leaves no overhang past the actor")
+	thrust.finish()
+	actor.is_dashing = false
+	await process_frame
+
+	thrust.length_per_dash = 1.6
+	actor.position = start
+	start_dash(actor, Vector2.RIGHT)
+	thrust.request_attack()
+	beam = thrust.visual
+	actor.position = start + Vector2.RIGHT * dash_travel
+	beam.advance_active(0.0)
+	check(is_equal_approx(beam.band_span(), dash_travel * 1.6),
+		"length_per_dash 1.6 multiplies the whole band")
+	check(beam.front_reach() > 1.0,
+		"the extra length reaches past the actor")
+	check(beam.back_reach() > dash_travel + 1.0,
+		"the extra length also reaches behind the dash origin")
+	check(is_equal_approx(beam.front_reach(), beam.back_reach() - dash_travel),
+		"the extra length is split evenly between the two ends")
+	thrust.finish()
+	actor.is_dashing = false
+	await process_frame
+
+	# An attack pressed a couple of frames into the dash must still anchor the
+	# band at the dash origin, not at the press.
+	var late := fresh_combat()
+	var late_actor := late.get_parent() as CharacterBody2D
+	var late_thrust := late_actor.get_node("DashThrust") as DashThrust
+	var late_start := Vector2(600, -100)
+	late_actor.position = late_start
+	start_dash(late_actor, Vector2.RIGHT)
+	late_actor.position = late_start + Vector2.RIGHT * 30.0
+	late_thrust.request_attack()
+	late_actor.position = late_start + Vector2.RIGHT * dash_travel
+	late_thrust.visual.advance_active(0.0)
+	check(is_equal_approx(late_thrust.visual.back_reach(), dash_travel),
+		"a late press still anchors the band at the dash origin")
+	late_thrust.finish()
+	late_actor.is_dashing = false
+	late.get_parent().queue_free()
+	await process_frame
+
+	attack.get_parent().queue_free()
+	await process_frame
+
+
+func _test_blocked_thrust() -> void:
+	# A dash pressed against a wall covers no ground, so there is no streak to
+	# draw - not even with length_per_dash cranked up.
+	var attack := fresh_combat()
+	var actor := attack.get_parent() as CharacterBody2D
+	var thrust := actor.get_node("DashThrust") as DashThrust
+	thrust.length_per_dash = 1.6
+	start_dash(actor, Vector2.RIGHT)
+	thrust.request_attack()
+	var beam := thrust.visual
+	beam.advance_active(0.05)
+	check(is_zero_approx(beam.band_span()),
+		"a dash with no travel collapses the band")
+	check(not beam.is_band_visible(),
+		"a dash with no travel draws nothing, whatever length_per_dash says")
+	thrust.finish()
+	actor.is_dashing = false
+	attack.get_parent().queue_free()
+	await process_frame
+
+
+func _test_thrust() -> void:
+	var attack := fresh_combat()
+	var actor := attack.get_parent() as CharacterBody2D
+	# Stand to the right of the dummy and thrust left, straight through it.
+	actor.position = Vector2(-60, 0)
+	actor.get_node("Sprite").flip_h = true
+	var thrust := actor.get_node("DashThrust") as DashThrust
+	var before_hits := hits
+	start_dash(actor, Vector2.LEFT)
+	thrust.request_attack()
+	check(thrust.active, "thrust fires on the dash")
+	var beam := thrust.visual
+	check(is_instance_valid(beam) and beam.get_parent() == world, "beam is added to the world, not the actor")
+	var dash_travel: float = actor.dash_speed * actor.dash_duration
+	check(is_equal_approx(beam.travel, dash_travel),
+		"beam is sized to the dash travel distance")
+	check(beam.band_span() <= dash_travel + 0.001,
+		"band never covers more ground than the dash travelled")
+	check(beam.width >= 20.0, "beam is visibly wider than a basic slash")
+	check(beam.get_child_count() == 4,
+		"beam stacks refraction, speed lines, core and particles only")
+	check(thrust.hitbox.get_node("CollisionShape2D").shape.radius >= 12.0,
+		"thrust hitbox matches the beam width")
+
+	# Damage: the sweep follows the dash, so move the actor the way the dash does
+	# and let the capsule cover the path it travelled.
+	actor.position = Vector2(-160, 0)
+	thrust._sweep()
+	check(hits == before_hits + 1, "thrust sweep hits the dummy on the dash path")
+	check(thrust.hit_reach < beam.travel * 0.5,
+		"hit range stays far shorter than the streak, like the MEAC dash")
+	check(thrust.last_dash_sequence == actor.dash_sequence, "one thrust per dash")
+	check(not thrust.request_attack(), "the same dash cannot thrust twice")
+
+	# The dash keeps its own timer and velocity: a thrust must not extend it.
+	var dash_timer: float = actor.dash_timer
+	var velocity: Vector2 = actor.velocity
+	thrust._physics_process(0.016)
+	check(actor.dash_timer == dash_timer and actor.velocity == velocity,
+		"thrust does not prolong or alter the dash")
+
+	thrust.finish()
+	check(not thrust.active and not thrust.hitbox.active, "thrust ends its hitbox")
+	check(beam.released, "beam detaches and fades after the dash")
+	var frozen := beam.global_position
+	actor.position += Vector2(60, 0)
+	beam.advance_fade(0.05)
+	check(beam.global_position == frozen, "released beam stays where the thrust ended")
+	await create_timer(0.6).timeout
+	check(not is_instance_valid(beam), "beam frees itself after fading")
+	actor.is_dashing = false
+	attack.get_parent().queue_free()
+	await process_frame
+
+
+func _test_effect_intensity() -> void:
+	# The single dial must actually reach every layer, otherwise tuning it does
+	# nothing visible.
+	var attack := fresh_combat()
+	attack.effect_intensity = 0.5
+	attack.request_attack()
+	var slash := attack.visuals[0]
+	check(slash.sweep_particle_count == roundi(attack.sweep_particle_count * 0.5),
+		"slash intensity scales the sweep particle budget")
+	check(is_equal_approx(slash.distortion_strength, attack.distortion_strength * 0.5),
+		"slash intensity scales the refraction")
+	attack.cancel_attack()
+	await process_frame
+	attack.get_parent().queue_free()
+	await process_frame
+
+	var actor := preload("res://player/player.tscn").instantiate() as CharacterBody2D
+	world.add_child(actor)
+	actor.set_physics_process(false)
+	actor.position = Vector2(600, -100)
+	var thrust := actor.get_node("DashThrust") as DashThrust
+	thrust.effect_intensity = 0.0
+	start_dash(actor, Vector2.RIGHT)
+	thrust.request_attack()
+	check(is_zero_approx(thrust.visual.intensity),
+		"thrust intensity 0 is carried into the beam")
+	check(thrust.active and thrust.hitbox.active,
+		"intensity 0 hides the beam but keeps the hitbox")
+	thrust.finish()
+	await process_frame
+	thrust.effect_intensity = 1.6
+	start_dash(actor, Vector2.RIGHT)
+	thrust.request_attack()
+	check(is_equal_approx(thrust.visual.intensity, 1.6),
+		"thrust intensity above 1 is carried into the beam")
+	thrust.finish()
+	await process_frame
+	actor.queue_free()
+	await process_frame
 
 
 func _blood_count() -> int:

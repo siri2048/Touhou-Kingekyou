@@ -1,5 +1,9 @@
 extends CharacterBody2D
 
+## Emitted the moment a dash really fires, so attack controllers can decide
+## whether the dash claims the strike as a thrust.
+signal dash_started(direction: Vector2)
+
 # =====================================================================================
 #  PLATFORMER PLAYER
 #
@@ -300,9 +304,22 @@ func _get_dash_direction() -> Vector2:
 	return DASH_DIRECTIONS[posmod(sector, 8)]
 
 
-# Whether a dash would actually fire right now.
+# How long the current dash has been running. INF when no dash is active, so a
+# plain comparison answers "is the dash still in its opening frames?".
+func dash_elapsed() -> float:
+	if not is_dashing:
+		return INF
+	return dash_duration - dash_timer
+
+
+# Whether a dash would actually fire right now. A dash may only take over the
+# opening moments of an attack; once the swing is past its window the dash press
+# is swallowed outright (no dash, and therefore no thrust either).
 func _can_dash() -> bool:
-	return not is_dashing and can_dash and dash_cooldown_timer <= 0.0
+	if is_dashing or not can_dash or dash_cooldown_timer > 0.0:
+		return false
+	var attack := get_node_or_null("BasicAttack") as BasicAttack
+	return attack == null or attack.allows_dash()
 
 
 # Fire a dash on input if one's available. Dashes in the held direction (all 8
@@ -331,6 +348,7 @@ func _try_start_dash():
 	# Only turn the sprite when the dash actually has a sideways component.
 	if dash_dir.x != 0.0:
 		animated_sprite.flip_h = dash_dir.x > 0.0
+	dash_started.emit(dash_dir)
 
 
 func _handle_horizontal(delta):

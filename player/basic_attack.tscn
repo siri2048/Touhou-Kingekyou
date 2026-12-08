@@ -22,7 +22,7 @@ script = ExtResource("1")
 attack_data = SubResource("AttackData_basic")
 sweep_particle_count = 48
 impact_particle_count = 128
-hitstop_duration = 0.04
+hitstop_duration = 0.07
 hit_shake_intensity = 3.1
 
 [node name="SlashA" type="Node2D" parent="." unique_id=1768675162]
