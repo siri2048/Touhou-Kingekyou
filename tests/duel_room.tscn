@@ -6,3 +6,7 @@
 enemy_count = 1
 enemy_lives = 1
 player_lives = 1
+hide_victory_ui = false
+
+[node name="DuelHUD" parent="." index="11"]
+visible = true

@@ -10,6 +10,8 @@ var owner_actor: Node2D
 var active: bool = false
 ## 世界坐标中的本次出招方向。零向量用于没有单向限制的判定。
 var attack_direction := Vector2.ZERO
+## 飞行道具可以从自己的位置判定前方和视线。
+var use_owner_origin := true
 var _hit_targets: Array[Node] = []
 
 
@@ -131,8 +133,9 @@ func parry_by(parrier: Hurtbox) -> void:
 func _target_in_front(area: Area2D) -> bool:
 	if attack_direction == Vector2.ZERO or not is_instance_valid(owner_actor):
 		return true
-	var own := _owner_hurtbox()
-	var origin := own.global_position if own != null else owner_actor.global_position
+	var origin := _attack_origin()
+	if use_owner_origin and _owner_hurtbox() == null:
+		origin = owner_actor.global_position
 	var target := area.global_position
 	if area is Hitbox:
 		var target_hurtbox: Hurtbox = area._owner_hurtbox()
@@ -142,11 +145,17 @@ func _target_in_front(area: Area2D) -> bool:
 
 
 func has_clear_path_to(target: Vector2) -> bool:
-	var own := _owner_hurtbox()
-	var origin := own.global_position if own != null else global_position
-	var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
+	var query := PhysicsRayQueryParameters2D.create(_attack_origin(), target, 1)
 	query.hit_from_inside = true
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _attack_origin() -> Vector2:
+	if use_owner_origin:
+		var own := _owner_hurtbox()
+		if own != null:
+			return own.global_position
+	return global_position
 
 
 func _combat_overlaps() -> Array[Area2D]:

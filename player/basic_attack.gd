@@ -516,8 +516,12 @@ func _update_blade_hitbox(box: Hitbox, visual: SlashVisual, i: int) -> void:
 		box.rotation = (vector - previous).angle() - PI / 2.0
 		length = previous.distance_to(vector)
 	else:
-		box.position = visual.center_offset + vector * 0.55
-		box.rotation = vector.angle() - PI / 2.0
+		# 从躯干中心连到原来的刀尖，补上持握点附近的近身盲区。
+		# 保留刀尖与判定宽度，前后方向仍由 Hitbox 的单向过滤控制。
+		var tip := visual.center_offset + vector
+		box.position = tip * 0.5
+		box.rotation = tip.angle() - PI / 2.0
+		length = tip.length()
 	var capsule := box.get_node("CollisionShape2D").shape as CapsuleShape2D
 	capsule.radius = 11.25 * size_ratio
 	capsule.height = maxf(capsule.radius * 2.0, length + capsule.radius * 2.0)

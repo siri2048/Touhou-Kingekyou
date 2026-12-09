@@ -164,7 +164,8 @@ func _run() -> void:
 
 	var result_panel := world.get_node("DuelHUD/Result") as Control
 	var result_title := world.get_node("DuelHUD/Result/Center/Card/Copy/Title") as Label
-	check(world.hide_victory_ui == false, "World.hide_victory_ui defaults to false")
+	check(world.get_script().get_property_default_value(&"hide_victory_ui") == false,
+		"the world script enables victory UI by default")
 
 	world.hide_victory_ui = true
 	while world.enemies_remaining > 0:

@@ -13,7 +13,7 @@ func check(value: bool, label: String) -> void:
 		push_error(label)
 
 func _run() -> void:
-	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	var world := load("res://tests/duel_room.tscn").instantiate() as Node2D
 	world.enemy_count = 3
 	world.enemy_lives = 2
 	root.add_child(world)

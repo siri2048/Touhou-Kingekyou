@@ -38,13 +38,30 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
+	var time_rate := _time_rate()
+	delta *= time_rate
 	stagger_time_left = maxf(0.0, stagger_time_left - delta)
 	if state == State.STAGGERED and stagger_time_left <= 0.0:
 		state = State.IDLE
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	velocity.x = move_toward(velocity.x, 0.0, 800.0 * delta)
+	_move_at_time_rate(time_rate)
+
+
+func _time_rate() -> float:
+	if is_instance_valid(target_player):
+		var arts := target_player.get_node_or_null(^"TimeArts")
+		if arts != null:
+			return arts.rate_at(global_position)
+	return 1.0
+
+
+func _move_at_time_rate(rate: float) -> void:
+	# CharacterBody2D 使用当前物理帧的全局步长。缩放实际位移，保留相对速度。
+	velocity *= rate
 	move_and_slide()
+	velocity /= rate
 
 
 func take_damage(attack_data: AttackData, attacker: Node2D) -> void:

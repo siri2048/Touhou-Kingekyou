@@ -58,6 +58,8 @@ signal died
 ## 短按或预输入触发的基础冲刺时长，受剩余冲刺时间限制。
 @export var dash_duration: float = 0.14
 @export_range(0.0, 5.0, 0.05) var dash_capacity: float = 0.8
+## 只限制冲刺起手；启动后允许持续消耗到零。
+@export_range(0.0, 5.0, 0.05) var dash_min_start_time: float = 0.3
 ## 每秒自然恢复多少秒的冲刺时间。
 @export_range(0.0, 2.0, 0.01) var dash_recovery_rate: float = 0.24
 ## 每次确认命中立即恢复的冲刺时间。
@@ -132,6 +134,7 @@ var dash_buffer_timer = 0.0
 @onready var animated_sprite = $Sprite
 @onready var juice: Node = get_node_or_null("/root/Juice")
 @onready var hurtbox: Hurtbox = $Hurtbox
+@onready var time_arts: Node2D = $TimeArts
 
 # 缓存场景中精灵相对角色的偏移，脚部位于角色原点；避免像素对齐时读回自身修改后的结果。
 var _sprite_offset := Vector2.ZERO
@@ -176,6 +179,7 @@ func _on_actions_flushed(actions: Array) -> void:
 func _start_parry() -> void:
 	if is_dead or parry_cooldown_left > 0.0:
 		return
+	time_arts.begin_parry()
 	parry_cooldown_left = parry_cooldown
 	_parry_time = parry_window
 	hurtbox.is_parrying = true
@@ -183,6 +187,7 @@ func _start_parry() -> void:
 
 
 func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void:
+	time_arts.reward_parry()
 	parry_cooldown_left = 0.0
 	riposte_ready = true
 	var effect := Node2D.new()
@@ -197,6 +202,7 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> void:
 	if is_dead or _damage_protection_left > 0.0:
 		return
+	_interrupt_dash_on_hit()
 	lives_left = maxi(0, lives_left - 1)
 	if lives_left > 0:
 		# 保留短暂受击保护，同一轮重叠攻击只消耗一条测试生命。
@@ -216,6 +222,22 @@ func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> voi
 	queue_redraw()
 	_disable_after_death.call_deferred()
 	died.emit()
+
+
+func _interrupt_dash_on_hit() -> void:
+	var thrust := $DashThrust as DashThrust
+	if not is_dashing and not thrust.active:
+		return
+	# 受击立刻停下，不使用正常收招的惯性，也不让预输入自动续冲或补出一刀。
+	is_dashing = false
+	dash_timer = 0.0
+	dash_buffer_timer = 0.0
+	buffered_dash_start = false
+	dash_combo_offset = 0
+	velocity = Vector2.ZERO
+	thrust.finish()
+	$BasicAttack.cancel_attack()
+	get_node("/root/InputBuffer").clear(self)
 
 
 func _disable_after_death() -> void:
@@ -423,7 +445,8 @@ func dash_elapsed() -> float:
 # 判断冲刺当前是否能立即执行。起步阶段可以将攻击转为突刺；
 # 末尾预输入通过 InputBuffer 排队，并在连段衔接帧开放后执行。
 func _can_dash() -> bool:
-	if is_dead or is_dashing or dash_time_left <= 0.000001:
+	if is_dead or is_dashing or dash_time_left <= 0.000001 \
+			or dash_time_left + 0.000001 < dash_min_start_time:
 		return false
 	var attack := get_node_or_null("BasicAttack") as BasicAttack
 	return attack == null or attack.allows_dash()
