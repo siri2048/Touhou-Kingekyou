@@ -1,0 +1,154 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/time_meter.gd" id="1_time_meter"]
+
+[sub_resource type="Gradient" id="Gradient_backdrop"]
+offsets = PackedFloat32Array(0, 0.58, 1)
+colors = PackedColorArray(0.15, 0.23, 0.33, 1, 0.19, 0.27, 0.38, 1, 0.07, 0.11, 0.18, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_backdrop"]
+gradient = SubResource("Gradient_backdrop")
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_left"]
+bg_color = Color(0.033, 0.039, 0.054, 1)
+border_width_right = 1
+border_color = Color(0.15, 0.18, 0.24, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_right"]
+bg_color = Color(0.033, 0.039, 0.054, 1)
+border_width_left = 1
+border_color = Color(0.15, 0.18, 0.24, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_time_track"]
+bg_color = Color(0.072, 0.102, 0.15, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.25, 0.36, 0.47, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_flight_fill"]
+bg_color = Color(0.38, 0.77, 0.94, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dash_fill"]
+bg_color = Color(0.96, 0.73, 0.36, 1)
+
+[node name="ScreenLayout" type="CanvasLayer"]
+
+[node name="BackgroundLayer" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="BackgroundPlaceholder" type="TextureRect" parent="BackgroundLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_backdrop")
+expand_mode = 1
+
+[node name="Columns" type="HBoxContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="LeftHUD" type="Panel" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_left")
+
+[node name="FlightHUD" type="VBoxContainer" parent="Columns/LeftHUD"]
+layout_mode = 0
+anchor_right = 1.0
+offset_left = 24.0
+offset_top = 26.0
+offset_right = -24.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+script = ExtResource("1_time_meter")
+
+[node name="Header" type="HBoxContainer" parent="Columns/LeftHUD/FlightHUD"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Columns/LeftHUD/FlightHUD/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.86, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "飞行"
+
+[node name="TimeLeft" type="Label" parent="Columns/LeftHUD/FlightHUD/Header"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.83, 0.92, 1)
+theme_override_font_sizes/font_size = 15
+text = "1.2 s"
+
+[node name="TimeBar" type="ProgressBar" parent="Columns/LeftHUD/FlightHUD"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_time_track")
+theme_override_styles/fill = SubResource("StyleBoxFlat_flight_fill")
+max_value = 1.2
+step = 0.0
+value = 1.2
+show_percentage = false
+
+[node name="DashHUD" type="VBoxContainer" parent="Columns/LeftHUD"]
+layout_mode = 0
+anchor_right = 1.0
+offset_left = 24.0
+offset_top = 86.0
+offset_right = -24.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+script = ExtResource("1_time_meter")
+shows_dash = true
+
+[node name="Header" type="HBoxContainer" parent="Columns/LeftHUD/DashHUD"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Columns/LeftHUD/DashHUD/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.91, 0.78, 1)
+theme_override_font_sizes/font_size = 17
+text = "冲刺"
+
+[node name="TimeLeft" type="Label" parent="Columns/LeftHUD/DashHUD/Header"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.78, 0.56, 1)
+theme_override_font_sizes/font_size = 15
+text = "0.8 s"
+
+[node name="TimeBar" type="ProgressBar" parent="Columns/LeftHUD/DashHUD"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_time_track")
+theme_override_styles/fill = SubResource("StyleBoxFlat_dash_fill")
+max_value = 0.8
+step = 0.0
+value = 0.8
+show_percentage = false
+
+[node name="Playfield" type="Control" parent="Columns" groups=["playfield_frame"]]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="RightHUD" type="Panel" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_right")

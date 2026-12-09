@@ -19,7 +19,6 @@ var travel_direction := Vector2.RIGHT
 ## 冲刺开始时的世界位置，条带尾端固定于此。
 var origin := Vector2.ZERO
 ## 理论冲刺距离，用作条带增长的上限。
-var travel: float = 140.0
 ## 相对实际位移的长度倍率。1.0 时完全贴合冲刺路径；
 ## 大于 1.0 时，多出的长度均分给前后两端，分别越过角色与冲刺起点。
 ## 倍率基于实际位移，所以顶墙零位移时，无论倍率多高都不会绘制条带。
@@ -155,7 +154,7 @@ func _follow() -> void:
 		global_position = follow_actor.global_position + Vector2(0, -28)
 	rotation = travel_direction.angle()
 	# 条带依据实际经过的路径构造，而非理论冲刺距离，避免顶墙时在未经过的位置画出拖尾。
-	var travelled := clampf((global_position - origin).dot(travel_direction), 0.0, travel)
+	var travelled := maxf(0.0, (global_position - origin).dot(travel_direction))
 	# 延长倍率为两端增加相同长度，总长等于实际位移乘以倍率，尖端与尾端同步伸展。
 	var extra := maxf(0.0, stretch - 1.0) * travelled * 0.5
 	_span_back = travelled + extra

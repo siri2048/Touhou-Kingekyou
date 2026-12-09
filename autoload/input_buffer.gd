@@ -77,6 +77,8 @@ func tick(actor: Node, delta: float) -> void:
 	if record.is_empty():
 		return
 	for entry in record.entries:
+		if actor.is_dashing and entry.action == &"attack":
+			continue
 		entry.left -= delta
 	# 队首指令过期时，同时丢弃依赖它的后续指令。
 	if not record.entries.is_empty() and record.entries[0].left < -0.000001:

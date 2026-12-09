@@ -10,7 +10,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	var world := load("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	var juice := root.get_node("Juice")
@@ -29,8 +29,7 @@ func run() -> void:
 	for step in [1, 2]:
 		for buffered in [false, true]:
 			actor.is_dashing = false
-			actor.can_dash = true
-			actor.dash_cooldown_timer = 0.0
+			actor.dash_time_left = actor.dash_capacity
 			actor.dash_buffer_timer = 0.0
 			attack.cancel_attack()
 			attack._start_attack(step)

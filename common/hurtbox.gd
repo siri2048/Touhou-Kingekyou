@@ -7,13 +7,35 @@ signal parried(attack_data: AttackData, attacker: Node2D, hit_pos: Vector2)
 var owner_actor: Node2D
 var is_parrying: bool = false
 var is_invincible: bool = false
+## 可互杀的近战角色可登记当前武器，用于检测两边同时命中但武器没有相撞的情况。
+var trade_weapon: Area2D
 
 
 func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2) -> bool:
 	if is_invincible or data == null or attacker == owner_actor:
 		return false
 	if is_parrying and data.is_parryable:
+		# 成功不消耗弹反窗口，余下有效时间内仍可接住其他攻击。
 		parried.emit(data, attacker, hit_pos)
 		return false
 	damaged.emit(data, attacker, hit_pos)
 	return true
+
+
+func parry_overlapping_attacks() -> void:
+	if not is_parrying or is_invincible:
+		return
+	var shape_node := get_node("CollisionShape2D") as CollisionShape2D
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape_node.shape
+	query.transform = shape_node.global_transform
+	query.collision_mask = 0xFFFFFFFF
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	query.exclude = [get_rid()]
+	for result in get_world_2d().direct_space_state.intersect_shape(query, 128):
+		var attack := result.collider as Hitbox
+		if attack != null and attack.active and attack.owner_actor != owner_actor:
+			# 反向核对武器实际判定，保留方向与地形阻挡规则。
+			if attack._combat_overlaps().has(self):
+				attack.parry_by(self)

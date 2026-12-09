@@ -57,7 +57,7 @@ func _await_unpaused() -> void:
 
 func _run() -> void:
 	juice = root.get_node("Juice")
-	world = preload("res://ui/main.tscn").instantiate() as Node2D
+	world = preload("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	player = world.get_node("Player") as CharacterBody2D
@@ -304,10 +304,9 @@ func _test_hits() -> void:
 	combat.advance_combat(combat.attack_duration())
 	check(hits == before, "out of range sweep does not hit")
 	player.velocity = Vector2(10, 100)
-	player.can_dash = false
-	player.dash_cooldown_timer = 0.3
+	player.dash_time_left = 0.0
 	combat._on_hit_confirmed(data, dummy, dummy.global_position)
-	check(player.velocity == Vector2(10, 100) and player.can_dash and player.dash_cooldown_timer == 0, "空中命中保持速度并恢复冲刺资源")
+	check(player.velocity == Vector2(10, 100) and is_equal_approx(player.dash_time_left, player.dash_hit_recovery), "空中命中保持速度并恢复冲刺资源")
 
 
 func _test_delta_sampling() -> void:
@@ -443,8 +442,7 @@ func _test_dash_juice() -> void:
 	player.velocity = Vector2.ZERO
 	player.is_dashing = false
 	player.dash_timer = 0.0
-	player.dash_cooldown_timer = 0.0
-	player.can_dash = true
+	player.dash_time_left = player.dash_capacity
 	await physics_frame
 	Input.action_press("move_right")
 	Input.action_press("dash")
@@ -460,8 +458,7 @@ func _test_dash_juice() -> void:
 	await _await_unpaused()
 	player.is_dashing = false
 	player.dash_timer = 0.0
-	player.dash_cooldown_timer = 0.0
-	player.can_dash = true
+	player.dash_time_left = player.dash_capacity
 	thrust.finish()
 
 	# 竖向冲刺应使镜头沿竖向位移。
@@ -477,8 +474,7 @@ func _test_dash_juice() -> void:
 	check(not paused, "dash hitstop releases the scene")
 	player.is_dashing = false
 	player.dash_timer = 0.0
-	player.dash_cooldown_timer = 0.0
-	player.can_dash = true
+	player.dash_time_left = player.dash_capacity
 	thrust.finish()
 	await physics_frame
 
@@ -507,9 +503,8 @@ func _test_dash_thrust_through_hitstop() -> void:
 	player.velocity = Vector2.ZERO
 	player.is_dashing = false
 	player.dash_timer = 0.0
-	player.dash_cooldown_timer = 0.0
 	player.dash_buffer_timer = 0.0
-	player.can_dash = true
+	player.dash_time_left = player.dash_capacity
 	await physics_frame
 	player.set_physics_process(true)
 	await physics_frame
@@ -541,8 +536,7 @@ func _test_dash_thrust_through_hitstop() -> void:
 	player.dash_hitstop = original_hitstop
 	player.is_dashing = false
 	player.dash_timer = 0.0
-	player.dash_cooldown_timer = 0.0
-	player.can_dash = true
+	player.dash_time_left = player.dash_capacity
 	player.dash_buffer_timer = 0.0
 	player.set_physics_process(false)
 	combat.cancel_attack()
@@ -1018,6 +1012,8 @@ func _test_thrust() -> void:
 	# 站在假人右侧，向左突刺穿过目标。
 	actor.position = Vector2(-60, 0)
 	actor.get_node("Sprite").flip_h = true
+	var charge_before: float = actor.dash_capacity * 0.5
+	actor.dash_time_left = charge_before
 	var thrust := actor.get_node("DashThrust") as DashThrust
 	var before_hits := hits
 	start_dash(actor, Vector2.LEFT)
@@ -1025,11 +1021,7 @@ func _test_thrust() -> void:
 	check(thrust.active, "thrust fires on the dash")
 	var beam := thrust.visual
 	check(is_instance_valid(beam) and beam.get_parent() == world, "beam is added to the world, not the actor")
-	var dash_travel: float = actor.dash_speed * actor.dash_duration
-	check(is_equal_approx(beam.travel, dash_travel),
-		"beam is sized to the dash travel distance")
-	check(beam.band_span() <= dash_travel + 0.001,
-		"band never covers more ground than the dash travelled")
+	check(is_zero_approx(beam.band_span()), "beam starts at zero length before movement")
 	check(beam.width >= 20.0, "beam is visibly wider than a basic slash")
 	check(beam.get_child_count() == 4,
 		"beam stacks refraction, speed lines, core and particles only")
@@ -1040,17 +1032,20 @@ func _test_thrust() -> void:
 	actor.position = Vector2(-160, 0)
 	thrust._sweep()
 	check(hits == before_hits + 1, "thrust sweep hits the dummy on the dash path")
-	check(thrust.hit_reach < beam.travel * 0.5,
-		"hit range stays far shorter than the streak, like the MEAC dash")
+	beam.advance_active(0.0)
+	check(thrust.hit_reach < beam.band_span() * 0.5,
+		"hit range stays shorter than the streak")
+	check(is_equal_approx(actor.dash_time_left, charge_before + actor.dash_hit_recovery),
+		"effective thrust hit replenishes dash charge once")
 	check(thrust.last_dash_sequence == actor.dash_sequence, "one thrust per dash")
 	check(not thrust.request_attack(), "the same dash cannot thrust twice")
 
-	# 冲刺保留独立计时与速度，突刺不得延长冲刺。
+	# 突刺的判定仍不直接修改冲刺计时与速度。
 	var dash_timer: float = actor.dash_timer
 	var velocity: Vector2 = actor.velocity
 	thrust._physics_process(0.016)
 	check(actor.dash_timer == dash_timer and actor.velocity == velocity,
-		"thrust does not prolong or alter the dash")
+		"thrust sweep preserves dash timer and velocity")
 
 	thrust.finish()
 	check(not thrust.active and not thrust.hitbox.active, "thrust ends its hitbox")

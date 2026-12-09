@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://ui/main.tscn" id="1_arena"]
+
+[node name="World" instance=ExtResource("1_arena")]
+enemy_count = 1
+enemy_lives = 1
+player_lives = 1

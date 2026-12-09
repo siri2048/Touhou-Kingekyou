@@ -16,7 +16,7 @@ signal actions_flushed(actions: Array)
 signal action_buffered(action: StringName)
 
 ## 冻结期间需要缓存的动作，覆盖玩家在暂停时可以发出的指令。
-const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash", &"jump"]
+const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash", &"jump", &"parry"]
 
 @export var hitstop_enabled: bool = true
 @export var screen_shake_enabled: bool = true
@@ -167,6 +167,16 @@ func _restore_camera() -> void:
 	_camera = null
 	_shake_strength = 0.0
 	_shake_axis = Vector2.ZERO
+
+
+func reset_feedback() -> void:
+	_restore_camera()
+	shake_remaining = 0.0
+	hitstop_remaining = 0.0
+	_buffered.clear()
+	if _owns_pause:
+		_owns_pause = false
+		get_tree().paused = false
 
 
 func _exit_tree() -> void:

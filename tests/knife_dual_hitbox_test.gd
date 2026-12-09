@@ -12,7 +12,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	var world := load("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	var juice := root.get_node("Juice")
@@ -60,6 +60,8 @@ func run() -> void:
 	combat._start_attack(3)
 	var knife := combat.flying_knives
 	knife.set_physics_process(false)
+	# 第二把刀的内侧测试点仍须在玩家前方，背后目标由单向攻击测试覆盖。
+	knife.global_position.x += 120.0
 	knife.spin_angle = 0.0
 	knife._update_hitbox(false)
 	var dummy := world.get_node("DummyEnemy") as Node2D
