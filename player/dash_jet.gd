@@ -1,27 +1,18 @@
 class_name DashJet
 extends Node2D
 
-# The exhaust a dash leaves behind.
-#
-#   * three thin air-wave rings, fired for every dash - including a dash attack -
-#     expanding from small to large and drifting BACKWARDS along the dash axis.
-#     Each ring is born at the character's CURRENT position when its own delay
-#     comes up (not at the dash origin), so a moving dash leaves a layered stack
-#     of waves behind it. They travel on an ease-out curve (fast, then slow) so
-#     they read as puffs of air being shoved out rather than sliding along evenly.
-#   * a continuous jet of blue particles and short perpendicular streaks, for the
-#     plain dash only. A dash attack already fills that space with its beam, so
-#     the extras are skipped there and only the rings are kept.
-#
-# Everything is spawned into the world (not under the player) so the exhaust stays
-# where it was made while the character shoots away.
+# 冲刺留下的尾流。
+# 所有冲刺均生成三层细空气波环，包括冲刺攻击；波环由小变大并沿冲刺轴向后漂移。
+# 每层延迟到点后，在角色当时的位置生成，形成层次分明的尾流，并以先快后慢的速度运动。
+# 普通冲刺还持续喷出蓝色粒子与垂直短线；冲刺攻击已有刀光覆盖该区域，因此只保留波环。
+# 所有特效都生成到世界中，不作为玩家子节点，角色离开后尾流仍停留在生成的位置。
 
 const RING_SHADER := preload("res://assets/shaders/dash_ring.gdshader")
 const BAR_SHADER := preload("res://assets/shaders/dash_bar.gdshader")
 const PARTICLES := preload("res://common/sweep_particles.tscn")
 
 const RING_COUNT := 3
-## Local Y offset from the body origin to roughly the middle of the sprite.
+## 从物理原点到精灵中部的大致局部纵向偏移。
 const CENTER_OFFSET := Vector2(0, -28)
 
 @export var enabled: bool = true
@@ -31,13 +22,12 @@ const CENTER_OFFSET := Vector2(0, -28)
 @export_range(0.05, 0.8, 0.01) var ring_duration: float = 0.3
 @export_range(4.0, 60.0, 1.0) var ring_start_radius: float = 7.0
 @export_range(10.0, 120.0, 1.0) var ring_end_radius: float = 30.0
-## How far each ring drifts backwards over its life.
+## 每层波环在生命周期内向后漂移的距离。
 @export_range(0.0, 120.0, 1.0) var ring_drift: float = 24.0
-## Stagger between the three rings, so they do not pulse as one.
+## 三层波环的生成时间差，避免同时脉动。
 @export_range(0.0, 0.12, 0.005) var ring_delay: float = 0.045
-## How much faster each following ring drifts backwards. Ring i moves
-## `ring_drift * (1 + i * ring_speed_spread)` in the same time, so 0 makes all
-## three travel at the same speed and 0.7 spreads them into a clear fan.
+## 后续波环增加的后移速度比例。第 i 层在同一时间移动 ring_drift × (1 + i × ring_speed_spread)。
+## 设为 0 时三层同速，设为 0.7 时形成明显的扇形展开。
 @export_range(0.0, 1.5, 0.05) var ring_speed_spread: float = 0.35
 
 @export_group("Dash Jet")
@@ -70,8 +60,7 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Called the frame a dash starts. `with_extras` is false for a dash attack, where
-## the beam already covers the space the jet would fill.
+## 在冲刺起手帧调用。冲刺攻击的刀光已覆盖喷气区域，因此将 with_extras 设为 false。
 func fire(direction: Vector2, with_extras: bool = true) -> void:
 	if not enabled:
 		return
@@ -135,7 +124,7 @@ func _exit_tree() -> void:
 	_cleanup()
 
 
-# --- Air waves -----------------------------------------------------------------
+# 空气波环。
 
 func _build_rings() -> void:
 	_ring_anchors.clear()
@@ -166,30 +155,26 @@ func _animate_rings() -> void:
 		if t <= 0.0:
 			ring.visible = false
 			continue
-		# Each ring is born wherever the character is at that moment, so a moving
-		# dash leaves a layered stack of waves instead of all three stacked on the
-		# starting spot.
+		# 每层波环在延迟到点时的角色位置生成，使移动中的冲刺留下分层气浪，而非全部堆在起点。
 		if not _ring_born[i]:
 			_ring_born[i] = true
 			if is_instance_valid(_actor):
 				_ring_anchors[i] = _root.to_local(_actor.global_position + CENTER_OFFSET)
 		ring.visible = true
-		# Ease-out: most of the travel happens immediately, then it coasts.
+		# 缓出运动：起步阶段完成大部分位移，随后逐渐滑行减速。
 		var eased := 1.0 - pow(1.0 - t, 2.6)
 		var radius := lerpf(ring_start_radius, ring_end_radius, eased) * (1.0 + i * 0.12)
 		ring.scale = Vector2(radius, radius)
-		# Backwards along the dash axis. The spread is what separates the three
-		# rings into a fan instead of a stack: each one covers more ground in the
-		# same time, so the later rings pull away.
+		# 沿冲刺轴向后移动；后续波环在相同时间内移动得更远，使三层展开成扇形。
 		var drift := Vector2(-ring_drift * eased * (1.0 + i * ring_speed_spread), 0.0)
 		ring.position = _ring_anchors[i] + drift
 		var fade := (1.0 - t) * (1.0 - t)
-		# Fade in almost instantly, then die away.
+		# 几乎立即淡入，随后逐渐消失。
 		fade *= clampf(t / 0.12, 0.0, 1.0)
 		(ring.material as ShaderMaterial).set_shader_parameter("opacity", fade)
 
 
-# --- Jet: particles + perpendicular streaks ------------------------------------
+# 喷气粒子与垂直短线。
 
 func _build_particles() -> void:
 	_particles = PARTICLES.instantiate() as GPUParticles2D
@@ -221,7 +206,7 @@ func _emit_jet(delta: float) -> void:
 				"side": randf_range(-0.6, 0.6),
 				"length": randf_range(0.6, 1.25),
 			})
-	# The bars belong to the character's frame, so they follow it and trail behind.
+	# 短线使用角色坐标系，跟随角色并在后方形成拖尾。
 	if _bars != null and is_instance_valid(_actor):
 		_bars.global_position = _actor.global_position + CENTER_OFFSET
 		_bars.global_rotation = _direction.angle()
@@ -257,7 +242,7 @@ func _build_bars_mesh() -> void:
 	var thickness := 3.0
 	for row in _bar_rows:
 		var t := clampf(row["age"] / bar_lifetime, 0.0, 1.0)
-		# Fast at first, then coasting: the same ease-out as the rings.
+		# 与波环使用相同的缓出规律，先快后慢。
 		var eased := 1.0 - pow(1.0 - t, 2.2)
 		var x := -bar_drift * eased
 		var length_scale: float = row["length"]

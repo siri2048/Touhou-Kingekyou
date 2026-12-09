@@ -17,12 +17,13 @@ void vertex() {
 
 void fragment() {
 	float pattern = texture(warp_shape, UV + vec2(effect_time * 0.28, 0.0)).r;
-	float across = pow(max(sin(UV.y * 3.14159265), 0.0), 0.8);
-	float age = thrust_mode ? sin(UV.x * 3.14159265) : (0.25 + 0.75 * UV.x);
-	float mask = across * age * (0.35 + 0.65 * pattern) * trail_opacity;
+	float across = pow(max(sin(UV.y * 3.14159265), 0.0), 0.55);
+	float age = thrust_mode ? sin(UV.x * 3.14159265) : (0.4 + 0.6 * UV.x);
+	float mask = across * age * (0.5 + 0.5 * pattern) * trail_opacity;
 	vec2 tangent = vec2(-screen_flow.y, screen_flow.x);
 	vec2 offset = (screen_flow * (0.45 + pattern) + tangent * (pattern - 0.5) * 0.65);
-	offset *= SCREEN_PIXEL_SIZE * strength_px * mask;
+	// 在现有检查器参数下增强折射，保留导出范围，以及强度为零时完全关闭的行为。
+	offset *= SCREEN_PIXEL_SIZE * strength_px * 2.8 * mask;
 	vec3 refracted = texture(screen_texture, clamp(SCREEN_UV + offset, vec2(0.001), vec2(0.999))).rgb;
-	COLOR = vec4(refracted, mask * 0.85 * step(0.001, strength_px));
+	COLOR = vec4(refracted, mask * 0.95 * step(0.001, strength_px));
 }

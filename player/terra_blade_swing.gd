@@ -1,8 +1,8 @@
 class_name TerraBladeSwing
 extends RefCounted
 
-# MEAC TerraBlade.Attack(), normal mode, attackType == 0. The projectile's
-# extraUpdates = 1 means TWO AI updates per Terraria 60 Hz game tick.
+# 参考 MEAC 的 TerraBlade.Attack() 普通模式，attackType == 0。
+# 弹幕的 extraUpdates = 1 表示泰拉瑞亚每个 60 赫兹游戏帧包含两次人工智能更新。
 const AI_RATE := 120.0
 const TICK_COUNT := 42
 const FIRST_ACTIVE_TICK := 21
@@ -20,7 +20,7 @@ func _init(initial_vector: Vector2 = Vector2.ZERO) -> void:
 	var rotation := 0.0
 	var history := PackedVector2Array()
 	for timer in range(TICK_COUNT):
-		# MeleeProj.AI computes the held projectile center BEFORE Attack().
+		# MeleeProj.AI 在 Attack() 之前计算持握弹幕的中心位置。
 		var center := normalize_source(main) * 6.0
 		if timer < 20:
 			var target := project_ellipse(110.0, -PI / 2.0 - 0.5, -0.8)
@@ -42,13 +42,13 @@ func _init(initial_vector: Vector2 = Vector2.ZERO) -> void:
 
 
 static func normalize_source(value: Vector2) -> Vector2:
-	# Helper.Normalize2's nonzero fallback is intentional in the source.
+	# 原版 Helper.Normalize2 在向量为零时有意使用非零后备方向。
 	return Vector2(0.0, 0.001) if value == Vector2.ZERO else value.normalized()
 
 
 static func project_ellipse(radius: float, rotation: float, tilt: float) -> Vector2:
-	# Helper.Vector2Elipse2: FNA row-vector Z(-rotation), then X(tilt),
-	# then a 500-unit perspective projection. This is not a flattened 2D arc.
+	# 复现 Helper.Vector2Elipse2：使用 FNA 行向量，先绕 Z 轴旋转负角度，再绕 X 轴倾斜，
+	# 最后以 500 单位视距透视投影，而非直接压扁二维圆弧。
 	var point := Vector3(radius * cos(rotation), radius * sin(rotation) * cos(tilt),
 		-radius * sin(rotation) * sin(tilt))
 	return Vector2(point.x, point.y) * (500.0 / (500.0 - point.z))

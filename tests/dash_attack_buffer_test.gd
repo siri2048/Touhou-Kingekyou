@@ -1,0 +1,95 @@
+extends SceneTree
+
+var checks: int = 0
+
+func check(condition: bool, message: String) -> void:
+	assert(condition, message)
+	checks += 1
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	root.add_child(world)
+	current_scene = world
+	var juice := root.get_node("Juice")
+	juice.hitstop_enabled = false
+	juice.screen_shake_enabled = false
+	var actor := world.get_node("Player") as CharacterBody2D
+	actor.set_physics_process(false)
+	actor.position = Vector2(0, -2000)
+	var attack := actor.get_node("BasicAttack") as BasicAttack
+	attack.dash_end_attack_buffer_window = 0.1
+	var thrust := actor.get_node("DashThrust") as DashThrust
+	attack.set_physics_process(false)
+	thrust.set_physics_process(false)
+	attack.effect_intensity = 0.0
+	thrust.effect_intensity = 0.0
+	var starts: Array[int] = []
+	attack.attack_started.connect(func(step: int): starts.append(step))
+	# 延长测试冲刺，使起步转换窗口与末尾预输入窗口互不重叠。
+	actor.dash_duration = 0.3
+	actor.is_dashing = true
+	actor.dash_sequence += 1
+	actor.dash_timer = 0.101
+	attack.request_attack()
+	check(not attack._dash_end_attack_queued, "outside last 0.1 seconds is ignored")
+	actor.dash_timer = 0.1
+	attack.request_attack()
+	check(attack._dash_end_attack_queued, "exact 0.1 second boundary is accepted")
+	attack.advance_combat(0.04)
+	check(not attack.is_attacking and starts.is_empty(), "no slash during dash")
+	for i in range(100):
+		attack.request_attack()
+	actor.is_dashing = false
+	attack.request_attack() # 冲刺结束这一帧的新按键不应再增加第二份缓存。
+	attack.advance_combat(0.001)
+	check(attack.is_attacking and starts == [1], "one immediate slash after plain dash")
+	check(attack._pending_attack == 0.0 and not attack._dash_end_attack_queued,
+		"buffer is consumed once without an additional pre-swing delay")
+	check(actor.dash_sequence == 1, "attack buffer never starts another dash")
+	attack.cancel_attack()
+	# 起步按键仍转为突刺，之后的末尾按键缓存突刺后的普攻。
+	actor.is_dashing = true
+	actor.dash_sequence += 1
+	actor.dash_timer = actor.dash_duration
+	actor.dash_started.emit(Vector2.RIGHT)
+	attack.request_attack()
+	check(thrust.active and not attack._dash_end_attack_queued, "opening press converts to thrust")
+	actor.dash_timer = 0.08
+	attack._on_actions_flushed([&"attack"])
+	check(attack._dash_end_attack_queued, "hitstop-flushed attack also buffers")
+	attack.advance_combat(0.01)
+	check(not attack.is_attacking, "buffer does not interrupt thrust")
+	actor.is_dashing = false
+	attack.advance_combat(0.001)
+	check(not thrust.active and not thrust.hitbox.active and attack.is_attacking,
+		"thrust damage ends before followup slash starts")
+	check(starts == [1, 1], "one slash follows thrust")
+	attack.cancel_attack()
+	actor.is_dashing = true
+	actor.dash_timer = 0.05
+	attack.request_attack()
+	attack.cancel_attack()
+	actor.is_dashing = false
+	attack.advance_combat(0.001)
+	check(not attack.is_attacking, "cancellation clears buffered attack")
+	actor.is_dashing = true
+	actor.dash_timer = 0.08
+	attack.dash_end_attack_buffer_window = 0.05
+	attack.request_attack()
+	check(not attack._dash_end_attack_queued, "exported window controls acceptance")
+	actor.dash_timer = 0.03
+	attack.knives_in_flight = true
+	attack.request_attack()
+	check(not attack._dash_end_attack_queued, "flying knives keep attack lock")
+	attack.knives_in_flight = false
+	attack.dash_end_attack_buffer_window = 0.0
+	attack.request_attack()
+	check(not attack._dash_end_attack_queued, "zero disables buffer")
+	actor.is_dashing = false
+	print("DASH ATTACK BUFFER: %d checks passed" % checks)
+	world.queue_free()
+	await process_frame
+	quit()

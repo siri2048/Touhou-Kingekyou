@@ -1,5 +1,5 @@
-// Standalone float32 reference for the supplied MEAC source. No Terraria/FNA
-// assembly is loaded. The explicit row-vector matrices follow Helper.Vec3RotBy.
+// 针对提供的 MEAC 源码建立独立的单精度浮点参考，不加载泰拉瑞亚或 FNA 程序集。
+// 显式行向量矩阵遵循 Helper.Vec3RotBy 的变换规则。
 using System;
 
 public static class MeacTerraBladeReference

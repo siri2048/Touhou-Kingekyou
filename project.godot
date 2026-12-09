@@ -1,10 +1,10 @@
-; Engine configuration file.
-; It's best edited using the editor UI and not directly,
-; since the parameters that go here are not all obvious.
+; 引擎配置文件。
+; 建议通过编辑器界面修改，
+; 因为部分配置项的含义并不直观。
 ;
-; Format:
-;   [section] ; section goes between []
-;   param=value ; assign values to parameters
+; 格式：
+;   [section] ; 方括号中填写配置分组。
+;   param=value ; 为参数赋值。
 
 config_version=5
 
@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Juice="*res://autoload/juice.gd"
+InputBuffer="*res://autoload/input_buffer.tscn"
 
 [display]
 

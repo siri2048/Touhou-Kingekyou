@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Actual Forward+/D3D12 render checks and a contact sheet of slash lifetime.
+# 使用实际前向增强渲染与图形接口检查效果，并生成刀光生命周期对照图。
 var world: Node2D
 var player: CharacterBody2D
 var combat: BasicAttack
@@ -108,7 +108,7 @@ func _run() -> void:
 
 func _test_mirrored_color() -> void:
 	var camera := world.get_node("Camera2D") as Camera2D
-	# Hide the backdrop and actors so only the trail itself is measured.
+	# 隐藏背景与角色，只测量刀光本身。
 	var hidden_nodes: Array[CanvasItem] = [player.get_node("Sprite"), dummy.sprite,
 		world.get_node("BackgroundWall"), world.get_node("SolidBlocks")]
 	for node in hidden_nodes:
@@ -124,8 +124,7 @@ func _test_mirrored_color() -> void:
 		var effect := combat.visuals[0]
 		effect.set_physics_process(false)
 		combat.advance_combat(0.06)
-		# Test the reported failure directly: max hit flash, with no contact-star
-		# sprite to obscure whether the strip itself has been whitened.
+		# 直接验证此前的问题：将命中提亮设为最大，并隐藏接触闪光精灵，避免遮挡条带是否被泛白。
 		effect.flash_hit()
 		var frame := await _capture("color_right" if facing > 0.0 else "color_left")
 		var blue := 0
@@ -133,11 +132,10 @@ func _test_mirrored_color() -> void:
 		for y in range(frame.get_height()):
 			for x in range(frame.get_width()):
 				var pixel := frame.get_pixel(x, y)
-				# The shared palette is blue-white: cool pixels dominate.
+				# 共用调色盘采用蓝白色，冷色像素应占多数。
 				if pixel.b > 0.2 and pixel.b > pixel.r * 1.25 and pixel.b > pixel.g * 1.05:
 					blue += 1
-				# A trail that flashed pure white would lose all blue dominance
-				# while still being bright; count those as bleached.
+				# 整条拖尾闪成纯白时，亮度虽高但会失去蓝色优势；将此类像素计为过曝泛白。
 				if pixel.b > 0.55 and absf(pixel.b - pixel.r) < 0.05 and absf(pixel.b - pixel.g) < 0.05:
 					bleached += 1
 		counts.append(blue)
@@ -154,8 +152,7 @@ func _test_mirrored_color() -> void:
 
 
 func _capture_thrust() -> void:
-	# Render the dash streak on its own timeline. The actor is moved along the
-	# dash so the band is anchored to the ground the dash really covers.
+	# 沿独立时间线渲染冲刺拖尾，同时移动角色，使条带锚定实际经过的路径。
 	var thrust := player.get_node("DashThrust") as DashThrust
 	var sheet := Image.create(1500, 340, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.02, 0.025, 0.04))
@@ -176,8 +173,7 @@ func _capture_thrust() -> void:
 	check(thrust.active, "thrust fires for the render pass")
 	check(is_instance_valid(thrust.visual), "thrust beam exists for the render pass")
 
-	# The band is exactly the ground the dash covered, so frame 0 has to be a
-	# little way in or there is nothing to see yet.
+	# 条带只覆盖实际冲刺距离，因此首张截图需要稍微推进时间，否则尚无可见内容。
 	var timeline := [0.03, 0.06, 0.10, 0.14]
 	for i in range(timeline.size()):
 		var elapsed: float = timeline[i]
@@ -188,7 +184,7 @@ func _capture_thrust() -> void:
 		var frame := await _capture("thrust_stage_%d" % i)
 		frame.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(frame, Rect2i(90, 90, 300, 300), Vector2i(i * 375, 20))
-	# Count the cool beam pixels: the palette must be blue-white, not green.
+	# 统计冷色光束像素：调色盘应呈蓝白色，而非绿色。
 	var beam_frame := await _capture("thrust_beam")
 	var blue := 0
 	for y in range(beam_frame.get_height()):
@@ -210,8 +206,7 @@ func _capture_thrust() -> void:
 
 
 func _capture_thrust_intensity(thrust: DashThrust, camera: Camera2D) -> void:
-	# One column per Effect Intensity value, so the master dial can be judged
-	# without relaunching the game for each setting.
+	# 每种视觉总强度占一列，便于直接比较，无需为每个参数重新启动游戏。
 	var levels := [0.5, 1.0, 1.5]
 	var sheet := Image.create(levels.size() * 375, 340, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.02, 0.025, 0.04))
@@ -225,30 +220,28 @@ func _capture_thrust_intensity(thrust: DashThrust, camera: Camera2D) -> void:
 		player.position = start
 		thrust.request_attack()
 		thrust.visual.set_physics_process(false)
-		# Advance to the end of the dash so every column shows a full band.
+		# 推进到冲刺末尾，使每列都显示完整条带。
 		player.position = start + Vector2.LEFT * player.dash_speed * player.dash_duration
 		thrust.visual.advance_active(0.14)
 		var frame := await _capture("thrust_intensity_%d" % roundi(levels[i] * 100.0))
 		frame.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(frame, Rect2i(90, 90, 300, 300), Vector2i(i * 375, 20))
 		thrust.finish()
-		# The visual's own physics process is off in this pass, so drive the fade
-		# by hand or the released beam never frees itself.
+		# 本轮禁用了特效自身的物理更新，因此需要手动推进淡出，否则释放后的光束不会回收。
 		if is_instance_valid(thrust.visual):
 			thrust.visual.advance_fade(0.6)
 		player.is_dashing = false
 		await process_frame
 	sheet.save_png(output_dir.path_join("thrust_intensity.png"))
 	thrust.effect_intensity = 1.0
-	# This pass drives the visuals by hand, so clear anything still fading.
+	# 本轮手动推进特效，开始前先清除仍在淡出的残留。
 	for node in get_nodes_in_group("thrust_effects"):
 		node.queue_free()
 	await process_frame
 
 
 func _capture_thrust_length(thrust: DashThrust, camera: Camera2D) -> void:
-	# length_per_dash used to be invisible above 1.0, so keep a side-by-side
-	# proof that raising it really pushes the streak past the actor.
+	# 此前 length_per_dash 超过 1.0 后没有明显变化，因此保留并排对照，验证增大参数确实让条带越过角色。
 	var levels := [1.0, 1.6]
 	var sheet := Image.create(levels.size() * 375, 340, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.02, 0.025, 0.04))
@@ -262,7 +255,7 @@ func _capture_thrust_length(thrust: DashThrust, camera: Camera2D) -> void:
 		player.position = start
 		thrust.request_attack()
 		thrust.visual.set_physics_process(false)
-		# Advance to the end of the dash so both columns are fully grown.
+		# 推进到冲刺末尾，确保两列条带都已完全展开。
 		player.position = start + Vector2.LEFT * player.dash_speed * player.dash_duration
 		thrust.visual.advance_active(0.14)
 		check(is_equal_approx(thrust.visual.band_span(),
@@ -284,8 +277,7 @@ func _capture_thrust_length(thrust: DashThrust, camera: Camera2D) -> void:
 
 
 func _capture_afterimages() -> void:
-	# Four frames of the dash trail, so the blue ghosts can be judged against the
-	# background instead of only through asserts.
+	# 展示四个时刻的冲刺拖尾，便于在实际背景上观察蓝色残影，而不只依赖断言。
 	var trail := player.get_node("AfterimageTrail") as AfterimageTrail
 	var camera := world.get_node("Camera2D") as Camera2D
 	var sheet := Image.create(1200, 300, false, Image.FORMAT_RGBA8)
@@ -316,7 +308,7 @@ func _capture_afterimages() -> void:
 	check(get_nodes_in_group("afterimages").size() >= 3, "the dash drops three or more afterimages")
 	sheet.save_png(output_dir.path_join("afterimages.png"))
 
-	# The newest ghost has to actually be Celeste blue on screen.
+	# 最新残影在画面中应实际呈现蔚蓝风格的蓝色。
 	var shot := await _capture("afterimage_tint")
 	var cool := Color(0, 0, 0)
 	for y in range(shot.get_height()):
@@ -361,8 +353,7 @@ func _capture_dash_jet() -> void:
 		jet._process(0.035)
 		var frame := await _capture("dash_jet_%d" % i)
 		frame.convert(Image.FORMAT_RGBA8)
-		# Frame the shot on the character's actual screen position, so the rings
-		# are never cut off by the crop.
+		# 按角色实际屏幕位置取景，避免裁剪掉空气波环。
 		var screen := world.get_viewport().get_canvas_transform() * player.global_position
 		var rect := Rect2i(Vector2i(screen) - Vector2i(150, 170), Vector2i(300, 300))
 		rect = rect.intersection(Rect2i(Vector2i.ZERO, frame.get_size()))

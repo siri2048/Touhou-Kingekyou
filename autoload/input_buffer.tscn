@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://ba6ptboyfhmev"]
+
+[ext_resource type="Script" uid="uid://bbxbb8ea2cesp" path="res://autoload/input_buffer.gd" id="1"]
+
+[node name="InputBuffer" type="Node" unique_id=1491335535]
+script = ExtResource("1")

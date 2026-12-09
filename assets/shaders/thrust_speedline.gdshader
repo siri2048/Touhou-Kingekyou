@@ -1,8 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded, blend_add;
 
-// Streaks racing backwards along the thrust axis. Each lane gets its own
-// random speed, length and brightness, so the lines never form a visible grid.
+// 速度线沿突刺轴向后飞掠。每条线分别随机速度、长度和亮度，避免排列出明显的网格。
 uniform float effect_time = 0.0;
 uniform float opacity = 1.0;
 uniform float lane_count = 24.0;
@@ -20,18 +19,17 @@ void fragment() {
 	float local_y = fract(UV.y * lane_count) - 0.5;
 	float band = 1.0 - smoothstep(0.0, 0.14 + seed * 0.22, abs(local_y));
 
-	// A streak head slides backwards as time advances; the segment behind it
-	// fades out, which reads as motion blur rather than a solid bar.
+	// 线头随时间向后滑动，后方线段逐渐淡出，形成运动模糊感，而非实心长条。
 	float speed = 0.5 + seed * 1.7;
 	float head = fract(UV.x + effect_time * speed + seed * 3.7);
 	float streak_length = 0.05 + seed * 0.17;
 	float streak = smoothstep(0.0, streak_length, head)
 		* (1.0 - smoothstep(streak_length, streak_length * 2.1, head));
 
-	// Hold the lines off the grip and pull them short of the needle tip.
+	// 速度线避开握持端，并在针状尖端前提前收束。
 	float envelope = smoothstep(envelope_start, envelope_start + 0.2, UV.x)
 		* (1.0 - smoothstep(0.58, 0.98, UV.x));
-	// Fade the outermost lanes so the quad's own edge never shows as a box.
+	// 淡出最外侧的线条，避免暴露四边形边框。
 	float border = smoothstep(0.0, 0.10, UV.y) * (1.0 - smoothstep(0.90, 1.0, UV.y));
 
 	float alpha = band * streak * envelope * border * (0.2 + seed * 0.8) * opacity;

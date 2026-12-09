@@ -1,9 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded, blend_add;
 
-// One short perpendicular streak. UV.x runs across the stroke, UV.y along it, so
-// both ends taper and the bar reads as a line of air rather than a rectangle.
-// Colour comes from the uniform; per-bar fade rides in the vertex colour's alpha.
+// 短小的垂直气流线。UV.x 沿线宽展开，UV.y 沿线长展开，两端收尖，避免呈现矩形。
+// 颜色由统一参数提供，每条线的淡出由顶点颜色的透明度控制。
 uniform vec4 tint : source_color = vec4(0.5, 0.78, 1.0, 1.0);
 uniform float energy : hint_range(0.0, 8.0) = 1.0;
 

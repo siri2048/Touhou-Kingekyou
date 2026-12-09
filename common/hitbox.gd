@@ -12,8 +12,7 @@ var _hit_targets: Array[Node] = []
 
 
 func _ready() -> void:
-	# Resolve after movement and attack input. The logical flag gates damage
-	# without mutating collision shapes during physics queries.
+	# 在移动与攻击输入处理后结算伤害。通过逻辑开关控制伤害，避免在物理查询期间修改碰撞形状。
 	process_physics_priority = 10
 
 
@@ -32,7 +31,7 @@ func _physics_process(_delta: float) -> void:
 	if not active or attack_data == null:
 		return
 	var areas := _combat_overlaps()
-	# Parry wins over a simultaneous weapon clash.
+	# 同时发生弹反与拼刀时，优先处理弹反。
 	if _try_parry(areas):
 		return
 	for area in areas:
@@ -82,8 +81,7 @@ func _try_parry(areas: Array[Area2D]) -> bool:
 
 
 func _combat_overlaps() -> Array[Area2D]:
-	# Query the current transform: Area2D's cached overlaps can still describe
-	# the previous facing on the tick a fast combo turns around.
+	# 按当前变换查询碰撞；快速转身连段时，Area2D 的重叠缓存可能仍对应上一帧朝向。
 	var shape_node := get_node("CollisionShape2D") as CollisionShape2D
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape_node.shape

@@ -1,33 +1,21 @@
 extends Node
 
-# =====================================================================================
-#  GAME FEEL: HITSTOP + SCREEN SHAKE + HITSTOP INPUT BUFFER
-#
-#  One global place that owns every freeze and every camera shove, so no caller has
-#  to know how pausing works. Call these two methods and forget about it:
-#
-#    Juice.hitstop(0.035)                            # freeze everything for 35 ms
-#    Juice.shake(2.0, 0.12, Vector2.RIGHT)           # shove the camera along an axis
-#    Juice.shake(1.2, 0.1)                           # no axis: two-axis jitter
-#
-#  Requests stack the safe way: asking for a freeze while one is already running
-#  extends it to the longer of the two instead of restarting or cutting it short,
-#  so a dash tick can never shorten a heavy hit's freeze.
-#
-#  PAUSING EATS INPUT. A node's _physics_process does not run while the tree is
-#  paused, so an attack pressed during a freeze would be lost - which is exactly
-#  what used to turn intended dash-thrusts into plain dashes. So every tracked
-#  action pressed while frozen is recorded here and delivered once, in order, on
-#  `actions_flushed` the moment the freeze ends. Consumers listen to that signal
-#  instead of polling Input during a freeze.
-# =====================================================================================
+# 游戏手感：顿帧、震屏与顿帧输入缓存。
+# 此单例统一管理冻结与镜头位移，调用方无需自行处理暂停。
+# Juice.hitstop(0.035)：冻结整个游戏 35 毫秒。
+# Juice.shake(2.0, 0.12, Vector2.RIGHT)：沿指定轴震屏。
+# Juice.shake(1.2, 0.1)：沿两个轴震屏。
+# 冻结期间再次请求顿帧时，取剩余时长与新请求中的较大值，避免冲刺的轻顿帧缩短重击顿帧。
+# 场景树暂停时，游戏节点不会执行 _physics_process，因此必须额外记录冻结期间的按键。
+# 冻结结束时通过 actions_flushed 按顺序一次性分发这些指令，避免冲刺攻击退化为普通冲刺。
 
-## Emitted once when a freeze ends, with every action pressed during it (each
-## action at most once). Consumers should turn these into their own buffered
-## requests, not into "the key is still held".
+## 冻结结束时发出一次信号，包含冻结期间的按键，每种动作最多一次。
+## 接收方应将其视为新的缓存请求，而非按键仍被按住。
 signal actions_flushed(actions: Array)
+## 首次捕获冻结期间的按键时发出，供输入系统同时保存方向快照。
+signal action_buffered(action: StringName)
 
-## Actions buffered across a freeze. Anything the player can ask for while frozen.
+## 冻结期间需要缓存的动作，覆盖玩家在暂停时可以发出的指令。
 const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash", &"jump"]
 
 @export var hitstop_enabled: bool = true
@@ -38,9 +26,7 @@ var shake_remaining: float = 0.0
 
 var _owns_pause: bool = false
 var _buffered: Array[StringName] = []
-## Last seen physical state of each tracked action. Edge detection instead of
-## just_pressed because this runs in _process, while the press may have been
-## registered during the physics step of the same frame.
+## 上次采样的按键状态。使用边沿检测补充 just_pressed，兼容渲染帧与物理帧之间的按键时序。
 var _held: Dictionary = {}
 
 var _camera: Camera2D
@@ -48,28 +34,26 @@ var _camera_base_offset := Vector2.ZERO
 var _shake_duration: float = 0.0
 var _shake_strength: float = 0.0
 var _shake_clock: float = 0.0
-## Unit axis the camera is shoved along. ZERO means the old two-axis jitter.
+## 镜头位移的单位轴向；零向量表示沿两个轴抖动。
 var _shake_axis := Vector2.ZERO
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Poll input after every gameplay node has run this physics step. A dash
-	# freezes the tree inside the player's own _physics_process, which means the
-	# attack controller later in the tree never gets to read the key - so the
-	# poll has to happen after that, or the press that started the freeze is lost.
+	# 在所有游戏节点完成当前物理步后采样输入。
+	# 冲刺可能在玩家的 _physics_process 中暂停场景，使后续攻击控制器无法读到按键；
+	# 因此采样必须安排在最后，才能保留触发冻结这一帧的输入。
 	process_physics_priority = 100
 
 
-# --- Hitstop -------------------------------------------------------------------
+# 顿帧管理。
 
-## Freezes the whole tree for `duration` seconds, holding any input pressed during
-## the freeze until it ends. Returns false when the request was declined (disabled,
-## no duration, or another system owns the pause).
+## 冻结整个场景树 duration 秒，并保留期间的按键，在冻结结束后分发。
+## 禁用顿帧、时长无效或其他系统已占用暂停时拒绝请求，返回 false。
 func hitstop(duration: float = 0.035) -> bool:
 	if not hitstop_enabled or duration <= 0.0:
 		return false
-	# Do not take ownership of a pause initiated by a menu or another system.
+	# 不接管菜单或其他系统发起的暂停。
 	if get_tree().paused and not _owns_pause:
 		return false
 	hitstop_remaining = maxf(hitstop_remaining, duration)
@@ -82,11 +66,10 @@ func is_hitstopping() -> bool:
 	return _owns_pause and hitstop_remaining > 0.0
 
 
-# --- Screen shake --------------------------------------------------------------
+# 震屏管理。
 
-## Shakes the camera. Pass a direction to shove it along that axis only, which
-## is what a dash wants: the jolt reads as "you went that way". Without one the
-## two-axis jitter is used, which suits a hit that has no direction.
+## 震动镜头；传入方向时只沿该轴位移，适合表现冲刺的方向性冲击。
+## 不传方向时沿两个轴抖动，适合没有明确方向的命中反馈。
 func shake(intensity: float = 1.2, duration: float = 0.1,
 		direction: Vector2 = Vector2.ZERO) -> void:
 	if not screen_shake_enabled or intensity <= 0.0 or duration <= 0.0:
@@ -105,12 +88,12 @@ func shake(intensity: float = 1.2, duration: float = 0.1,
 	_shake_axis = direction.normalized() if direction != Vector2.ZERO else Vector2.ZERO
 
 
-## Which axis the camera is currently being shoved along. ZERO = two-axis jitter.
+## 当前震屏使用的轴向；零向量表示沿两个轴抖动。
 func shake_axis() -> Vector2:
 	return _shake_axis
 
 
-# --- Frame loop ----------------------------------------------------------------
+# 逐帧更新。
 
 func _process(delta: float) -> void:
 	_tick_hitstop(delta)
@@ -129,15 +112,12 @@ func _tick_hitstop(delta: float) -> void:
 		return
 	_owns_pause = false
 	get_tree().paused = false
-	# The scene is live again, so hand back everything asked for while it was not.
+	# 场景恢复运行，将暂停期间收集的指令交还给游戏逻辑。
 	_flush_actions()
 
 
-## Records presses that a freeze would otherwise swallow. Presses outside a freeze
-## are left alone: those nodes are running and read Input themselves.
-##
-## This runs at the very end of the physics step, after the node that may have
-## frozen the tree, so a press that arrived in this same step is still counted.
+## 记录会被冻结吞掉的按键；非冻结期间由各节点自行读取输入。
+## 此方法在物理步末尾执行，即使场景在当前物理步才被冻结，也能保留同一步中的输入。
 func _poll_actions() -> void:
 	for action in TRACKED_ACTIONS:
 		var held := Input.is_action_pressed(action)
@@ -150,6 +130,7 @@ func _poll_actions() -> void:
 			continue
 		if not _buffered.has(action):
 			_buffered.append(action)
+			action_buffered.emit(action)
 
 
 func _flush_actions() -> void:
@@ -171,7 +152,7 @@ func _tick_shake(delta: float) -> void:
 		if _shake_axis == Vector2.ZERO:
 			wave = Vector2(sin(_shake_clock * 140.0), cos(_shake_clock * 173.0))
 		else:
-			# A single axis, so the shove follows the dash exactly.
+			# 只沿指定轴位移，使镜头冲击方向与冲刺方向一致。
 			wave = _shake_axis * sin(_shake_clock * 130.0)
 		_camera.offset = _camera_base_offset + wave * _shake_strength * envelope
 		_camera.force_update_scroll()

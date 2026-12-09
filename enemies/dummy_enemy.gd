@@ -3,7 +3,7 @@ extends EnemyBase
 
 const BLOOD_SCENE := preload("res://common/blood_splatter.tscn")
 
-## The front of this stationary dummy faces right unless flipped here.
+## 假人默认面向右侧；可通过此参数翻转朝向。
 @export var facing_right: bool = true
 @export_range(1.0, 40.0, 0.5) var hit_animation_fps: float = 18.0
 
@@ -20,7 +20,7 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# A training target is anchored: no gravity, sliding, impulses or knockback.
+	# 训练假人固定在原地，不受重力、滑动、冲量或击退影响。
 	velocity = Vector2.ZERO
 
 

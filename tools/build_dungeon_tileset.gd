@@ -1,14 +1,10 @@
 extends SceneTree
 
-# Builds assets/dungeon_tileset.tres from assets/dungeon-tileset.png.
-#
-# Every 16x16 atlas cell that contains any opaque pixel becomes a paintable
-# tile. Cells that are completely opaque additionally get a full-cell collision
-# polygon on physics layer 0 (collision_layer 1 = "World"), so they can be
-# painted into a solid-block layer. Partially transparent cells (props, rounded
-# caps, slopes, chains) stay collision-free.
-#
-# Run:  godot --headless --path . --script res://tools/build_dungeon_tileset.gd
+# 根据 assets/dungeon-tileset.png 生成 assets/dungeon_tileset.tres。
+# 每个包含不透明像素的 16 × 16 图集格都生成可绘制图块。
+# 完全不透明的格子额外生成覆盖整格的碰撞多边形，放在物理层 0，对应世界碰撞层值 1。
+# 部分透明的装饰、圆角、斜坡和链条图块不生成碰撞。
+# 运行方式：godot --headless --path . --script res://tools/build_dungeon_tileset.gd
 
 const ATLAS_PATH := "res://assets/dungeon-tileset.png"
 const OUTPUT_PATH := "res://assets/dungeon_tileset.tres"

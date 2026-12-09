@@ -1,9 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded, blend_mix;
 
-// Dash streak, modelled on MEAC DashingLightEff: a narrow bright leading edge,
-// a wide body behind it, and a tail that dissolves through alpha instead of
-// ending on a hard edge. UV.x runs tail (0) to leading point (1).
+// 参考 MEAC 的 DashingLightEff 绘制冲刺拖尾：前沿窄亮、后方宽厚，尾部通过透明度消散。
+// UV.x 从尾端的 0 延伸到尖端的 1，避免出现硬切边缘。
 uniform sampler2D thrust_shape : repeat_enable, filter_linear;
 uniform sampler2D color_palette : repeat_disable, filter_linear;
 uniform float energy = 2.4;
@@ -21,18 +20,16 @@ void fragment() {
 	float core = pow(max(0.0, 1.0 - across), core_sharpness);
 	float glow = pow(max(0.0, 1.0 - across), 1.5);
 
-	// Fine fibres along the blade plus a slow sheen sweeping the length.
+	// 沿刀光添加细纤维，并让缓慢流动的光泽扫过整条刀光。
 	float fibers = texture(thrust_shape, vec2(UV.x * 2.4 - effect_time * 2.0, UV.y)).r;
 	float sheen = texture(thrust_shape, vec2(UV.x * 1.1 - effect_time * 0.9, 0.5)).r;
 
-	// Both ends dissolve. A short cutoff here is what read as a pasted-on white
-	// block at the leading edge, so the point gets a long fade as well.
+	// 两端都逐渐消散；尖端也使用较长的淡出，避免短截断形成粘贴上去的白色方块。
 	float tail = smoothstep(0.0, 0.22, UV.x);
 	float point = 1.0 - smoothstep(0.68, 1.0, UV.x);
 	float envelope = tail * point;
 
-	// Brightest near the leading edge, still solid through the body, so the band
-	// reads as one streak instead of a bright tip with a cloud behind it.
+	// 前沿最亮，主体仍保持连贯，让整条刀光形成整体，避免亮尖端后跟着一团散点。
 	float brightness = mix(0.62, 1.0, smoothstep(0.15, 0.75, UV.x));
 	float weight = (core * 0.66 + glow * 0.42) * envelope * brightness
 		* (0.74 + fibers * 0.46 + sheen * 0.26);

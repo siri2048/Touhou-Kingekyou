@@ -8,30 +8,46 @@ signal attack_started(step: int)
 signal attack_finished(step: int)
 
 @export_group("Basic Attack")
-## Five timing beats, starting at the first active source pose (no preparation).
+## 从原版第一个有效攻击姿态开始播放五拍，跳过准备动作。
 @export_range(0.02, 0.15, 0.005) var frame_duration: float = 0.035
-@export_range(0.0, 0.5, 0.005) var combo_followup_window: float = 0.1
-## Delay between the attack press and the first slash actually starting. A dash
-## pressed inside this window claims the strike and becomes a thrust instead, so
-## a slash and a thrust can never run at the same time.
+@export_range(0.0, 0.5, 0.005) var combo_followup_window: float = 0.3
+## 按下攻击到实际出刀之间的缓冲时长。
+## 此期间输入冲刺会将该次攻击转为突刺，避免挥砍与突刺同时出现。
 @export_range(0.0, 0.15, 0.005) var attack_buffer: float = 0.04
-## How long after the attack press a dash still converts that press into a
-## thrust. Measured from the press itself, so it covers the buffer plus the
-## opening frames of the swing. A dash pressed later than this is swallowed
-## entirely: no dash, no thrust, and the swing keeps going untouched.
+## 从按下攻击开始计算，允许冲刺将该次攻击转为突刺的时间，涵盖缓冲期与挥砍起步阶段。
+## 超过此时间后，只在统一的末尾预输入窗口缓存冲刺，并在连段衔接帧执行。
 @export_range(0.0, 0.2, 0.005) var attack_dash_window: float = 0.05
+## 普通冲刺或冲刺攻击结束前，接受下一次普攻输入的时间窗口。
+var dash_end_attack_buffer_window: float:
+	get: return float(get_node("/root/InputBuffer").preinput_window)
+	set(value): get_node("/root/InputBuffer").preinput_window = value
 @export var attack_data: AttackData
 
 @export_group("Slash")
-## Master dial for how loud the slash looks. Scales glow, refraction, sweep
-## particles and the impact burst together. 0 leaves the hitbox working but
-## hides every visual.
+## 刀光视觉总强度，同时缩放泛光、折射、路径粒子和命中爆发。
+## 设为 0 时保留伤害判定，但隐藏视觉效果。
 @export_range(0.0, 2.0, 0.05) var effect_intensity: float = 1.0
+## 水平前两段与空中上、下普攻共用的尺寸，同时缩放刀光、扰动、路径粒子与伤害碰撞箱。
+## 默认 1.2；设为 2.4 时整体尺寸为当前默认的两倍，不影响第三段飞刀或冲刺攻击。
 @export_range(0.25, 3.0, 0.05) var slash_scale: float = 1.2
 @export_range(1.0, 8.0, 0.1) var slash_glow_energy: float = 3.2
 @export_range(0.05, 0.6, 0.01) var trail_fade_duration: float = 0.2
 @export_range(0, 256, 16) var sweep_particle_count: int = 112
 @export_range(0.0, 16.0, 0.5) var distortion_strength: float = 7.0
+@export_group("Vertical Attack")
+## 上下普攻结束到下一次竖向出刀之间的间隔；可以预输入，但不会提前释放。
+@export_range(0.0, 0.5, 0.005) var vertical_attack_interval: float = 0.1
+@export_group("Flying Knife Finisher")
+@export_range(0.0, 1.0, 0.01) var knife_hold_duration: float = 0.1
+@export_range(0.1, 1.0, 0.01) var knife_outbound_duration: float = 0.32
+@export_range(400.0, 3000.0, 50.0) var knife_return_speed: float = 1600.0
+## 旋转双刀的统一尺寸：同步缩放刀身、旋转拖尾、攻击判定与撞墙碰撞体。
+## 默认 0.35；设为 0.7 时为默认大小的两倍，不改变投掷距离和飞行速度。
+@export_range(0.05, 2.0, 0.01) var knife_scale: float = 0.35
+# 为旧交叉斩视觉辅助方法保留的兼容参数，当前不再用于实际绘制。
+var cross_forward: float = 70.0
+var cross_half_width: float = 42.0
+var cross_half_height: float = 58.0
 @export_group("Hit Feedback")
 @export_range(32, 512, 16) var impact_particle_count: int = 192
 @export_range(1.0, 10.0, 0.1) var impact_glow_energy: float = 5.0
@@ -39,37 +55,58 @@ signal attack_finished(step: int)
 @export_range(0.0, 4.0, 0.1) var hit_shake_intensity: float = 1.2
 @export_range(0.0, 0.3, 0.01) var hit_shake_duration: float = 0.1
 
+var knives_in_flight: bool = false
+var flying_knives: FlyingKnives
+
 var current_step: int = 0
 var is_attacking: bool = false
 var _elapsed: float = 0.0
 var _followup_left: float = 0.0
 var _queued: bool = false
+var attack_direction := Vector2.RIGHT
+var _pending_direction := Vector2.RIGHT
+var _queued_direction := Vector2.RIGHT
+var _vertical_recovery_left: float = 0.0
+var _vertical_pending: bool = false
+var _vertical_pending_direction := Vector2.UP
 var _chain_boundary_reached: bool = false
-var _strike_cancelled: Array[bool] = [false, false]
-## Counts down the pre-swing buffer. While it runs no slash exists yet, so a
-## dash can still claim the press without a slash having to be torn down.
+var _strike_cancelled: Array[bool] = [false, false, false]
+## 出刀前的缓冲倒计时。此时尚未生成刀光，冲刺可以直接领取攻击输入，无需销毁挥砍特效。
 var _pending_attack: float = 0.0
-## Seconds since the last accepted attack press, buffered or not. This is the
-## clock the dash window is measured against, so "early in the attack" means
-## early relative to the press and not to the first active frame.
+## 判断是否缓存了一次冲刺结束后的攻击，不会因此缓存另一次冲刺。
+var _dash_end_attack_queued: bool:
+	get: return inputs.has_action(actor, &"attack")
+var _dash_combo_offset: int = 0
+## 距离上次接受攻击按键经过的秒数，包含缓冲阶段。
+## 冲刺转换窗口以按键时刻计时，而非以首个有效攻击帧计时。
 var _since_press: float = -1.0
 
 @onready var juice: Node = get_node("/root/Juice")
+@onready var inputs: Node = get_node("/root/InputBuffer")
 @onready var actor: CharacterBody2D = get_parent() as CharacterBody2D
 @onready var body_sprite: Sprite2D = actor.get_node("Sprite")
-@onready var slashes: Array[Node2D] = [$SlashA, $SlashB]
-var visuals: Array[SlashVisual] = [null, null]
-@onready var hitboxes: Array[Hitbox] = [$SlashA/Hitbox, $SlashB/Hitbox]
+@onready var slashes: Array[Node2D] = [$SlashA, $SlashB, $SlashC]
+var visuals: Array[SlashVisual] = [null, null, null]
+@onready var hitboxes: Array[Hitbox] = [$SlashA/Hitbox, $SlashB/Hitbox, $SlashC/Hitbox]
+
+
+var cross_visual: SlashVisual
+var _cross_hits: Array[Node] = []
+@onready var cross_hitbox: Hitbox = $SlashC/SecondHitbox
 
 
 func _ready() -> void:
-	for i in range(2):
+	cross_hitbox.owner_actor = actor
+	cross_hitbox.hit_confirmed.connect(_on_hit_confirmed)
+	cross_hitbox.clashed.connect(func(_other: Hitbox, _pos: Vector2): _strike_cancelled[2] = true)
+	cross_hitbox.attack_parried.connect(func(_other: Node2D, _pos: Vector2): _strike_cancelled[2] = true)
+	cross_hitbox.set_physics_process(false)
+	for i in range(3):
 		hitboxes[i].owner_actor = actor
 		hitboxes[i].hit_confirmed.connect(_on_hit_confirmed)
 		hitboxes[i].clashed.connect(func(_other: Hitbox, _pos: Vector2): _strike_cancelled[i] = true)
 		hitboxes[i].attack_parried.connect(func(_other: Node2D, _pos: Vector2): _strike_cancelled[i] = true)
 		hitboxes[i].set_physics_process(false)
-	juice.actions_flushed.connect(_on_actions_flushed)
 	if actor.has_signal("dash_started"):
 		actor.dash_started.connect(_on_actor_dash_started)
 
@@ -80,64 +117,134 @@ func _physics_process(delta: float) -> void:
 	advance_combat(delta)
 
 
-## Attacks pressed while the scene was frozen. Settled here, once, the moment the
-## freeze ends - which is what keeps a dash-thrust from degrading into a plain
-## dash when the press lands inside the dash's own hitstop.
+## 处理冻结期间的攻击输入，在冻结结束后结算一次。
+## 这样在冲刺起手顿帧中按下攻击，也不会丢失本应触发的突刺。
 func _on_actions_flushed(actions: Array) -> void:
 	if actions.has(&"attack"):
 		request_attack()
 
 
-func request_attack() -> void:
+## 横向键优先；普通竖向普攻仅允许在空中触发。无输入时采用指定后备方向。
+func input_attack_direction(fallback: Vector2 = Vector2.ZERO) -> Vector2:
+	if Input.is_action_pressed("move_right") or Input.is_action_pressed("move_left"):
+		return Vector2.RIGHT if Input.is_action_pressed("move_right") else Vector2.LEFT
+	if not actor.is_on_floor():
+		if Input.is_action_pressed("move_up"):
+			return Vector2.UP
+		if Input.is_action_pressed("move_down"):
+			return Vector2.DOWN
+	if fallback != Vector2.ZERO:
+		return fallback
+	return Vector2.RIGHT if body_sprite.flip_h else Vector2.LEFT
+
+
+func combo_offset() -> int:
+	return current_step if attack_direction.y == 0.0 else 0
+
+
+func capture_attack_direction() -> Vector2:
+	var fallback := Vector2.ZERO
 	if actor.is_dashing:
-		# Only the opening frames of a dash can turn an attack press into a
-		# thrust. Later than that the dash is committed and the press is
-		# swallowed, so no slash ever runs alongside a dash.
+		fallback = actor.dash_dir
+	elif inputs.has_action(actor, &"dash"):
+		fallback = inputs.peek(actor).payload.direction
+	return input_attack_direction(fallback)
+
+
+func _next_step(direction: Vector2, offset: int) -> int:
+	# 竖向普攻始终重复单段；切回水平时从第一段开始。
+	return 1 if direction.y != 0.0 or attack_direction.y != 0.0 else offset % 3 + 1
+
+
+func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
+	if knives_in_flight:
+		return
+	if _dash_end_attack_queued:
+		return
+	if direction == Vector2.ZERO:
+		direction = capture_attack_direction()
+	if inputs.has_action(actor, &"dash"):
+		# 此输入排在已缓存的冲刺之后，不属于当前挥砍的连段输入。
+		inputs.enqueue(actor, &"attack", attack_duration() - _elapsed + actor.dash_duration
+			+ inputs.preinput_window, {"combo_offset": combo_offset(), "direction": direction})
+		return
+	# 已接受的按键独占缓冲，连续按键不能无限推迟出刀；后续判断仍优先处理冲刺转换。
+	if _pending_attack > 0.0 and not actor.is_dashing:
+		return
+	if actor.is_dashing:
+		# 起步阶段的输入仍优先转为突刺；之后仅在末尾窗口缓存冲刺结束后的普攻。
 		var thrust := actor.get_node_or_null("DashThrust") as DashThrust
 		if thrust != null and thrust.can_claim_dash():
 			_fire_thrust()
+		elif dash_end_attack_buffer_window > 0.0 \
+				and actor.dash_timer <= dash_end_attack_buffer_window + 0.000001:
+			inputs.enqueue(actor, &"attack", actor.dash_timer + inputs.preinput_window,
+				{"combo_offset": _dash_combo_offset, "direction": direction})
+		return
+	if direction.y == 0.0:
+		_vertical_pending = false
+	if direction.y != 0.0 and not is_attacking and _vertical_recovery_left > 0.000001:
+		if not _vertical_pending:
+			_vertical_pending = true
+			_vertical_pending_direction = direction
 		return
 	if not is_attacking:
 		_since_press = 0.0
 		if _followup_left > 0.0:
-			# Chaining inside the followup window is already committed input.
-			_start_attack(3 - current_step)
+			# 在连段保持窗口内输入攻击，视为立即确认下一段。
+			_start_attack(_next_step(direction, current_step), direction)
 		elif attack_buffer > 0.0:
 			_pending_attack = attack_buffer
+			_pending_direction = direction
 		else:
-			_start_attack(1)
+			_start_attack(1, direction)
 	elif _elapsed + 0.000001 >= frame_duration * 2.0:
 		_since_press = 0.0
-		if _chain_boundary_reached:
-			_start_attack(3 - current_step)
+		if _chain_boundary_reached and not (attack_direction.y != 0.0
+				and direction.y != 0.0 and vertical_attack_interval > 0.0):
+			_start_attack(_next_step(direction, current_step), direction)
 		else:
 			_queued = true
+			_queued_direction = direction
 
 
-## Whether a dash may start right now. The dash is only allowed to interrupt the
-## opening moments of an attack; past that window it is refused so a slash can
-## never be cut short mid-swing.
+## 最后一拍是统一动作衔接窗口，同时允许接连段和冲刺。
+func can_chain_action() -> bool:
+	return is_attacking and not knives_in_flight and current_step in [1, 2] \
+		and _elapsed + 0.000001 >= chain_time()
+
+
+## 起步输入转为突刺；最后一拍的输入直接衔接普通冲刺。
 func allows_dash() -> bool:
+	if knives_in_flight:
+		return true
 	if _pending_attack > 0.0 or not is_attacking:
+		return true
+	if can_chain_action():
 		return true
 	return _since_press >= 0.0 and _since_press <= attack_dash_window
 
 
-## Whether a press is still waiting out its buffer. The dash needs this: a
-## pending press is an attack the player already asked for, so a dash arriving
-## inside the window should turn it into a thrust.
+## 检查攻击输入是否仍在等待缓冲结束。
+## 缓冲中的按键已是明确攻击请求，因此窗口内到来的冲刺应将其转为突刺。
 func has_pending_attack() -> bool:
 	return _pending_attack > 0.0
 
 
 func _on_actor_dash_started(_direction: Vector2) -> void:
-	# Defense in depth: player.gd already refuses a dash outside the window, but
-	# if one is forced through, the swing must not be torn down for it.
+	_vertical_pending = false
+	if actor.buffered_dash_start or can_chain_action():
+		_dash_combo_offset = actor.dash_combo_offset if actor.buffered_dash_start else combo_offset()
+		if is_attacking:
+			_finish_swing()
+		return
+	_dash_combo_offset = combo_offset() if _followup_left > 0.0 else 0
+	if knives_in_flight:
+		return
+	# 额外保护：玩家脚本已拒绝窗口外的冲刺；即使外部强制触发，也不应破坏当前挥砍。
 	if not allows_dash():
 		return
-	# A dash inside the window claims the strike. Stop a slash that is already
-	# swinging, and consume a press that was still buffered, then hand the frame
-	# to the thrust.
+	# 窗口内的冲刺领取本次攻击：结束正在播放的挥砍，消耗待执行输入，再交给突刺。
 	var claimed := is_attacking or _pending_attack > 0.0
 	_pending_attack = 0.0
 	if not claimed:
@@ -148,23 +255,35 @@ func _on_actor_dash_started(_direction: Vector2) -> void:
 
 
 func _fire_thrust() -> bool:
+	if knives_in_flight:
+		return false
 	var thrust := actor.get_node_or_null("DashThrust") as DashThrust
 	if thrust == null or not thrust.request_attack():
 		return false
+	var offset := _dash_combo_offset
 	cancel_attack()
+	_dash_combo_offset = offset
+	if offset > 0:
+		current_step = offset
+		_followup_left = combo_followup_window
 	return true
 
 
 func cancel_attack() -> void:
-	if current_step != 0 and is_instance_valid(visuals[current_step - 1]):
-		visuals[current_step - 1].release()
+	if knives_in_flight:
+		return
+	_release_current_visuals()
+	cross_hitbox.deactivate()
 	for hitbox in hitboxes:
 		hitbox.deactivate()
 	is_attacking = false
 	_queued = false
+	_vertical_pending = false
 	_followup_left = 0.0
 	_pending_attack = 0.0
 	_since_press = -1.0
+	inputs.clear(actor)
+	_dash_combo_offset = 0
 	current_step = 0
 
 
@@ -176,21 +295,74 @@ func chain_time() -> float:
 	return frame_duration * 4.0
 
 
+func _finish_swing() -> void:
+	if attack_direction.y != 0.0:
+		_vertical_recovery_left = vertical_attack_interval
+	is_attacking = false
+	_queued = false
+	for hitbox in hitboxes:
+		hitbox.deactivate()
+	_release_current_visuals()
+	cross_hitbox.deactivate()
+	_followup_left = combo_followup_window
+	attack_finished.emit(current_step)
+
+
 func advance_combat(delta: float) -> void:
+	if knives_in_flight:
+		_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - delta)
+		return
+	var buffered: Dictionary = inputs.peek(actor)
+	if not buffered.is_empty() and buffered.action == &"attack":
+		if actor.is_dashing:
+			_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - delta)
+			return
+		# BasicAttack 先于 DashThrust 执行；开始挥砍前先结算突刺最后一段扫掠，避免两者伤害窗口重叠。
+		var thrust := actor.get_node_or_null("DashThrust") as DashThrust
+		if thrust != null and thrust.active:
+			thrust._physics_process(0.0)
+		if get_tree().paused:
+			return
+		inputs.consume(actor)
+		_since_press = 0.0
+		var offset: int = int(buffered.payload.get("combo_offset", 0))
+		var direction: Vector2 = buffered.payload.get("direction", actor.dash_dir)
+		var next_offset := offset if offset > 0 else (current_step if _followup_left > 0.0 else 0)
+		_start_attack(_next_step(direction, next_offset), direction)
+	if actor.is_dashing:
+		# 冲刺全程保留连段位置，包括末尾预输入窗口。
+		_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - delta)
+		return
 	if _since_press >= 0.0:
 		_since_press += delta
 	var remaining := delta
 	while remaining > 0.000001:
+		# 缓存挥砍可能在此循环中切换为飞刀终结技。
+		# 消耗剩余帧时长前重新检查攻击状态：飞刀没有对应的第三段挥砍特效，而由独立节点推进。
+		if knives_in_flight:
+			return
+		if _vertical_pending and not is_attacking:
+			var wait := minf(remaining, _vertical_recovery_left)
+			_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - wait)
+			remaining -= wait
+			if _vertical_recovery_left > 0.000001:
+				return
+			var direction := _vertical_pending_direction
+			_vertical_pending = false
+			_since_press = 0.0
+			_start_attack(1, direction)
 		if _pending_attack > 0.0:
-			# No slash exists during the buffer, so it costs nothing to sit here.
+			# 缓冲期间尚未生成刀光，只需等待倒计时结束。
 			var spent := minf(remaining, _pending_attack)
 			_pending_attack -= spent
+			_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - spent)
 			remaining -= spent
 			if _pending_attack > 0.000001:
 				return
 			_pending_attack = 0.0
-			_start_attack(1)
+			_start_attack(1, _pending_direction)
 		if not is_attacking:
+			_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - remaining)
 			_followup_left = maxf(0.0, _followup_left - remaining)
 			return
 		var event_time := attack_duration() if _chain_boundary_reached else chain_time()
@@ -199,29 +371,57 @@ func advance_combat(delta: float) -> void:
 		var step_delta := minf(remaining, minf(event_time, next_source_tick) - _elapsed)
 		var i := current_step - 1
 		visuals[i].advance_active(maxf(0.0, step_delta))
+		if i == 2 and is_instance_valid(cross_visual):
+			cross_visual.advance_active(maxf(0.0, step_delta))
 		_update_sword_hitbox(i)
 		_elapsed += step_delta
+		_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - step_delta)
 		remaining -= step_delta
 		if _elapsed + 0.000001 >= event_time:
 			if not _chain_boundary_reached:
 				_chain_boundary_reached = true
-				if _queued:
-					_start_attack(3 - current_step)
+				var next_input: Dictionary = inputs.peek(actor)
+				if not get_tree().paused and not next_input.is_empty() and next_input.action == &"dash":
+					actor._try_start_dash()
+					if actor.is_dashing:
+						return
+				# 竖向连发等本刀完整结束再计算间隔，不能在连段帧绕过限频。
+				if _queued and not (attack_direction.y != 0.0
+						and _queued_direction.y != 0.0 and vertical_attack_interval > 0.0):
+					_start_attack(_next_step(_queued_direction, current_step), _queued_direction)
 			else:
-				is_attacking = false
-				hitboxes[i].deactivate()
-				visuals[i].release()
-				_followup_left = combo_followup_window
-				attack_finished.emit(current_step)
-		# Stop at the contact pose. Do not spend the rest of this tick's delta
-		# after pausing the scene, or fast substeps would run through the hitstop.
+				var repeat_vertical := _queued and _queued_direction.y != 0.0
+				var repeat_direction := _queued_direction
+				_finish_swing()
+				if repeat_vertical:
+					_vertical_pending = true
+					_vertical_pending_direction = repeat_direction
+		# 在命中姿态处停止推进；场景暂停后不再消耗本步剩余时间，避免快速子步越过顿帧。
 		if get_tree().paused:
 			return
 
 
-func _start_attack(step: int) -> void:
-	if current_step != 0 and is_instance_valid(visuals[current_step - 1]):
-		visuals[current_step - 1].release()
+func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
+	if knives_in_flight:
+		return
+	if direction == Vector2.ZERO:
+		direction = Vector2.RIGHT if body_sprite.flip_h else Vector2.LEFT
+	if direction.y != 0.0 and _vertical_recovery_left > 0.000001:
+		if not _vertical_pending:
+			_vertical_pending = true
+			_vertical_pending_direction = direction
+		return
+	_vertical_pending = false
+	if direction.y != 0.0:
+		step = 1
+	else:
+		body_sprite.flip_h = direction.x > 0.0
+	attack_direction = direction
+	if step == 3:
+		_launch_knives()
+		return
+	_release_current_visuals()
+	cross_hitbox.deactivate()
 	for hitbox in hitboxes:
 		hitbox.deactivate()
 	current_step = step
@@ -232,41 +432,82 @@ func _start_attack(step: int) -> void:
 	_chain_boundary_reached = false
 	var i := step - 1
 	var facing := 1.0 if body_sprite.flip_h else -1.0
-	slashes[i].scale.x = facing
+	# 围绕同一个躯干原点旋转整套效果与判定，四向不引入额外尺寸倍率。
+	slashes[i].position = Vector2(0, -28)
+	slashes[i].rotation = direction.angle() if direction.y != 0.0 else 0.0
+	slashes[i].scale = Vector2.ONE if direction.y != 0.0 else Vector2(facing, 1.0)
 	var effect := SLASH_SCENE.instantiate() as SlashVisual
 	effect.follow_actor = actor
-	effect.direction = 1.0 if step == 1 else -1.0
+	effect.direction = -1.0 if step == 2 else 1.0
+	# 保持起手角度与半径，让竖向收刀角度关于攻击轴与起手对称。
+	effect.symmetric_sweep = direction.y != 0.0
+	if step == 3:
+		_setup_cross_visual(effect, -1.0)
 	effect.slash_scale = slash_scale
 	effect.fade_duration = trail_fade_duration
 	effect.distortion_strength = distortion_strength * effect_intensity
 	effect.sweep_particle_count = roundi(sweep_particle_count * effect_intensity)
-	effect.scale = Vector2(facing, 1.0)
+	effect.rotation = slashes[i].rotation
+	effect.scale = slashes[i].scale
 	get_tree().current_scene.add_child(effect)
 	visuals[i] = effect
 	effect.start(attack_duration(), slash_glow_energy * effect_intensity)
+	if step == 3:
+		cross_visual = SLASH_SCENE.instantiate() as SlashVisual
+		_setup_cross_visual(cross_visual, 1.0)
+		cross_visual.follow_actor = actor
+		cross_visual.direction = 1.0
+		cross_visual.slash_scale = slash_scale
+		cross_visual.fade_duration = trail_fade_duration
+		cross_visual.distortion_strength = distortion_strength * effect_intensity
+		cross_visual.sweep_particle_count = roundi(sweep_particle_count * effect_intensity)
+		cross_visual.scale = Vector2(facing, 1.0)
+		get_tree().current_scene.add_child(cross_visual)
+		cross_visual.start(attack_duration(), slash_glow_energy * effect_intensity)
 	_strike_cancelled[i] = false
 	hitboxes[i].activate(attack_data)
+	if step == 3:
+		cross_hitbox.activate(attack_data)
+		_cross_hits.clear()
+		hitboxes[i]._hit_targets = _cross_hits
+		cross_hitbox._hit_targets = _cross_hits
 	_update_sword_hitbox(i)
 	attack_started.emit(step)
 
 
 func _update_sword_hitbox(i: int) -> void:
-	var visual := visuals[i]
-	var vector := visual.main_vector * slash_scale
-	hitboxes[i].position = Vector2(0.0, -28.0) + visual.center_offset + vector * 0.55
-	hitboxes[i].rotation = vector.angle() - PI / 2.0
-	var capsule := hitboxes[i].get_node("CollisionShape2D").shape as CapsuleShape2D
-	capsule.height = maxf(22.5, vector.length() * 0.9 + 22.5)
-	hitboxes[i].active = (i == current_step - 1 and is_attacking
+	_update_blade_hitbox(hitboxes[i], visuals[i], i)
+	if i == 2:
+		_update_blade_hitbox(cross_hitbox, cross_visual, i)
+
+
+func _update_blade_hitbox(box: Hitbox, visual: SlashVisual, i: int) -> void:
+	# 使用本次刀光的尺寸快照，避免运行中调参导致视觉与判定错位。
+	var size_ratio := visual.slash_scale / SlashVisual.DEFAULT_SLASH_SCALE
+	var vector := visual.main_vector * visual.slash_scale
+	var length := vector.length() * 0.9
+	if i == 2:
+		var previous := visual.raw_vector_at(visual.source_tick - 1) * visual.slash_scale
+		box.position = (previous + vector) * 0.5
+		box.rotation = (vector - previous).angle() - PI / 2.0
+		length = previous.distance_to(vector)
+	else:
+		box.position = visual.center_offset + vector * 0.55
+		box.rotation = vector.angle() - PI / 2.0
+	var capsule := box.get_node("CollisionShape2D").shape as CapsuleShape2D
+	capsule.radius = 11.25 * size_ratio
+	capsule.height = maxf(capsule.radius * 2.0, length + capsule.radius * 2.0)
+	box.active = (i == current_step - 1 and is_attacking
 		and visual.is_active_pose() and not _strike_cancelled[i])
-	if hitboxes[i].active:
-		hitboxes[i]._physics_process(0.0)
+	if box.active:
+		box._physics_process(0.0)
 
 
 func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> void:
 	visuals[current_step - 1].flash_hit()
-	var forward := 1.0 if slashes[current_step - 1].scale.x > 0.0 else -1.0
-	play_hit_feedback(data, target, hit_pos, Vector2(forward, -0.2).normalized())
+	if current_step == 3 and is_instance_valid(cross_visual):
+		cross_visual.flash_hit()
+	play_hit_feedback(data, target, hit_pos, (attack_direction + Vector2(0, -0.2)).normalized())
 
 
 func play_hit_feedback(data: AttackData, _target: Node2D, hit_pos: Vector2,
@@ -281,3 +522,56 @@ func play_hit_feedback(data: AttackData, _target: Node2D, hit_pos: Vector2,
 		actor.apply_bounce(Vector2(actor.velocity.x, -220.0), true)
 	juice.hitstop(hitstop_duration if stop_duration < 0.0 else stop_duration)
 	juice.shake(hit_shake_intensity, hit_shake_duration)
+
+
+func _setup_cross_visual(effect: SlashVisual, lane: float) -> void:
+	effect.cross_lane = lane
+	effect.cross_center = cross_forward
+	effect.cross_half_width = cross_half_width
+	effect.cross_half_height = cross_half_height
+
+
+func _release_current_visuals() -> void:
+	if current_step != 0 and is_instance_valid(visuals[current_step - 1]):
+		visuals[current_step - 1].release()
+	if current_step == 3 and is_instance_valid(cross_visual):
+		cross_visual.release()
+
+
+func _launch_knives() -> void:
+	_release_current_visuals()
+	for box in hitboxes:
+		box.deactivate()
+	cross_hitbox.deactivate()
+	current_step = 3
+	is_attacking = true
+	knives_in_flight = true
+	_queued = false
+	_pending_attack = 0.0
+	_followup_left = 0.0
+	flying_knives = FlyingKnives.new()
+	flying_knives.actor = actor
+	flying_knives.combat = self
+	flying_knives.travel_direction = Vector2.RIGHT if body_sprite.flip_h else Vector2.LEFT
+	var camera := get_viewport().get_camera_2d()
+	var zoom_x := camera.zoom.x if camera != null else 1.0
+	flying_knives.travel_distance = get_viewport_rect().size.x / maxf(zoom_x, 0.01) * 0.5
+	flying_knives.hold_duration = knife_hold_duration
+	flying_knives.outbound_duration = knife_outbound_duration
+	flying_knives.return_speed = knife_return_speed
+	flying_knives.knife_scale = knife_scale
+	flying_knives.attack_data = attack_data
+	flying_knives.position = actor.global_position + Vector2(0,-28) \
+		+ flying_knives.travel_direction * flying_knives.spawn_forward_offset()
+	flying_knives.returned.connect(_on_knives_returned)
+	get_tree().current_scene.add_child(flying_knives)
+	attack_started.emit(3)
+
+
+func _on_knives_returned() -> void:
+	knives_in_flight = false
+	is_attacking = false
+	_elapsed = attack_duration()
+	_since_press = -1.0
+	_followup_left = combo_followup_window
+	attack_finished.emit(3)

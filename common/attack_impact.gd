@@ -25,7 +25,7 @@ func _ready() -> void:
 	flash.material = flash.material.duplicate()
 	(flash.material as ShaderMaterial).set_shader_parameter("energy", glow_energy + 1.0)
 	flash.rotation = direction.angle() + 0.3
-	# Explicit lifetime also releases GPU effects on the headless renderer.
+	# 显式设置生命周期，确保无界面渲染模式下也能回收图形处理器特效。
 	get_tree().create_timer(0.75).timeout.connect(queue_free)
 
 

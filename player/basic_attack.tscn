@@ -17,10 +17,23 @@ resource_local_to_scene = true
 radius = 11.25
 height = 22.5
 
+[sub_resource type="CapsuleShape2D" id="CrossShapeA"]
+resource_local_to_scene = true
+radius = 11.25
+height = 22.5
+
+[sub_resource type="CapsuleShape2D" id="CrossShapeB"]
+resource_local_to_scene = true
+radius = 11.25
+height = 22.5
+
 [node name="BasicAttack" type="Node2D" unique_id=1955937119]
 script = ExtResource("1")
 attack_data = SubResource("AttackData_basic")
+slash_scale = 0.9
 sweep_particle_count = 48
+knife_hold_duration = 0.07
+knife_scale = 0.7100000000000001
 impact_particle_count = 128
 hitstop_duration = 0.07
 hit_shake_intensity = 3.1
@@ -48,3 +61,23 @@ script = ExtResource("2")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="SlashB/Hitbox" unique_id=718097131]
 shape = SubResource("Shape_slash_b")
+
+[node name="SlashC" type="Node2D" parent="." unique_id=729979552]
+
+[node name="Hitbox" type="Area2D" parent="SlashC" unique_id=1832369999]
+collision_layer = 8
+collision_mask = 80
+monitoring = false
+script = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SlashC/Hitbox" unique_id=1209391280]
+shape = SubResource("CrossShapeA")
+
+[node name="SecondHitbox" type="Area2D" parent="SlashC" unique_id=1456697641]
+collision_layer = 8
+collision_mask = 80
+monitoring = false
+script = ExtResource("2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SlashC/SecondHitbox" unique_id=410508342]
+shape = SubResource("CrossShapeB")

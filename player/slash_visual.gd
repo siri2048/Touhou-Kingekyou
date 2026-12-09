@@ -6,6 +6,7 @@ const SHAPE := preload("res://assets/vfx/meac/knife1.png")
 const PALETTE := preload("res://assets/vfx/combat_palette.tres")
 const SWEEP_PARTICLES := preload("res://common/sweep_particles.tscn")
 const PLAYBACK_TICKS := TerraBladeSwing.TICK_COUNT - TerraBladeSwing.FIRST_ACTIVE_TICK
+const DEFAULT_SLASH_SCALE := 1.2
 
 @export_range(0.0, 1.0) var phase: float = 0.0:
 	set(value):
@@ -13,13 +14,20 @@ const PLAYBACK_TICKS := TerraBladeSwing.TICK_COUNT - TerraBladeSwing.FIRST_ACTIV
 		if is_node_ready() and not released:
 			_apply_pose()
 
+# 旧终结技为每把刀使用独立的透视投影条带。
+var cross_lane: float = 0.0
+var cross_center: float = 70.0
+var cross_half_width: float = 42.0
+var cross_half_height: float = 58.0
 var distortion_strength: float = 7.0
 var distortion: AttackDistortion
 var _effect_time: float = 0.0
 var hit_flash: float = 0.0
 var swing: TerraBladeSwing
 var direction: float = 1.0
-var slash_scale: float = 1.2
+var sweep_reduction: float = 0.0
+var symmetric_sweep: bool = false
+var slash_scale: float = DEFAULT_SLASH_SCALE
 var source_tick: int = TerraBladeSwing.FIRST_ACTIVE_TICK
 var main_vector := Vector2.ZERO
 var center_offset := Vector2.ZERO
@@ -49,8 +57,27 @@ func _ready() -> void:
 	add_child(distortion)
 	_particles = SWEEP_PARTICLES.instantiate() as GPUParticles2D
 	_particles.amount = maxi(1, sweep_particle_count)
+	# 每刀独立缩放粒子，避免修改共享材质而影响其他攻击特效。
+	var size_ratio := slash_scale / DEFAULT_SLASH_SCALE
+	var particle_material := _particles.process_material.duplicate() as ParticleProcessMaterial
+	particle_material.scale_min *= size_ratio
+	particle_material.scale_max *= size_ratio
+	particle_material.gravity *= size_ratio
+	particle_material.damping_min *= size_ratio
+	particle_material.damping_max *= size_ratio
+	_particles.process_material = particle_material
+	_particles.visibility_rect = Rect2(_particles.visibility_rect.position * size_ratio,
+		_particles.visibility_rect.size * size_ratio)
 	add_child(_particles)
 	swing = TerraBladeSwing.new()
+	if symmetric_sweep:
+		# 起手位于攻击轴负侧，收刀落在镜像角度；当前轨迹总计少扫约四十二度。
+		var first := TerraBladeSwing.FIRST_ACTIVE_TICK
+		var last := TerraBladeSwing.LAST_ACTIVE_TICK
+		var swept := 0.0
+		for tick in range(first + 1, last + 1):
+			swept += swing.vectors[tick - 1].angle_to(swing.vectors[tick])
+		sweep_reduction = maxf(0.0, swept + 2.0 * swing.vectors[first].angle())
 	_follow_owner()
 	_apply_pose()
 
@@ -93,7 +120,7 @@ func release() -> void:
 	released = true
 	follow_actor = null
 	animation_player.pause()
-	_tail_history = swing.histories[source_tick].duplicate()
+	_tail_history = _current_history()
 
 
 func advance_tail(delta: float) -> void:
@@ -103,14 +130,14 @@ func advance_tail(delta: float) -> void:
 	_history_elapsed += delta
 	while _history_elapsed >= 1.0 / TerraBladeSwing.AI_RATE:
 		_history_elapsed -= 1.0 / TerraBladeSwing.AI_RATE
-		# Retire the oldest moving samples; this also shortens the tail naturally.
+		# 逐步移除最旧的运动采样，使拖尾自然缩短。
 		if not _tail_history.is_empty():
-			_tail_history.insert(0, swing.vectors[source_tick])
-			_tail_history.resize(swing.histories[source_tick].size())
+			_tail_history.insert(0, raw_vector_at(source_tick))
+			_tail_history.resize(_current_history().size())
 	trail_opacity = pow(1.0 - clampf(_fade_elapsed / fade_duration, 0.0, 1.0), 1.6)
 	(material as ShaderMaterial).set_shader_parameter("trail_opacity", trail_opacity)
 	_build_history_mesh(_tail_history)
-	# Leave the node alive long enough for its world-space sweep particles.
+	# 继续保留节点，直到其世界空间的路径粒子播放完毕。
 	if _fade_elapsed >= maxf(fade_duration, 0.45):
 		queue_free()
 
@@ -130,12 +157,12 @@ func is_active_pose() -> bool:
 
 
 func _apply_pose() -> void:
-	# Skip preparation: the first rendered pose is the first active source cut.
+	# 跳过准备动作，从原版首个有效挥砍姿态开始渲染。
 	source_tick = mini(TerraBladeSwing.TICK_COUNT - 1, TerraBladeSwing.FIRST_ACTIVE_TICK
 		+ floori(phase * PLAYBACK_TICKS + 0.00001))
-	main_vector = swing.vectors[source_tick] * Vector2(1.0, direction)
-	center_offset = swing.centers[source_tick] * Vector2(1.0, direction)
-	_build_history_mesh(swing.histories[source_tick])
+	main_vector = raw_vector_at(source_tick) * Vector2(1.0, direction)
+	center_offset = _center_at(source_tick)
+	_build_history_mesh(_current_history())
 	_emit_sweep_particles()
 
 
@@ -145,14 +172,15 @@ func _emit_sweep_particles() -> void:
 	for tick in range(_last_emitted_tick + 1, last_active + 1):
 		var budget := roundi(float(tick - TerraBladeSwing.FIRST_ACTIVE_TICK + 1)
 			/ active_ticks * sweep_particle_count)
-		var current := swing.vectors[tick] * Vector2(1.0, direction)
-		var previous := swing.vectors[tick - 1] * Vector2(1.0, direction)
-		var center := swing.centers[tick] * Vector2(1.0, direction)
+		var current := raw_vector_at(tick) * Vector2(1.0, direction)
+		var previous := raw_vector_at(tick - 1) * Vector2(1.0, direction)
+		var center := _center_at(tick)
 		while emitted_particle_count < budget:
 			var path := previous.lerp(current, randf()) * randf_range(0.25, 0.98) * slash_scale
 			var world_point := to_global(center + path)
 			var tangent := global_transform.basis_xform((current - previous).normalized())
 			var velocity := tangent * randf_range(20.0, 65.0) + Vector2(randf_range(-8.0, 8.0), -8.0)
+			velocity *= slash_scale / DEFAULT_SLASH_SCALE
 			var color := Color.WHITE
 			_particles.emit_particle(Transform2D(0.0, world_point), velocity, color, Color(),
 				GPUParticles2D.EMIT_FLAG_POSITION | GPUParticles2D.EMIT_FLAG_VELOCITY | GPUParticles2D.EMIT_FLAG_COLOR)
@@ -172,10 +200,22 @@ func _build_history_mesh(history: PackedVector2Array) -> void:
 	for j in range(history.size()):
 		var vector := history[j] * Vector2(1.0, direction)
 		var factor := 1.0 - float(j) / history.size()
-		vertices.append(center_offset + vector * 0.15 * slash_scale)
-		vertices.append(center_offset + vector * slash_scale)
-		warp_vertices.append(center_offset)
-		warp_vertices.append(center_offset + vector * slash_scale * 1.12)
+		if cross_lane == 0.0:
+			vertices.append(center_offset + vector * 0.15 * slash_scale)
+			vertices.append(center_offset + vector * slash_scale)
+			warp_vertices.append(center_offset)
+			warp_vertices.append(center_offset + vector * slash_scale * 1.12)
+		else:
+			# 使用窄刀刃条带，而非共用玩家轴心的两个放射扇面。
+			var sample_tick := maxi(21, source_tick - j)
+			var tangent := raw_vector_at(sample_tick + 1) - raw_vector_at(sample_tick - 1)
+			var normal := tangent.normalized().orthogonal()
+			var t := clampf(float(sample_tick - 21) / 13.0, 0.0, 1.0)
+			var width := 6.0 + sin(PI * t) * 7.0
+			vertices.append((vector - normal * width) * slash_scale)
+			vertices.append((vector + normal * width) * slash_scale)
+			warp_vertices.append((vector - normal * (width + 9.0)) * slash_scale)
+			warp_vertices.append((vector + normal * (width + 9.0)) * slash_scale)
 		uvs.append(Vector2(factor, 1.0))
 		uvs.append(Vector2(factor, 0.0))
 		if j > 0:
@@ -195,3 +235,44 @@ func _build_history_mesh(history: PackedVector2Array) -> void:
 	distortion.mesh = warp_ribbon
 	distortion.configure(distortion_strength, center_offset, trail_opacity, _effect_time)
 
+
+
+func raw_vector_at(tick: int) -> Vector2:
+	if cross_lane == 0.0:
+		return swing.vectors[clampi(tick, 0, 41)].rotated(_sweep_angle_offset(tick))
+	var t := clampf(float(tick - 21) / 13.0, 0.0, 1.0)
+	var travel := t * 2.0 - 1.0
+	# 相反的深度斜率配合透视缩放，形成两条斜向下挥砍轨迹；
+	# 两条轨迹均在挥砍中点经过躯干前方的交叉中心。
+	var depth := cross_lane * travel * 34.0
+	var point := Vector2(cross_center + cross_lane * travel * cross_half_width,
+		travel * cross_half_height)
+	return point * (500.0 / (500.0 - depth))
+
+
+func _sweep_angle_offset(tick: int) -> float:
+	# 从首个有效姿态的零修正逐步过渡到收尾修正，半径与起手角度保持原值。
+	var progress := clampf(float(tick - TerraBladeSwing.FIRST_ACTIVE_TICK)
+		/ (TerraBladeSwing.LAST_ACTIVE_TICK - TerraBladeSwing.FIRST_ACTIVE_TICK), 0.0, 1.0)
+	return -sweep_reduction * progress
+
+
+func _center_at(tick: int) -> Vector2:
+	if cross_lane != 0.0:
+		return Vector2.ZERO
+	# 原版持握中心根据上一采样的刀向计算，与缩短后的轨迹同步修正。
+	return swing.centers[tick].rotated(_sweep_angle_offset(tick - 1)) \
+		* Vector2(1.0, direction) * (slash_scale / DEFAULT_SLASH_SCALE)
+
+
+func _current_history() -> PackedVector2Array:
+	if cross_lane == 0.0:
+		var history := swing.histories[source_tick].duplicate()
+		if sweep_reduction != 0.0:
+			for i in range(history.size()):
+				history[i] = raw_vector_at(source_tick - i)
+		return history
+	var result := PackedVector2Array()
+	for tick in range(source_tick, 19, -1):
+		result.append(raw_vector_at(tick))
+	return result

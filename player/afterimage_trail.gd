@@ -1,23 +1,18 @@
 class_name AfterimageTrail
 extends Node2D
 
-# Drops a frozen copy of the character every `interval` seconds while a dash is
-# running. A thrust happens entirely inside a dash, so the same trail covers
-# both the regular dash and the dash attack.
-#
-# Each ghost is a real Sprite2D reading the character's *actual* position and
-# current frame at the moment it is spawned - nothing is predicted or
-# interpolated, so the trail can never drift away from the character.
+# 冲刺期间每隔 interval 秒生成一份当前姿态的残影，普通冲刺和冲刺攻击共用这套拖尾。
+# 每份残影都是独立的 Sprite2D，直接复制生成瞬间的实际绘制位置与当前帧，
+# 不使用预测或插值，避免残影偏离角色。
 
 @export var enabled: bool = true
-## Seconds between ghosts. A dash lasts ~0.14 s, so 0.03 gives about five.
+## 相邻残影的生成间隔，单位为秒；约 0.14 秒的冲刺采用 0.03 秒间隔时会产生约五份残影。
 @export_range(0.01, 0.2, 0.005) var interval: float = 0.03
 @export_range(0.05, 1.0, 0.01) var lifetime: float = 0.24
-## Celeste's dash-trail blue. Only the sprite's alpha mask is kept.
+## 蔚蓝风格的冲刺拖尾蓝色，仅保留精灵的透明度遮罩。
 @export var color: Color = Color(0.62, 0.83, 1.0, 1.0)
 @export_range(1, 32, 1) var max_alive: int = 10
-## A ghost is skipped when the character has not moved this far since the last
-## one, so a dash pinned against a wall does not stack a tower in place.
+## 距离上次残影位置不足此值时跳过生成，避免角色顶墙冲刺时在原地堆叠残影。
 @export_range(0.0, 40.0, 1.0) var min_travel: float = 2.0
 
 var _clock: float = 0.0
@@ -34,8 +29,7 @@ func _physics_process(delta: float) -> void:
 		_clock = 0.0
 		return
 	if not _was_dashing:
-		# First frame of a new dash: always drop the first ghost, even if the
-		# character has not moved yet.
+		# 新冲刺的首帧始终生成第一份残影，即使角色尚未发生移动。
 		_was_dashing = true
 		_last_spawn = Vector2.INF
 		_clock = 0.0
@@ -46,7 +40,7 @@ func _physics_process(delta: float) -> void:
 	_spawn()
 
 
-## How many ghosts are alive right now.
+## 当前仍存活的残影数量。
 func alive_count() -> int:
 	return get_tree().get_nodes_in_group("afterimages").size()
 
@@ -54,15 +48,14 @@ func alive_count() -> int:
 func _spawn() -> void:
 	if alive_count() >= max_alive:
 		return
-	# Read the drawn position, not the body's: the sprite is the thing that is
-	# snapped to the pixel grid, and the ghost has to land exactly where it was.
+	# 读取精灵的绘制位置，而非角色物理位置；精灵已对齐像素网格，残影也应落在同一位置。
 	var here := sprite.global_position
 	if here.distance_to(_last_spawn) < min_travel:
 		return
 	_last_spawn = here
 
 	var ghost := Afterimage.new()
-	# Copy the frame that is on screen right now, so the ghost matches the pose.
+	# 复制当前屏幕正在显示的帧，使残影姿态与角色一致。
 	ghost.texture = sprite.texture
 	ghost.hframes = sprite.hframes
 	ghost.vframes = sprite.vframes
@@ -75,7 +68,7 @@ func _spawn() -> void:
 	ghost.centered = sprite.centered
 	ghost.tint = color
 	ghost.lifetime = lifetime
-	# Behind the character but above the level.
+	# 绘制在角色后方、关卡前方。
 	ghost.z_as_relative = false
 	ghost.z_index = actor.z_index - 1
 	get_tree().current_scene.add_child(ghost)
