@@ -16,7 +16,8 @@ signal actions_flushed(actions: Array)
 signal action_buffered(action: StringName)
 
 ## 冻结期间需要缓存的动作，覆盖玩家在暂停时可以发出的指令。
-const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash", &"jump", &"parry"]
+const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash", &"jump", &"parry",
+	&"suspend_knives", &"time_step", &"private_square"]
 
 @export var hitstop_enabled: bool = true
 @export var screen_shake_enabled: bool = true

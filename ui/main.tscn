@@ -31,8 +31,9 @@ size = Vector2(640, 32)
 [node name="World" type="Node2D" unique_id=329961337]
 script = ExtResource("7_world")
 opponent_scene = ExtResource("3_melee")
-enemy_count = 2
+enemy_count = 5
 enemy_lives = 2
+player_lives = 10
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=165963641]
 

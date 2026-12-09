@@ -1,5 +1,6 @@
 extends EnemyBase
 
+const PlatformNavigator := preload("res://enemies/platform_navigator.gd")
 enum AttackPhase { CHASE, WINDUP, SWING, RECOVER }
 
 @export var move_speed: float = 135.0
@@ -14,6 +15,13 @@ enum AttackPhase { CHASE, WINDUP, SWING, RECOVER }
 @export_range(0.1, 5.0, 0.1) var parry_stagger_duration: float = 1.2
 ## 每次攻击命中消耗一条命，生命条数不改变攻击伤害。
 @export_range(1, 10, 1) var life_count: int = 1
+@export_group("Navigation")
+## 世界坐标中的活动范围；地图扩大时同步调整。不包含两侧 HUD。
+@export var navigation_bounds := Rect2(-320, -312, 640, 632)
+@export_range(0.2, 3.0, 0.1) var repath_interval: float = 0.8
+@export_range(256, 10000, 128) var navigation_search_limit: int = 2400
+@export_range(1, 96, 1) var navigation_nodes_per_frame: int = 24
+@export var show_navigation_path: bool = false
 
 @onready var weapon: Hitbox = $AttackHitbox
 
@@ -23,6 +31,13 @@ var _facing: float = -1.0
 var flight_time_left: float = 0.0
 var lives_left: int = 1
 var _life_invulnerability: float = 0.0
+var _navigator := PlatformNavigator.new()
+var _route: Array[Dictionary] = []
+var _route_index := 0
+var _action_left := 0.0
+var _repath_left := 0.0
+var _route_age := 0.0
+var _route_target := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -38,6 +53,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
+	var time_rate := _time_rate()
+	delta *= time_rate
 	if _life_invulnerability > 0.0:
 		_life_invulnerability = maxf(0.0, _life_invulnerability - delta)
 		hurtbox.is_invincible = _life_invulnerability > 0.0
@@ -55,7 +72,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 	else:
 		_update_attack(delta)
-	move_and_slide()
+	_move_at_time_rate(time_rate)
 	queue_redraw()
 
 
@@ -66,21 +83,16 @@ func _update_attack(delta: float) -> void:
 			_facing = signf(offset.x)
 		hit_flash_sprite.flip_h = _facing > 0.0
 		var blocked := not weapon.has_clear_path_to(target_player.hurtbox.global_position)
-		var needs_ascent := offset.y < -35.0 or (is_on_wall() and absf(offset.x) > 16.0) or blocked
-		if is_on_floor() and needs_ascent:
-			velocity.y = -jump_speed
-		elif not is_on_floor() and needs_ascent and flight_time_left > 0.0:
-			velocity.y = minf(velocity.y, -flight_speed)
-			flight_time_left = maxf(0.0, flight_time_left - delta)
-		if absf(offset.x) <= attack_distance:
+		if absf(offset.x) <= attack_distance and absf(offset.y) <= 30.0 and not blocked:
 			velocity.x = 0.0
-			if absf(offset.y) <= 30.0 and not blocked:
-				weapon.position.x = _facing * 36.0
-				weapon.attack_direction = Vector2(_facing, 0.0)
-				phase = AttackPhase.WINDUP
-				_phase_time = windup_time
+			_reset_navigation()
+			# 判定从身体中心到前方 68 像素，贴身也可命中。
+			weapon.position.x = _facing * 34.0
+			weapon.attack_direction = Vector2(_facing, 0.0)
+			phase = AttackPhase.WINDUP
+			_phase_time = windup_time
 		else:
-			velocity.x = _facing * move_speed
+			_follow_route(delta)
 		return
 	_phase_time -= delta
 	if _phase_time > 0.0:
@@ -96,12 +108,90 @@ func _update_attack(delta: float) -> void:
 			_phase_time = recovery_time
 		AttackPhase.RECOVER:
 			phase = AttackPhase.CHASE
+			_reset_navigation()
+
+
+func _follow_route(delta: float) -> void:
+	_repath_left = maxf(0.0, _repath_left - delta)
+	_route_age += delta
+	var goal := target_player.global_position
+	# 平地走近无需启动全图搜索；身体能通过且一路有地面才走直线。
+	if _can_walk_directly(goal):
+		_reset_navigation()
+		velocity.x = signf(goal.x - global_position.x) * move_speed
+		return
+	# 遮挡不取消目标；玩家移动也不立即丢弃正在执行的跳跃/飞行路线。
+	# 先完成当前动作，在可落脚处再更新目的地，避免反复规划却始终不移动。
+	if _navigator.searching:
+		velocity.x = 0.0
+		_navigator.advance(navigation_nodes_per_frame)
+		if not _navigator.searching:
+			if global_position.distance_to(_navigator.origin) <= 20.0:
+				_route = _navigator.path.duplicate()
+			_route_index = 0
+			_action_left = 0.0
+			_route_age = 0.0
+			_repath_left = 0.6 if _route.is_empty() else (repath_interval if _navigator.path_complete else 0.0)
+		return
+	if _route_index >= _route.size():
+		velocity.x = 0.0
+		if _repath_left <= 0.0:
+			_route_target = goal
+			_route_age = 0.0
+			_navigator.begin(self, goal, navigation_bounds, navigation_search_limit)
+		return
+	var action := _route[_route_index]
+	if _action_left <= 0.0:
+		_action_left = action.duration
+	velocity.x = float(action.direction) * move_speed
+	if float(action.direction) != 0.0:
+		_facing = action.direction
+		hit_flash_sprite.flip_h = _facing > 0.0
+	if action.boost:
+		if is_on_floor():
+			velocity.y = -jump_speed
+		elif flight_time_left > 0.0 and velocity.y > -flight_speed:
+			velocity.y = -flight_speed
+			flight_time_left = maxf(0.0, flight_time_left - delta)
+	_action_left -= delta
+	if _action_left <= 0.0001:
+		# 执行偏差（新增障碍、被击退等）不能继续沿过期路线顶墙。
+		if global_position.distance_to(action.p) > 26.0 or (
+			is_on_floor() and _route_age > repath_interval and goal.distance_to(_route_target) > 16.0):
+			_reset_navigation()
+		else:
+			_route_index += 1
+
+
+func _can_walk_directly(goal: Vector2) -> bool:
+	if not is_on_floor() or absf(goal.y - global_position.y) > 4.0:
+		return false
+	var distance := goal.x - global_position.x
+	if test_move(global_transform, Vector2(distance, 0.0)):
+		return false
+	var space := get_world_2d().direct_space_state
+	var samples := maxi(1, ceili(absf(distance) / 16.0))
+	for sample in range(1, samples + 1):
+		var foot := global_position + Vector2(distance * float(sample) / samples, 0.0)
+		var ray := PhysicsRayQueryParameters2D.create(foot + Vector2(0, -2), foot + Vector2(0, 6), collision_mask)
+		if space.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+
+func _reset_navigation() -> void:
+	_navigator.searching = false
+	_route.clear()
+	_route_index = 0
+	_action_left = 0.0
+	_repath_left = 0.0
 
 
 func on_parried(_parrier: Node2D) -> void:
 	if state == State.DEAD:
 		return
 	weapon.deactivate()
+	_reset_navigation()
 	phase = AttackPhase.CHASE
 	velocity.x = 0.0
 	state = State.STAGGERED
@@ -134,6 +224,13 @@ func die() -> void:
 
 
 func _draw() -> void:
+	if show_navigation_path and not _route.is_empty():
+		var previous := Vector2.ZERO
+		for index in range(_route_index, _route.size()):
+			var point := to_local(_route[index].p)
+			draw_line(previous, point, Color(0.25, 0.9, 1.0, 0.8), 2.0)
+			draw_circle(point, 2.0, Color(0.25, 0.9, 1.0))
+			previous = point
 	var bar_width := 48.0 / float(maxi(life_count, 1))
 	for life in range(life_count):
 		var color := Color(0.95, 0.35, 0.32) if life < lives_left else Color(0.14, 0.12, 0.14)

@@ -96,9 +96,12 @@ func run() -> void:
 		else:
 			check(absf(base_end.angle_to(visual.raw_vector_at(end))) < 0.00001, "水平轨迹不变")
 		var origin := actor.global_position + Vector2(0, -28)
-		var local_center := visual.center_offset + visual.main_vector * visual.slash_scale * 0.55
-		check(box.global_position.is_equal_approx(visual.to_global(local_center))
-			and visual.global_position.is_equal_approx(origin), "刀光和判定围绕相同躯干原点旋转")
+		var axis := box.global_transform.y.normalized()
+		var segment_half := maxf(0.0, capsule.height * 0.5 - capsule.radius)
+		var blade_tip := visual.to_global(visual.center_offset + visual.main_vector * visual.slash_scale)
+		check((box.global_position - axis * segment_half).is_equal_approx(origin)
+			and (box.global_position + axis * segment_half).is_equal_approx(blade_tip)
+			and visual.global_position.is_equal_approx(origin), "四向判定从躯干原点连续延伸到刀尖")
 	# 仅空中向下普攻命中会向上反弹，其他方向保持原速度。
 	for direction in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		reset()

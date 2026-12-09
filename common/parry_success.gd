@@ -30,6 +30,9 @@ func _draw() -> void:
 		var tip := radius + lerpf(30.0, 8.0, progress)
 		draw_line(direction * radius * 0.8, direction * tip,
 			Color(3.0, 2.2, 0.8, fade), 2.0, true)
+	var hand_color := Color(2.4, 1.75, 0.65, fade)
+	draw_line(Vector2.ZERO, Vector2.UP.rotated(progress * TAU) * radius * 0.65, hand_color, 2.0, true)
+	draw_line(Vector2.ZERO, Vector2.UP.rotated(1.8) * radius * 0.42, hand_color, 2.0, true)
 	var flash := maxf(0.0, 1.0 - _age / 0.16)
 	for axis in [Vector2.RIGHT, Vector2.DOWN]:
 		draw_line(-axis * 47.0 * flash, axis * 47.0 * flash,

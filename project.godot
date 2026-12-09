@@ -76,6 +76,18 @@ parry={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":73)]
 }
+suspend_knives={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":69)]
+}
+time_step={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":81)]
+}
+private_square={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":70)]
+}
 restart={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":82)]

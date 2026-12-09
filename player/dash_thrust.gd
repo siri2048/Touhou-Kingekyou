@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
 
 func _sweep() -> void:
 	var center := actor.global_position + Vector2(0, -28)
-	var start := _previous_center + direction * 8.0
+	var start := _previous_center
 	var end := center + direction * hit_reach
 	hitbox.global_position = (start + end) * 0.5
 	hitbox.global_rotation = (end - start).angle() - PI / 2.0
