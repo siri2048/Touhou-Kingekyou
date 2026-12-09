@@ -6,6 +6,8 @@ extends Node2D
 @export_range(1, 8, 1) var enemy_count: int = 1
 @export_range(1, 10, 1) var enemy_lives: int = 1
 @export_range(1, 10, 1) var player_lives: int = 1
+## 击杀全部敌人后隐藏胜利结算弹窗（便于清场后继续调试动作与特效）。
+@export var hide_victory_ui: bool = false
 
 @onready var _player: CharacterBody2D = $Player
 @onready var _duel_hud: CanvasLayer = $DuelHUD
@@ -47,5 +49,5 @@ func _queue_result() -> void:
 func _show_result() -> void:
 	if _player.is_dead:
 		_duel_hud.show_result("同归于尽" if _opponent_defeated else "你已倒下")
-	elif _opponent_defeated:
+	elif _opponent_defeated and not hide_victory_ui:
 		_duel_hud.show_result("敌人已击败")

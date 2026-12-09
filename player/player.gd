@@ -1,6 +1,10 @@
 extends CharacterBody2D
 
 const PARRY_SUCCESS := preload("res://common/parry_success.gd")
+const STEP_FORWARD_MIN := 1.0
+const STEP_UP_CLEARANCE := 1.0
+const STEP_HEIGHT_EPSILON := 0.05
+const STEP_MIN_HEIGHT := 0.05
 
 ## 冲刺实际触发时发出，供攻击控制器决定是否领取攻击并转为突刺。
 signal dash_started(direction: Vector2)
@@ -28,6 +32,13 @@ signal died
 @export var speed: float = 130.0
 @export var acceleration: float = 1300.0
 @export var friction: float = 1600.0
+
+# 自动上台阶。
+@export_group("Step")
+## 允许自动跨上的最大台阶高度（像素）；32px 图格半格高为 16px，设为 0 可关闭。
+@export_range(0.0, 32.0, 0.5) var step_up_height: float = 16.0
+## 上台阶后精灵视觉线性插值追上逻辑位置的时长（秒）；约 0.04s 在 60fps 下呈现一两帧过渡。
+@export_range(0.0, 0.2, 0.005) var step_up_visual_duration: float = 0.04
 
 # 跳跃。
 @export_group("Jump")
@@ -127,6 +138,10 @@ var dash_buffer_timer = 0.0
 
 # 缓存场景中精灵相对角色的偏移，脚部位于角色原点；避免像素对齐时读回自身修改后的结果。
 var _sprite_offset := Vector2.ZERO
+# 上台阶时精灵相对逻辑位置的竖向视觉偏移；逻辑位置瞬移上台阶，精灵在短时间内线性插值归零。
+var _step_visual_offset_y: float = 0.0
+var _step_visual_start_y: float = 0.0
+var _step_visual_elapsed: float = 0.0
 
 
 func _ready():
@@ -201,6 +216,9 @@ func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> voi
 	velocity = Vector2.ZERO
 	is_dashing = false
 	animated_sprite.self_modulate = Color(0.48, 0.48, 0.54)
+	_step_visual_offset_y = 0.0
+	_step_visual_start_y = 0.0
+	_step_visual_elapsed = 0.0
 	queue_redraw()
 	_disable_after_death.call_deferred()
 	died.emit()
@@ -234,14 +252,15 @@ func _draw() -> void:
 		draw_arc(Vector2(0, -28), 35.0, 0.0, TAU, 40, Color(0.48, 1.2, 1.4, 0.9), 2.0, true)
 
 
-func _process(_delta):
+func _process(delta: float) -> void:
+	_tick_step_visual_offset(delta)
 	_snap_sprite_to_pixel_grid()
 
 
 # 绘制精灵对齐美术像素网格，物理角色则保留亚像素位置。
 # 例如角色横坐标为 12.37 时，若直接绘制，像素会偏离场景网格，产生相对背景漂浮的观感。
 func _snap_sprite_to_pixel_grid():
-	var target := global_position + _sprite_offset
+	var target := global_position + _sprite_offset + Vector2(0.0, _step_visual_offset_y)
 	if not snap_to_pixel_grid:
 		animated_sprite.global_position = target
 		return
@@ -282,7 +301,11 @@ func _physics_process(delta):
 		_try_start_dash()
 		_apply_flight(delta)
 	_update_animation()
+	var was_on_floor := is_on_floor()
+	var pre_pos := global_position
+	var pre_vel := velocity
 	move_and_slide()
+	_try_step_up(was_on_floor, pre_pos, pre_vel, delta)
 	if not is_dashing:
 		_set_dash_time(dash_time_left + delta * dash_recovery_rate)
 	if is_on_floor():
@@ -500,6 +523,118 @@ func _handle_horizontal(delta):
 		animated_sprite.flip_h = direction > 0.0
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
+
+
+func _has_blocking_horizontal_collision(move_dir_x: float) -> bool:
+	for i in range(get_slide_collision_count()):
+		var collision := get_slide_collision(i)
+		if collision.get_normal().x * move_dir_x < -0.1:
+			return true
+	return false
+
+
+func _test_body_motion(from_pos: Vector2, motion: Vector2, result: PhysicsTestMotionResult2D) -> bool:
+	var params := PhysicsTestMotionParameters2D.new()
+	var xform := global_transform
+	xform.origin = from_pos
+	params.from = xform
+	params.motion = motion
+	params.margin = safe_margin
+	params.recovery_as_collision = false
+	return PhysicsServer2D.body_test_motion(get_rid(), params, result)
+
+
+## 贴地水平移动遇阻时，探测前方是否存在不超过 step_up_height 的可站立台阶并瞬移上去。
+func _try_step_up(was_on_floor: bool, pre_pos: Vector2, pre_vel: Vector2, delta: float) -> bool:
+	if step_up_height <= 0.0 or not was_on_floor or pre_vel.y < 0.0 or absf(pre_vel.x) <= 0.01:
+		return false
+	var move_dir_x := signf(pre_vel.x)
+	if not _has_blocking_horizontal_collision(move_dir_x):
+		return false
+	var blocked_pos := global_position
+	var desired_dx := pre_vel.x * delta
+	var blocked_dx := blocked_pos.x - pre_pos.x
+	if absf(blocked_dx) >= absf(desired_dx) - 0.001 and absf(velocity.x) >= absf(pre_vel.x) - 0.01:
+		return false
+
+	# 1. 从受阻位置向上试探抬升高度（留出安全边距与余量，避免在刚好半格高的拐角擦碰）。
+	var lift_dist := step_up_height + safe_margin + STEP_UP_CLEARANCE
+	var up_result := PhysicsTestMotionResult2D.new()
+	var up_hit := _test_body_motion(blocked_pos, Vector2(0.0, -lift_dist), up_result)
+	var up_travel := up_result.get_travel() if up_hit else Vector2(0.0, -lift_dist)
+	var actual_lift := -up_travel.y
+	if actual_lift <= STEP_MIN_HEIGHT:
+		return false
+	var lifted_pos := blocked_pos + up_travel
+
+	# 2. 在抬升后的高度向前探测，确认上方空间足以跨上台阶。
+	var remaining_dx := desired_dx - blocked_dx
+	var probe_dist := maxf(absf(remaining_dx), STEP_FORWARD_MIN)
+	var forward_motion := Vector2(move_dir_x * probe_dist, 0.0)
+	var forward_result := PhysicsTestMotionResult2D.new()
+	var forward_hit := _test_body_motion(lifted_pos, forward_motion, forward_result)
+	var forward_travel := forward_result.get_travel() if forward_hit else forward_motion
+	if forward_travel.x * move_dir_x <= 0.05:
+		return false
+	var forward_pos := lifted_pos + forward_travel
+
+	# 3. 从前方悬空位置向下吸附到台阶表面，校验坡度与爬升高度。
+	var down_result := PhysicsTestMotionResult2D.new()
+	var down_hit := _test_body_motion(forward_pos, Vector2(0.0, actual_lift), down_result)
+	if not down_hit:
+		return false
+	var down_normal := down_result.get_collision_normal()
+	if down_normal.y >= 0.0 or acos(clampf(down_normal.dot(up_direction), -1.0, 1.0)) > floor_max_angle + 0.001:
+		return false
+	var landed_pos := forward_pos + down_result.get_travel()
+	var climbed := blocked_pos.y - landed_pos.y
+	if climbed <= STEP_MIN_HEIGHT or climbed > step_up_height + STEP_HEIGHT_EPSILON:
+		return false
+
+	# 4. 逻辑位置瞬移并压实地面状态，再启动精灵视觉平滑补偿。
+	var blocked_vel := velocity
+	global_position = landed_pos
+	var settle_speed := (safe_margin + 1.0) / maxf(delta, 0.001)
+	velocity = Vector2(0.0, settle_speed)
+	move_and_slide()
+	var final_climbed := blocked_pos.y - global_position.y
+	if not is_on_floor() or final_climbed <= STEP_MIN_HEIGHT or final_climbed > step_up_height + STEP_HEIGHT_EPSILON:
+		global_position = blocked_pos
+		velocity = blocked_vel
+		return false
+	velocity = Vector2(pre_vel.x, 0.0)
+	_start_step_visual_smoothing(final_climbed)
+	return true
+
+
+func _start_step_visual_smoothing(climbed_height: float) -> void:
+	if climbed_height <= 0.0 or step_up_visual_duration <= 0.0:
+		_step_visual_offset_y = 0.0
+		_step_visual_start_y = 0.0
+		_step_visual_elapsed = 0.0
+		_snap_sprite_to_pixel_grid()
+		return
+	_step_visual_offset_y = minf(_step_visual_offset_y + climbed_height, step_up_height * 2.0)
+	_step_visual_start_y = _step_visual_offset_y
+	_step_visual_elapsed = 0.0
+	_snap_sprite_to_pixel_grid()
+
+
+func _tick_step_visual_offset(delta: float) -> void:
+	if _step_visual_offset_y == 0.0:
+		return
+	if step_up_visual_duration <= 0.0:
+		_step_visual_offset_y = 0.0
+		_step_visual_start_y = 0.0
+		_step_visual_elapsed = 0.0
+		return
+	_step_visual_elapsed += delta
+	var t := clampf(_step_visual_elapsed / step_up_visual_duration, 0.0, 1.0)
+	_step_visual_offset_y = lerpf(_step_visual_start_y, 0.0, t)
+	if t >= 1.0:
+		_step_visual_offset_y = 0.0
+		_step_visual_start_y = 0.0
+		_step_visual_elapsed = 0.0
 
 
 func _update_animation():
