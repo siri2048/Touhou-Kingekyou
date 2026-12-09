@@ -405,13 +405,8 @@ func _update_animation():
 		animated_sprite.play("idle")
 
 
-# 战斗与关卡共用的接口：空中命中后恢复移动资源。
-func apply_bounce(bounce_velocity: Vector2, reset_air_actions: bool = true) -> void:
-	if is_dashing:
-		is_dashing = false
-	velocity = bounce_velocity
-	can_cut_jump = false
-	if reset_air_actions:
-		air_jumps_left = max_air_jumps
-		can_dash = true
-		dash_cooldown_timer = 0.0
+# 空中命中仅恢复移动资源，不改变速度、冲刺状态或跳跃松键截断状态。
+func refresh_air_actions() -> void:
+	air_jumps_left = max_air_jumps
+	can_dash = true
+	dash_cooldown_timer = 0.0

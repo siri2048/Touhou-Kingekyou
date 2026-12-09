@@ -10,6 +10,10 @@ const TRAIL_LENGTH := 20
 const PALETTE := preload("res://assets/vfx/combat_palette.tres")
 const SHAPE := preload("res://assets/vfx/meac/knife1.png")
 const TRAIL_SHADER := preload("res://assets/shaders/slash.gdshader")
+const SWEEP_PARTICLES := preload("res://common/sweep_particles.tscn")
+const TIP_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
+const TIP_POINT := preload("res://assets/vfx/meac/light_point.png")
+const TIP_HALO := preload("res://assets/vfx/meac/light_point_soft.png")
 
 var actor: CharacterBody2D
 var combat: Node
@@ -19,6 +23,8 @@ var outbound_duration: float = 0.32
 var hold_duration: float = 0.1
 var return_speed: float = 1600.0
 var knife_scale: float = 0.35
+var sweep_particle_rate: float = 480.0
+var tip_glow_energy: float = 2.2
 var attack_data: AttackData
 var state: State = State.OUTBOUND
 var state_time: float = 0.0
@@ -29,6 +35,11 @@ var _history: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Ar
 var _trails: Array[MeshInstance2D] = []
 var _distortions: Array[AttackDistortion] = []
 var _blades: Array[Polygon2D] = []
+var _tip_glows: Array[Node2D] = []
+var _particles: GPUParticles2D
+var _particle_budget: float = 0.0
+var _previous_particle_origin := Vector2.ZERO
+var emitted_particle_count: int = 0
 var _ticks: int = 0
 var _spin_remainder: float = 0.0
 var _caught_time: float = 0.0
@@ -96,6 +107,8 @@ func _ready() -> void:
 		blade.color = Color(0.65, 0.9, 1.0)
 		add_child(blade)
 		_blades.append(blade)
+		_tip_glows.append(_create_tip_glow())
+	_create_sweep_particles()
 	_origin = global_position
 	_target = _origin + travel_direction * travel_distance
 	# 复现原版 attackType=100 准备阶段最终得到的旋转角度，但不额外添加投掷前摇。
@@ -147,6 +160,7 @@ func advance_attack(delta: float) -> void:
 			spin_angle += SPIN_STEP * (1.0 if travel_direction.x >= 0.0 else -1.0)
 			_ticks += 1
 			_record_spin()
+			_emit_sweep_particles()
 			# 参考 MeleeProj：同一目标的命中间隔为 15 次人工智能更新，两把刀共用此间隔。
 			if _ticks % 15 == 0:
 				_shared_hit_targets.clear()
@@ -162,7 +176,9 @@ func _move(delta: float) -> void:
 		var destination := _origin.lerp(_target, 1.0 - pow(1.0 - t, 3.0))
 		var collision := move_and_collide(destination - global_position)
 		if collision != null:
-			begin_return()
+			# 撞墙后在实际碰撞位置停留旋转，使用与到达目标点相同的停留时长。
+			state = State.HOLD
+			state_time = 0.0
 		elif t >= 1.0 - 0.000001:
 			global_position = _target
 			state = State.HOLD
@@ -180,6 +196,9 @@ func _move(delta: float) -> void:
 				blade_hitbox.deactivate()
 			for blade in _blades:
 				blade.hide()
+			for glow in _tip_glows:
+				glow.hide()
+			_release_particles()
 			returned.emit()
 		else:
 			global_position += offset.normalized() * return_speed * delta
@@ -200,6 +219,12 @@ func _record_spin() -> void:
 			_history[i].resize(TRAIL_LENGTH)
 		_blades[i].rotation = vector.angle()
 		_blades[i].scale = Vector2(vector.length() * knife_scale / 49.0, knife_scale * 1.8)
+		var glow := _tip_glows[i]
+		glow.position = vector * knife_scale
+		glow.rotation = vector.angle() + 0.35
+		# 参考 MEAC BloomLight 的轻微脉动；随采样推进，顿帧时保持静止。
+		var pulse := 1.0 + sin(float(_ticks) * 0.11 + i * PI) * 0.05
+		glow.scale = Vector2.ONE * (knife_scale / 0.35) * pulse
 		var vertices := PackedVector2Array()
 		var warp_vertices := PackedVector2Array()
 		var uvs := PackedVector2Array()
@@ -237,6 +262,86 @@ func _record_spin() -> void:
 func _update_distortion(warp: AttackDistortion, opacity: float) -> void:
 	var strength: float = combat.distortion_strength * combat.effect_intensity if is_instance_valid(combat) else 0.0
 	warp.configure(strength, Vector2.ZERO, opacity, float(_ticks) / RATE)
+
+
+func _create_tip_glow() -> Node2D:
+	var glow := Node2D.new()
+	glow.z_index = 2
+	glow.name = "TipGlow%d" % _tip_glows.size()
+	add_child(glow)
+	var shader_material := ShaderMaterial.new()
+	shader_material.shader = TIP_SHADER
+	shader_material.set_shader_parameter("color_palette", PALETTE)
+	shader_material.set_shader_parameter("energy", tip_glow_energy * combat.effect_intensity)
+	# 参考 MEAC LightStar 的两束交叉亮条，并叠加 BloomLight 使用的柔光。
+	for i in range(3):
+		var sprite := Sprite2D.new()
+		sprite.texture = TIP_HALO if i == 0 else TIP_POINT
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		sprite.material = shader_material
+		var dimensions := Vector2(64, 64) if i == 0 else (Vector2(40, 10) if i == 1 else Vector2(9, 30))
+		sprite.scale = dimensions / sprite.texture.get_size()
+		sprite.modulate.a = 0.5 if i == 0 else (0.8 if i == 1 else 0.55)
+		glow.add_child(sprite)
+	return glow
+
+
+func _create_sweep_particles() -> void:
+	_particles = SWEEP_PARTICLES.instantiate() as GPUParticles2D
+	_particles.name = "FlyingKnifeSweepParticles"
+	_particles.lifetime = 0.36
+	_particles.amount = maxi(1, ceili(sweep_particle_rate * combat.effect_intensity * _particles.lifetime * 1.5))
+	var size_ratio := knife_scale / 0.35
+	var process_material := _particles.process_material.duplicate() as ParticleProcessMaterial
+	process_material.scale_min *= size_ratio
+	process_material.scale_max *= size_ratio
+	process_material.gravity *= size_ratio
+	_particles.process_material = process_material
+	_particles.material = _particles.material.duplicate()
+	(_particles.material as ShaderMaterial).set_shader_parameter("energy", 2.6 * combat.effect_intensity)
+	(_particles.material as ShaderMaterial).set_shader_parameter("width_scale", 0.55)
+	# 粒子独立存在于世界空间，回收飞刀不截断已发出的粒子。
+	get_tree().current_scene.add_child(_particles)
+	_particles.global_position = global_position
+	_particles.z_index = z_index + 1
+	var extent := travel_distance + 140.0 * knife_scale + 220.0 * size_ratio
+	_particles.visibility_rect = Rect2(Vector2.ONE * -extent, Vector2.ONE * extent * 2.0)
+	_previous_particle_origin = global_position
+
+
+func _emit_sweep_particles() -> void:
+	if not is_instance_valid(_particles):
+		return
+	_particle_budget += sweep_particle_rate * combat.effect_intensity / RATE
+	var count := floori(_particle_budget + 0.000001)
+	_particle_budget -= count
+	for j in range(count):
+		var i := emitted_particle_count % 2
+		var current := _history[i][0] * knife_scale
+		var previous := _history[i][mini(1, _history[i].size() - 1)] * knife_scale
+		var t := randf()
+		var radial := previous.lerp(current, t)
+		var position_on_path := _previous_particle_origin.lerp(global_position, t) + radial * randf_range(0.45, 1.02)
+		var velocity_on_path := (current - previous).normalized() * randf_range(30.0, 85.0)
+		velocity_on_path += radial.normalized() * randf_range(5.0, 24.0)
+		velocity_on_path *= 1.8 * knife_scale / 0.35
+		_particles.emit_particle(Transform2D(velocity_on_path.angle(), position_on_path), velocity_on_path,
+			Color.WHITE, Color(0, 0, 0, 1), GPUParticles2D.EMIT_FLAG_POSITION | GPUParticles2D.EMIT_FLAG_ROTATION_SCALE
+			| GPUParticles2D.EMIT_FLAG_VELOCITY | GPUParticles2D.EMIT_FLAG_COLOR | GPUParticles2D.EMIT_FLAG_CUSTOM)
+		emitted_particle_count += 1
+	_previous_particle_origin = global_position
+
+
+func _release_particles() -> void:
+	if not is_instance_valid(_particles):
+		return
+	# 使用游戏时间清理，暂停期间不提前截断仍处于冻结状态的粒子。
+	get_tree().create_timer(_particles.lifetime + 0.05, false).timeout.connect(_particles.queue_free)
+	_particles = null
+
+
+func _exit_tree() -> void:
+	_release_particles()
 
 
 func _update_hitbox(query_damage: bool = true) -> void:

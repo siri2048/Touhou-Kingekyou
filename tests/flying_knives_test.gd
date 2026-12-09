@@ -86,9 +86,24 @@ func run() -> void:
 	combat._start_attack(3)
 	knife = combat.flying_knives
 	knife.set_physics_process(false)
-	knife.advance_attack(0.15)
+	for i in range(60):
+		knife.advance_attack(1.0 / 120.0)
+		if knife.state != FlyingKnives.State.OUTBOUND:
+			break
+	check(knife.state == FlyingKnives.State.HOLD, "撞墙后进入原地旋转阶段")
+	check(is_zero_approx(knife.state_time), "撞墙时重新开始停留计时")
+	var wall_stop := knife.global_position
+	var wall_spin := knife.spin_angle
+	var particles_before := knife.emitted_particle_count
+	knife.advance_attack(knife.hold_duration * 0.5)
+	check(knife.state == FlyingKnives.State.HOLD and knife.global_position.is_equal_approx(wall_stop),
+		"停留期间轴心固定在碰撞位置")
+	check(not is_equal_approx(knife.spin_angle, wall_spin) and knife.hitboxes.all(func(box: Hitbox): return box.active),
+		"撞墙停留时继续旋转并保持双刀伤害判定")
+	check(knife.emitted_particle_count > particles_before, "撞墙停留期间继续生成路径粒子")
+	knife.advance_attack(knife.hold_duration * 0.5 + 0.001)
 	check(knife.state == FlyingKnives.State.RETURN or knife.state == FlyingKnives.State.CAUGHT,
-		"wall collision immediately triggers return rather than holding")
+		"停留时间结束后才进入回收阶段")
 	knife.advance_attack(0.5)
 	wall_shape.disabled = true
 	var dummy := world.get_node("DummyEnemy") as Node2D

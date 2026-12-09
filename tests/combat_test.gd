@@ -307,7 +307,7 @@ func _test_hits() -> void:
 	player.can_dash = false
 	player.dash_cooldown_timer = 0.3
 	combat._on_hit_confirmed(data, dummy, dummy.global_position)
-	check(player.velocity.y == -220 and player.can_dash and player.dash_cooldown_timer == 0, "air hit retains bounce and dash refresh")
+	check(player.velocity == Vector2(10, 100) and player.can_dash and player.dash_cooldown_timer == 0, "空中命中保持速度并恢复冲刺资源")
 
 
 func _test_delta_sampling() -> void:

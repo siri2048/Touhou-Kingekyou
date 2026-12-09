@@ -44,6 +44,10 @@ var dash_end_attack_buffer_window: float:
 ## 旋转双刀的统一尺寸：同步缩放刀身、旋转拖尾、攻击判定与撞墙碰撞体。
 ## 默认 0.35；设为 0.7 时为默认大小的两倍，不改变投掷距离和飞行速度。
 @export_range(0.05, 2.0, 0.01) var knife_scale: float = 0.35
+## 双飞刀合计每秒生成的路径粒子数；随特效总强度调整，设为零关闭。
+@export_range(0.0, 1600.0, 40.0) var knife_sweep_particle_rate: float = 480.0
+## 刀尖持续星芒与柔光的亮度，使用共用蓝白调色盘。
+@export_range(0.0, 5.0, 0.1) var knife_tip_glow_energy: float = 2.2
 # 为旧交叉斩视觉辅助方法保留的兼容参数，当前不再用于实际绘制。
 var cross_forward: float = 70.0
 var cross_half_width: float = 42.0
@@ -507,19 +511,23 @@ func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> vo
 	visuals[current_step - 1].flash_hit()
 	if current_step == 3 and is_instance_valid(cross_visual):
 		cross_visual.flash_hit()
+	# 仅空中向下普攻命中时反弹；共享命中反馈不施加速度，避免影响突刺与飞刀。
+	if attack_direction == Vector2.DOWN and not actor.is_on_floor():
+		actor.velocity.y = -220.0
+		actor.can_cut_jump = false
 	play_hit_feedback(data, target, hit_pos, (attack_direction + Vector2(0, -0.2)).normalized())
 
 
 func play_hit_feedback(data: AttackData, _target: Node2D, hit_pos: Vector2,
-		direction: Vector2, stop_duration: float = -1.0, allow_bounce: bool = true) -> void:
+		direction: Vector2, stop_duration: float = -1.0, allow_air_action_refresh: bool = true) -> void:
 	var impact := IMPACT_SCENE.instantiate() as AttackImpact
 	impact.particle_count = maxi(1, roundi(impact_particle_count * effect_intensity))
 	impact.glow_energy = impact_glow_energy * effect_intensity
 	impact.direction = direction
 	get_tree().current_scene.add_child(impact)
 	impact.global_position = hit_pos
-	if allow_bounce and data.resets_air_action and not actor.is_on_floor():
-		actor.apply_bounce(Vector2(actor.velocity.x, -220.0), true)
+	if allow_air_action_refresh and data.resets_air_action and not actor.is_on_floor():
+		actor.refresh_air_actions()
 	juice.hitstop(hitstop_duration if stop_duration < 0.0 else stop_duration)
 	juice.shake(hit_shake_intensity, hit_shake_duration)
 
@@ -560,6 +568,8 @@ func _launch_knives() -> void:
 	flying_knives.outbound_duration = knife_outbound_duration
 	flying_knives.return_speed = knife_return_speed
 	flying_knives.knife_scale = knife_scale
+	flying_knives.sweep_particle_rate = knife_sweep_particle_rate
+	flying_knives.tip_glow_energy = knife_tip_glow_energy
 	flying_knives.attack_data = attack_data
 	flying_knives.position = actor.global_position + Vector2(0,-28) \
 		+ flying_knives.travel_direction * flying_knives.spawn_forward_offset()

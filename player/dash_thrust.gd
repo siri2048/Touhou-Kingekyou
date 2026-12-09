@@ -139,5 +139,5 @@ func finish() -> void:
 func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> void:
 	if is_instance_valid(visual):
 		visual.flash_hit()
-	# 突刺不触发弹跳或修改空中动作资源，也不能结束、重启或延长冲刺；原有剩余计时与速度保持不变。
+	# 突刺不修改空中动作资源，也不能结束、重启或延长冲刺；原有剩余计时与速度保持不变。
 	basic.play_hit_feedback(data, target, hit_pos, direction, hitstop_duration, false)

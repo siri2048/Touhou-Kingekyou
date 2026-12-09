@@ -99,6 +99,28 @@ func run() -> void:
 		var local_center := visual.center_offset + visual.main_vector * visual.slash_scale * 0.55
 		check(box.global_position.is_equal_approx(visual.to_global(local_center))
 			and visual.global_position.is_equal_approx(origin), "刀光和判定围绕相同躯干原点旋转")
+	# 仅空中向下普攻命中会向上反弹，其他方向保持原速度。
+	for direction in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		reset()
+		attack._start_attack(1, direction)
+		for vertical_speed in [-140.0, 160.0]:
+			actor.velocity = Vector2(80, vertical_speed)
+			actor.can_dash = false
+			actor.dash_cooldown_timer = 0.3
+			actor.air_jumps_left = 0
+			actor.can_cut_jump = true
+			attack._on_hit_confirmed(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position)
+			var expected_speed: float = -220.0 if direction == Vector2.DOWN else vertical_speed
+			check(actor.velocity == Vector2(80, expected_speed), "仅向下普攻命中施加向上速度，横向速度保持原值")
+			check(actor.can_dash and actor.dash_cooldown_timer == 0.0
+				and actor.air_jumps_left == actor.max_air_jumps
+				and actor.can_cut_jump == (direction != Vector2.DOWN),
+				"命中恢复动作资源，向下反弹不受跳跃松键截断")
+	# 突刺和飞刀使用共享反馈，即使最近一次普攻向下，也不会触发反弹。
+	actor.velocity = Vector2(40, 180)
+	attack.play_hit_feedback(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position,
+		Vector2.DOWN, -1.0, false)
+	check(actor.velocity == Vector2(40, 180), "共享反馈不继承向下普攻的反弹")
 	# 冲刺末尾预输入保存指令方向，松键或换向不会改变结果。
 	for requested in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN, Vector2.ZERO]:
 		reset()
