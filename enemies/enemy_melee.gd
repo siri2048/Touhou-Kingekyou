@@ -4,8 +4,8 @@ const PlatformNavigator := preload("res://enemies/platform_navigator.gd")
 enum AttackPhase { CHASE, WINDUP, SWING, RECOVER }
 
 @export var move_speed: float = 135.0
-@export var attack_distance: float = 53.0
-@export var windup_time: float = 0.42
+@export var attack_distance: float = 64.0
+@export var windup_time: float = 0.30
 @export var swing_time: float = 0.16
 @export var recovery_time: float = 0.55
 @export var jump_speed: float = 360.0
@@ -24,6 +24,7 @@ enum AttackPhase { CHASE, WINDUP, SWING, RECOVER }
 @export var show_navigation_path: bool = false
 
 @onready var weapon: Hitbox = $AttackHitbox
+@onready var _weapon_shape := $AttackHitbox/CollisionShape2D.shape as RectangleShape2D
 
 var phase := AttackPhase.CHASE
 var _phase_time: float = 0.0
@@ -86,8 +87,8 @@ func _update_attack(delta: float) -> void:
 		if absf(offset.x) <= attack_distance and absf(offset.y) <= 30.0 and not blocked:
 			velocity.x = 0.0
 			_reset_navigation()
-			# 判定从身体中心到前方 68 像素，贴身也可命中。
-			weapon.position.x = _facing * 34.0
+			# 从身体中心向前延伸半个碰撞箱，让近身与远端都有效。
+			weapon.position.x = _facing * _weapon_shape.size.x * 0.5
 			weapon.attack_direction = Vector2(_facing, 0.0)
 			phase = AttackPhase.WINDUP
 			_phase_time = windup_time
@@ -95,7 +96,7 @@ func _update_attack(delta: float) -> void:
 			_follow_route(delta)
 		return
 	_phase_time -= delta
-	if _phase_time > 0.0:
+	if _phase_time > 0.000001:
 		return
 	match phase:
 		AttackPhase.WINDUP:
@@ -245,7 +246,8 @@ func _draw() -> void:
 		draw_arc(center, 28.0, angle - 0.7, angle + 0.7, 20,
 			Color(1.0, 0.62, 0.28, 0.5 + charge * 0.5), 2.0 + charge, true)
 	elif phase == AttackPhase.SWING:
-		draw_arc(center, 61.0, angle - 0.44, angle + 0.44, 24,
+		var swing_radius := _weapon_shape.size.x - 4.0
+		draw_arc(center, swing_radius, angle - 0.44, angle + 0.44, 24,
 			Color(1.5, 0.28, 0.19, 0.75), 8.0, true)
-		draw_arc(center, 62.0, angle - 0.34, angle + 0.34, 24,
+		draw_arc(center, swing_radius + 1.0, angle - 0.34, angle + 0.34, 24,
 			Color(1.5, 0.78, 0.64, 1), 2.0, true)

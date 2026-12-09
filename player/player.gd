@@ -202,6 +202,7 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> void:
 	if is_dead or _damage_protection_left > 0.0:
 		return
+	# 只中断普通冲刺和突刺。停时瞬步由 TimeArts 管理，受击时继续完成其施法。
 	_interrupt_dash_on_hit()
 	lives_left = maxi(0, lives_left - 1)
 	if lives_left > 0:

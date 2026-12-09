@@ -12,6 +12,9 @@ var active: bool = false
 var attack_direction := Vector2.ZERO
 ## 飞行道具可以从自己的位置判定前方和视线。
 var use_owner_origin := true
+## 部分法术可穿过地形，且不参与近战互杀仲裁。
+var blocked_by_terrain := true
+var allows_melee_trade := true
 var _hit_targets: Array[Node] = []
 
 
@@ -80,6 +83,8 @@ func _owner_hurtbox() -> Hurtbox:
 
 
 func _try_lethal_trade(other: Hitbox, hit_pos: Vector2) -> bool:
+	if not allows_melee_trade or not other.allows_melee_trade:
+		return false
 	var own := _owner_hurtbox()
 	var theirs := other._owner_hurtbox()
 	if own == null or theirs == null or own.is_invincible or theirs.is_invincible:
@@ -145,6 +150,8 @@ func _target_in_front(area: Area2D) -> bool:
 
 
 func has_clear_path_to(target: Vector2) -> bool:
+	if not blocked_by_terrain:
+		return true
 	var query := PhysicsRayQueryParameters2D.create(_attack_origin(), target, 1)
 	query.hit_from_inside = true
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()

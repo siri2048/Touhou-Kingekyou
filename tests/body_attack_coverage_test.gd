@@ -107,17 +107,30 @@ func _run() -> void:
 		rear.position = enemy.position - direction * 0.5
 		# 走真实的起手流程，检验运行时朝向与场景里的武器形状配套。
 		enemy.target_player = actor
-		actor.position = enemy.position + direction * 20.0
+		actor.position = enemy.position + direction * 60.0
 		actor.hurtbox.is_invincible = true
 		enemy.phase = enemy.AttackPhase.CHASE
 		enemy._update_attack(0.0)
+		check(enemy.phase == enemy.AttackPhase.WINDUP and not enemy.weapon.active,
+			"enemy winds up at 60 pixels before dealing damage")
 		await physics_frame
 		await physics_frame
 		hits[0] = 0
 		hits[1] = 0
-		enemy._update_attack(enemy.windup_time)
+		enemy._update_attack(0.29)
+		check(not enemy.weapon.active, "attack stays inactive until the reduced windup finishes")
+		enemy._update_attack(0.01)
 		enemy.weapon._physics_process(0.0)
 		check(hits[0] == 1 and hits[1] == 0, "enemy swing covers the body while remaining forward-only: %s" % direction)
+		front.position = enemy.position + direction * 82.0
+		rear.position = enemy.position + direction * 94.0
+		await physics_frame
+		await physics_frame
+		enemy.weapon.activate()
+		hits[0] = 0
+		hits[1] = 0
+		enemy.weapon._physics_process(0.0)
+		check(hits[0] == 1 and hits[1] == 0, "enemy hits at 82 pixels and misses beyond its new range")
 		enemy.weapon.deactivate()
 	print("BODY ATTACK COVERAGE: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

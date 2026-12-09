@@ -118,7 +118,7 @@ func _run() -> void:
 	attacked = false
 	for _frame in range(900):
 		await physics_frame
-		attacked = attacked or (enemy.weapon.active and enemy.position.x < -180.0)
+		attacked = attacked or (enemy.weapon.active and enemy.weapon._combat_overlaps().has(player.hurtbox))
 		if attacked:
 			break
 	check(attacked, "enemy abandons the old destination when the target moves")

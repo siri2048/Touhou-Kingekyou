@@ -1,12 +1,18 @@
 extends Node2D
 
 const LIFETIME := 0.46
+const SpriteFx := preload("res://common/skill_sprite_fx.gd")
+const PARRY_FRAMES := preload("res://assets/vfx/time_arts/perfect_maid_parry.tres")
 var _age := 0.0
 
 
 func _ready() -> void:
 	add_to_group(&"parry_effects")
 	z_index = 12
+	var sparks := SpriteFx.make(PARRY_FRAMES, Vector2(100, 66))
+	sparks.name = "ParrySparks"
+	add_child(sparks)
+	sparks.play(&"default", 1.35)
 
 
 func _process(delta: float) -> void:
@@ -33,8 +39,3 @@ func _draw() -> void:
 	var hand_color := Color(2.4, 1.75, 0.65, fade)
 	draw_line(Vector2.ZERO, Vector2.UP.rotated(progress * TAU) * radius * 0.65, hand_color, 2.0, true)
 	draw_line(Vector2.ZERO, Vector2.UP.rotated(1.8) * radius * 0.42, hand_color, 2.0, true)
-	var flash := maxf(0.0, 1.0 - _age / 0.16)
-	for axis in [Vector2.RIGHT, Vector2.DOWN]:
-		draw_line(-axis * 47.0 * flash, axis * 47.0 * flash,
-			Color(4.0, 3.7, 2.5, flash), 5.0 * flash + 0.5, true)
-	draw_circle(Vector2.ZERO, 8.0 * flash, Color(4.0, 3.8, 2.8, flash))
