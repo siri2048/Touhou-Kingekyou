@@ -23,7 +23,7 @@ func check(condition: bool, label: String) -> void:
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(output_dir)
-	world = load("res://ui/main.tscn").instantiate() as Node2D
+	world = load("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	var juice := root.get_node("Juice")

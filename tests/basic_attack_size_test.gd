@@ -40,7 +40,7 @@ func scaled_points(small: Variant, large: Variant) -> bool:
 	return true
 
 func run() -> void:
-	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	var world := load("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	var juice := root.get_node("Juice")

@@ -1,8 +1,11 @@
 [gd_scene format=4 uid="uid://2rbg2y5e113i"]
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
-[ext_resource type="PackedScene" uid="uid://dv3nq5wy0mjqs" path="res://enemies/dummy_enemy.tscn" id="3_dummy"]
+[ext_resource type="PackedScene" path="res://enemies/enemy_melee.tscn" id="3_melee"]
 [ext_resource type="TileSet" uid="uid://dce2rojvur2e6" path="res://assets/dungeon_tileset.tres" id="5_tileset"]
+[ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
+[ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
+[ext_resource type="PackedScene" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
 
 [sub_resource type="Environment" id="Environment_combat"]
 background_mode = 3
@@ -22,14 +25,18 @@ distance = -320.0
 normal = Vector2(1, 0)
 distance = -320.0
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ceiling"]
+size = Vector2(640, 32)
+
 [node name="World" type="Node2D" unique_id=329961337]
+script = ExtResource("7_world")
+opponent_scene = ExtResource("3_melee")
+enemy_count = 2
+enemy_lives = 2
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=165963641]
 
 [node name="Player" parent="." unique_id=32043150 instance=ExtResource("1_fblgx")]
-
-[node name="DummyEnemy" parent="." unique_id=1431253479 instance=ExtResource("3_dummy")]
-position = Vector2(-150, 0)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=612242590]
 environment = SubResource("Environment_combat")
@@ -60,3 +67,13 @@ shape = SubResource("WorldBoundaryShape2D_g4v7s")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" unique_id=180959273]
 shape = SubResource("WorldBoundaryShape2D_loxbi")
+
+[node name="CeilingBoundary" type="StaticBody2D" parent="." unique_id=1499503223]
+position = Vector2(0, -328)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CeilingBoundary" unique_id=153841692]
+shape = SubResource("RectangleShape2D_ceiling")
+
+[node name="ScreenLayout" parent="." unique_id=64372487 instance=ExtResource("6_screen_layout")]
+
+[node name="DuelHUD" parent="." unique_id=1945189414 instance=ExtResource("8_duel_hud")]

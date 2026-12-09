@@ -26,7 +26,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	var world := load("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	var juice := root.get_node("Juice")
@@ -105,21 +105,19 @@ func run() -> void:
 		attack._start_attack(1, direction)
 		for vertical_speed in [-140.0, 160.0]:
 			actor.velocity = Vector2(80, vertical_speed)
-			actor.can_dash = false
-			actor.dash_cooldown_timer = 0.3
-			actor.air_jumps_left = 0
+			actor.dash_time_left = 0.0
+			actor.flight_time_left = 0.5
 			actor.can_cut_jump = true
 			attack._on_hit_confirmed(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position)
 			var expected_speed: float = -220.0 if direction == Vector2.DOWN else vertical_speed
 			check(actor.velocity == Vector2(80, expected_speed), "仅向下普攻命中施加向上速度，横向速度保持原值")
-			check(actor.can_dash and actor.dash_cooldown_timer == 0.0
-				and actor.air_jumps_left == actor.max_air_jumps
+			check(is_equal_approx(actor.dash_time_left, actor.dash_hit_recovery)
+				and actor.flight_time_left == 0.5
 				and actor.can_cut_jump == (direction != Vector2.DOWN),
-				"命中恢复动作资源，向下反弹不受跳跃松键截断")
+				"命中恢复冲刺但不补飞行时间，向下反弹不受跳跃松键截断")
 	# 突刺和飞刀使用共享反馈，即使最近一次普攻向下，也不会触发反弹。
 	actor.velocity = Vector2(40, 180)
-	attack.play_hit_feedback(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position,
-		Vector2.DOWN, -1.0, false)
+	attack.play_hit_feedback(actor.global_position, Vector2.DOWN)
 	check(actor.velocity == Vector2(40, 180), "共享反馈不继承向下普攻的反弹")
 	# 冲刺末尾预输入保存指令方向，松键或换向不会改变结果。
 	for requested in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN, Vector2.ZERO]:

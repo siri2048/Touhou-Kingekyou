@@ -10,7 +10,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	var world := load("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	var juice := root.get_node("Juice")
@@ -57,12 +57,13 @@ func run() -> void:
 		attack.request_attack()
 	attack.advance_combat(0.1)
 	check(not attack.is_attacking and starts == [1], "queued attack cannot skip ahead of dash")
-	actor.can_dash = true
-	actor.dash_cooldown_timer = 0.0
+	actor.dash_time_left = actor.dash_capacity
 	actor._try_start_dash()
 	check(actor.is_dashing and not thrust.active, "buffered dash is a plain dash")
 	check(actor.dash_combo_offset == 1 and inputs.peek(actor).action == &"attack",
 		"dash consumes only itself and retains attack offset")
+	inputs.tick(actor, actor.dash_capacity)
+	check(inputs.has_action(actor, &"attack"), "held dash preserves its queued followup")
 	attack.advance_combat(0.08)
 	check(starts == [1], "followup waits until dash ends")
 	actor._tick_dash(0.15)
@@ -77,8 +78,7 @@ func run() -> void:
 	actor._try_start_dash()
 	actor.dash_buffer_timer = 0.0
 	attack.advance_combat(0.09)
-	actor.can_dash = true
-	actor.dash_cooldown_timer = 0.0
+	actor.dash_time_left = actor.dash_capacity
 	actor._try_start_dash()
 	check(actor.is_dashing and actor.dash_combo_offset == 2, "second swing stores second offset")
 	actor.dash_timer = 0.06
@@ -91,22 +91,20 @@ func run() -> void:
 	attack.flying_knives.begin_return()
 	attack.flying_knives.advance_attack(1.0)
 	attack.cancel_attack()
-	# 缓存仍受冲刺资源与冷却限制；过期的依赖指令应一起清除。
+	# 缓存仍受剩余冲刺时间限制；过期的依赖指令应一起清除。
 	attack._start_attack(1)
 	attack.advance_combat(0.09)
-	actor.can_dash = false
-	actor.dash_cooldown_timer = 1.0
+	actor.dash_time_left = 0.0
 	actor.dash_buffer_timer = 0.001
 	actor._try_start_dash()
 	actor.dash_buffer_timer = 0.0
 	attack.request_attack()
 	attack.advance_combat(0.09)
 	actor._try_start_dash()
-	check(not actor.is_dashing, "buffer respects cooldown and air dash availability")
+	check(not actor.is_dashing, "buffer cannot trigger a dash without charge")
 	inputs.tick(actor, 0.3)
 	check(inputs.peek(actor).is_empty(), "expired dash also drops its dependent attack")
-	actor.can_dash = true
-	actor.dash_cooldown_timer = 0.0
+	actor.dash_time_left = actor.dash_capacity
 	actor._try_start_dash()
 	check(not actor.is_dashing, "expired input cannot trigger a delayed dash")
 	attack.cancel_attack()
@@ -120,8 +118,7 @@ func run() -> void:
 	attack.cancel_attack()
 	attack._start_attack(1)
 	attack.advance_combat(0.09)
-	actor.can_dash = true
-	actor.dash_cooldown_timer = 0.0
+	actor.dash_time_left = actor.dash_capacity
 	inputs._on_actions_flushed([&"dash", &"attack"])
 	check(inputs.peek(actor).action == &"dash" and inputs.has_action(actor, &"attack"),
 		"hitstop batch preserves dash-before-attack order")
@@ -134,8 +131,7 @@ func run() -> void:
 	# 通过实际 Juice 信号验证输入分发，而非直接调用路由方法。
 	attack._start_attack(1)
 	attack.advance_combat(0.09)
-	actor.can_dash = true
-	actor.dash_cooldown_timer = 0.0
+	actor.dash_time_left = actor.dash_capacity
 	juice.hitstop_enabled = true
 	juice.hitstop(0.03)
 	Input.action_press("dash")

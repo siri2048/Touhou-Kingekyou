@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://d13rec2t2wiuk" path="res://player/player.gd" id="1_rkbax"]
 [ext_resource type="PackedScene" uid="uid://p02wx445grno" path="res://player/basic_attack.tscn" id="3_attack"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="4_hurtbox"]
-[ext_resource type="PackedScene" uid="uid://vgk6nbhqtqir" path="res://player/dash_thrust.tscn" id="5_thrust"]
+[ext_resource type="PackedScene" uid="uid://b2kv51gjxh2yd" path="res://player/dash_thrust.tscn" id="5_thrust"]
 [ext_resource type="Script" uid="uid://lp46astk1l0i" path="res://player/afterimage_trail.gd" id="6_trail"]
 [ext_resource type="Script" uid="uid://brhi2o2rthuwc" path="res://player/dash_jet.gd" id="7_jet"]
 
@@ -14,11 +14,13 @@ size = Vector2(16, 56)
 [node name="Player" type="CharacterBody2D" unique_id=32043150 groups=["player"]]
 collision_layer = 2
 script = ExtResource("1_rkbax")
+parry_window = 0.2
+parry_cooldown = 0.5
 speed = 340.0
 acceleration = 1500.0
 friction = 2000.0
 jump_velocity = -400.0
-max_air_jumps = 0
+flight_rise_speed = 200.0
 dash_speed = 1000.0
 dash_end_speed_mult = 0.3
 rise_gravity_mult = 1.1

@@ -5,4 +5,3 @@ extends Resource
 @export var knockback: Vector2 = Vector2(180.0, -120.0)
 @export var is_parryable: bool = true
 @export var is_clashable: bool = true
-@export var resets_air_action: bool = true

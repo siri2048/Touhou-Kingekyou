@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/duel_hud.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+content_margin_left = 36.0
+content_margin_top = 23.0
+content_margin_right = 36.0
+content_margin_bottom = 23.0
+bg_color = Color(0.052, 0.072, 0.108, 0.97)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.38, 0.60, 0.73, 1)
+
+[node name="DuelHUD" type="CanvasLayer"]
+process_mode = 3
+layer = 2
+script = ExtResource("1_hud")
+
+[node name="Controls" type="Label" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -232.0
+offset_top = 26.0
+offset_right = -24.0
+theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
+theme_override_font_sizes/font_size = 16
+text = "J 攻击    I 弹反"
+
+[node name="LifeStatus" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 146.0
+offset_right = 232.0
+theme_override_colors/font_color = Color(1, 0.66, 0.66, 1)
+theme_override_font_sizes/font_size = 17
+text = "生命  1 / 1"
+
+[node name="ParryStatus" type="Label" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -232.0
+offset_top = 56.0
+offset_right = -24.0
+theme_override_font_sizes/font_size = 15
+text = "弹反就绪"
+
+[node name="RiposteStatus" type="Label" parent="."]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -232.0
+offset_top = 84.0
+offset_right = -24.0
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(1, 0.83, 0.35, 1)
+text = "J 强化反击"
+
+[node name="Result" type="Control" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Backdrop" type="ColorRect" parent="Result"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.012, 0.016, 0.029, 0.58)
+
+[node name="Center" type="CenterContainer" parent="Result"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="Result/Center"]
+custom_minimum_size = Vector2(286, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Copy" type="VBoxContainer" parent="Result/Center/Card"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Result/Center/Card/Copy"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.89, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+
+[node name="Restart" type="Label" parent="Result/Center/Card/Copy"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
+theme_override_font_sizes/font_size = 19
+text = "按 R 键重新开始"
+horizontal_alignment = 1

@@ -71,6 +71,7 @@ func _ready() -> void:
 		var blade_hitbox := Hitbox.new()
 		blade_hitbox.name = "Hitbox" if i == 0 else "SecondHitbox"
 		blade_hitbox.owner_actor = actor
+		blade_hitbox.attack_direction = travel_direction
 		blade_hitbox.collision_layer = 8
 		blade_hitbox.collision_mask = 80
 		var shape_node := CollisionShape2D.new()
@@ -135,7 +136,7 @@ func _physics_process(delta: float) -> void:
 
 
 func advance_attack(delta: float) -> void:
-	if not is_instance_valid(actor):
+	if not is_instance_valid(actor) or actor.is_dead:
 		queue_free()
 		return
 	var remaining := delta
@@ -360,7 +361,7 @@ func _update_hitbox(query_damage: bool = true) -> void:
 				break
 
 
-func _on_hit(data: AttackData, target: Node2D, hit_pos: Vector2) -> void:
+func _on_hit(_data: AttackData, _target: Node2D, hit_pos: Vector2) -> void:
 	# 沿用原版旋转接触攻击；命中敌人不改变飞行状态。
 	if is_instance_valid(combat):
-		combat.play_hit_feedback(data, target, hit_pos, travel_direction, -1.0, false)
+		combat.play_hit_feedback(hit_pos, travel_direction)

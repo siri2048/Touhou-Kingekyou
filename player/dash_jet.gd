@@ -98,6 +98,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	_animate_rings()
 	if _with_extras:
+		if is_instance_valid(_actor) and _actor.is_dashing:
+			_life = maxf(_life, _time + maxf(bar_lifetime, _particles.lifetime))
 		_emit_jet(delta)
 		_age_bars(delta)
 		_build_bars_mesh()

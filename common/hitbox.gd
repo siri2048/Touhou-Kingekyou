@@ -8,6 +8,8 @@ signal attack_parried(parrier: Node2D, hit_pos: Vector2)
 @export var attack_data: AttackData
 var owner_actor: Node2D
 var active: bool = false
+## 世界坐标中的本次出招方向。零向量用于没有单向限制的判定。
+var attack_direction := Vector2.ZERO
 var _hit_targets: Array[Node] = []
 
 
@@ -41,6 +43,8 @@ func _physics_process(_delta: float) -> void:
 			if (attack_data.is_clashable and area.attack_data != null
 					and area.attack_data.is_clashable):
 				var hit_pos := (global_position + area.global_position) * 0.5
+				if _try_lethal_trade(area, hit_pos):
+					return
 				deactivate()
 				area.deactivate()
 				clashed.emit(area, hit_pos)
@@ -56,10 +60,44 @@ func _physics_process(_delta: float) -> void:
 			var target: Node2D = area.owner_actor if area.owner_actor != null else area
 			if target in _hit_targets or area.is_invincible:
 				continue
+			var counter := area.trade_weapon as Hitbox
+			if counter != null and counter.active:
+				var counter_areas: Array[Area2D] = counter._combat_overlaps()
+				if counter._try_parry(counter_areas):
+					continue
+				if counter_areas.has(_owner_hurtbox()) and _try_lethal_trade(counter, area.global_position):
+					return
 			_hit_targets.append(target)
 			var hit_pos: Vector2 = area.global_position
 			if area.receive_hit(attack_data, owner_actor, hit_pos):
 				hit_confirmed.emit(attack_data, target, hit_pos)
+
+
+func _owner_hurtbox() -> Hurtbox:
+	return owner_actor.get_node_or_null(^"Hurtbox") as Hurtbox if is_instance_valid(owner_actor) else null
+
+
+func _try_lethal_trade(other: Hitbox, hit_pos: Vector2) -> bool:
+	var own := _owner_hurtbox()
+	var theirs := other._owner_hurtbox()
+	if own == null or theirs == null or own.is_invincible or theirs.is_invincible:
+		return false
+	if not _target_in_front(theirs) or not other._target_in_front(own):
+		return false
+	if not has_clear_path_to(theirs.global_position) or not other.has_clear_path_to(own.global_position):
+		return false
+	if own.trade_weapon != self and theirs.trade_weapon != other:
+		return false
+	# 同一对判定内先结算两边的伤害，再触发会暂停场景的命中反馈。
+	deactivate()
+	other.deactivate()
+	var landed := theirs.receive_hit(attack_data, owner_actor, hit_pos)
+	var counter_landed := own.receive_hit(other.attack_data, other.owner_actor, hit_pos)
+	if landed:
+		hit_confirmed.emit(attack_data, other.owner_actor, hit_pos)
+	if counter_landed:
+		other.hit_confirmed.emit(other.attack_data, owner_actor, hit_pos)
+	return true
 
 
 func _try_parry(areas: Array[Area2D]) -> bool:
@@ -68,16 +106,47 @@ func _try_parry(areas: Array[Area2D]) -> bool:
 	for area in areas:
 		if (area is Hurtbox and area.owner_actor != owner_actor
 				and area.is_parrying and not area.is_invincible):
-			deactivate()
-			area.receive_hit(attack_data, owner_actor, area.global_position)
-			attack_parried.emit(area.owner_actor, area.global_position)
-			if owner_actor != null and owner_actor.has_method("on_parried"):
-				owner_actor.call("on_parried", area.owner_actor)
-			var events := get_node_or_null("/root/Events")
-			if events != null and events.has_signal("parry_succeeded"):
-				events.emit_signal("parry_succeeded", owner_actor, area.global_position)
+			parry_by(area)
+			# 首次成功可能暂停场景，同帧其余攻击要在暂停前一并结算。
+			area.parry_overlapping_attacks()
 			return true
 	return false
+
+
+func parry_by(parrier: Hurtbox) -> void:
+	if not active or attack_data == null or not attack_data.is_parryable:
+		return
+	if not parrier.is_parrying or parrier.is_invincible or parrier.owner_actor == owner_actor:
+		return
+	deactivate()
+	parrier.receive_hit(attack_data, owner_actor, parrier.global_position)
+	attack_parried.emit(parrier.owner_actor, parrier.global_position)
+	if is_instance_valid(owner_actor) and owner_actor.has_method("on_parried"):
+		owner_actor.call("on_parried", parrier.owner_actor)
+	var events := get_node_or_null("/root/Events")
+	if events != null and events.has_signal("parry_succeeded"):
+		events.emit_signal("parry_succeeded", owner_actor, parrier.global_position)
+
+
+func _target_in_front(area: Area2D) -> bool:
+	if attack_direction == Vector2.ZERO or not is_instance_valid(owner_actor):
+		return true
+	var own := _owner_hurtbox()
+	var origin := own.global_position if own != null else owner_actor.global_position
+	var target := area.global_position
+	if area is Hitbox:
+		var target_hurtbox: Hurtbox = area._owner_hurtbox()
+		if target_hurtbox != null:
+			target = target_hurtbox.global_position
+	return (target - origin).dot(attack_direction) >= 0.0
+
+
+func has_clear_path_to(target: Vector2) -> bool:
+	var own := _owner_hurtbox()
+	var origin := own.global_position if own != null else global_position
+	var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
+	query.hit_from_inside = true
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _combat_overlaps() -> Array[Area2D]:
@@ -92,6 +161,14 @@ func _combat_overlaps() -> Array[Area2D]:
 	query.exclude = [get_rid()]
 	var areas: Array[Area2D] = []
 	for result in get_world_2d().direct_space_state.intersect_shape(query, 64):
-		if result.collider is Area2D:
-			areas.append(result.collider as Area2D)
+		var area := result.collider as Area2D
+		if area == null or not _target_in_front(area):
+			continue
+		var target := area.global_position
+		if area is Hitbox:
+			var target_hurtbox: Hurtbox = area._owner_hurtbox()
+			if target_hurtbox != null:
+				target = target_hurtbox.global_position
+		if has_clear_path_to(target):
+			areas.append(area)
 	return areas

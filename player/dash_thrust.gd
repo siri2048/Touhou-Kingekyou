@@ -28,7 +28,6 @@ signal thrust_finished
 var active: bool = false
 var last_dash_sequence: int = -1
 var direction := Vector2.RIGHT
-var beam_length: float = 140.0
 var visual: ThrustVisual
 var _previous_center := Vector2.ZERO
 ## 记录当前冲刺真正的起点。光束应从此处开始，而非从攻击按键的位置开始，避免较晚输入裁掉前段路径。
@@ -71,10 +70,10 @@ func can_claim_dash() -> bool:
 func request_attack() -> bool:
 	if not can_claim_dash():
 		return false
+	if active:
+		finish()
 	last_dash_sequence = actor.dash_sequence
 	direction = actor.dash_dir.normalized()
-	var dash_travel: float = actor.dash_speed * actor.dash_duration
-	beam_length = dash_travel * length_per_dash
 	active = true
 	_previous_center = actor.global_position + Vector2(0, -28)
 	var band_origin := _dash_origin if _dash_origin_sequence == actor.dash_sequence \
@@ -84,7 +83,6 @@ func request_attack() -> bool:
 	visual.follow_actor = actor
 	visual.travel_direction = direction
 	visual.origin = band_origin + Vector2(0, -28)
-	visual.travel = dash_travel
 	visual.stretch = length_per_dash
 	visual.width = thrust_width
 	visual.glow_energy = glow_energy
@@ -93,6 +91,7 @@ func request_attack() -> bool:
 	visual.fade_duration = fade_duration
 	get_tree().current_scene.add_child(visual)
 
+	hitbox.attack_direction = direction
 	hitbox.activate(attack_data)
 	_sweep()
 	juice.shake(start_shake_intensity, start_shake_duration)
@@ -103,12 +102,15 @@ func request_attack() -> bool:
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
+	if actor.dash_sequence != last_dash_sequence:
+		finish()
+		return
 	# 父节点刚结束冲刺时，仍需结算最后一段移动路径。
 	_sweep()
 	if not active:
 		return
 	visual.advance_active(delta)
-	if not actor.is_dashing or actor.dash_sequence != last_dash_sequence:
+	if not actor.is_dashing:
 		finish()
 
 
@@ -136,8 +138,7 @@ func finish() -> void:
 	thrust_finished.emit()
 
 
-func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> void:
+func _on_hit_confirmed(_data: AttackData, _target: Node2D, hit_pos: Vector2) -> void:
 	if is_instance_valid(visual):
 		visual.flash_hit()
-	# 突刺不修改空中动作资源，也不能结束、重启或延长冲刺；原有剩余计时与速度保持不变。
-	basic.play_hit_feedback(data, target, hit_pos, direction, hitstop_duration, false)
+	basic.play_hit_feedback(hit_pos, direction, hitstop_duration)

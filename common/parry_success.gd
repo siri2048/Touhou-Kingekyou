@@ -1,0 +1,37 @@
+extends Node2D
+
+const LIFETIME := 0.46
+var _age := 0.0
+
+
+func _ready() -> void:
+	add_to_group(&"parry_effects")
+	z_index = 12
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	if _age >= LIFETIME:
+		queue_free()
+		return
+	queue_redraw()
+
+
+func _draw() -> void:
+	var progress := clampf(_age / LIFETIME, 0.0, 1.0)
+	var fade := pow(1.0 - progress, 2.0)
+	var radius := lerpf(10.0, 85.0, 1.0 - pow(1.0 - progress, 3.0))
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 80,
+		Color(2.5, 1.65, 0.5, fade), 3.0 * (1.0 - progress) + 0.5, true)
+	draw_arc(Vector2.ZERO, radius * 0.75, 0.0, TAU, 64,
+		Color(1.4, 0.85, 0.25, fade * 0.6), 1.0, true)
+	for ray in range(12):
+		var direction := Vector2.from_angle(float(ray) * TAU / 12.0 + 0.12)
+		var tip := radius + lerpf(30.0, 8.0, progress)
+		draw_line(direction * radius * 0.8, direction * tip,
+			Color(3.0, 2.2, 0.8, fade), 2.0, true)
+	var flash := maxf(0.0, 1.0 - _age / 0.16)
+	for axis in [Vector2.RIGHT, Vector2.DOWN]:
+		draw_line(-axis * 47.0 * flash, axis * 47.0 * flash,
+			Color(4.0, 3.7, 2.5, flash), 5.0 * flash + 0.5, true)
+	draw_circle(Vector2.ZERO, 8.0 * flash, Color(4.0, 3.8, 2.8, flash))

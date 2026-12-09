@@ -13,7 +13,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	var world := load("res://ui/main.tscn").instantiate() as Node2D
+	var world := load("res://tests/practice_room.tscn").instantiate() as Node2D
 	root.add_child(world)
 	current_scene = world
 	root.get_node("Juice").hitstop_enabled = false
@@ -90,8 +90,7 @@ func run() -> void:
 	attack.vertical_attack_interval = 0.1
 	attack._start_attack(1, Vector2.UP)
 	attack.advance_combat(attack.chain_time())
-	actor.can_dash = true
-	actor.dash_cooldown_timer = 0.0
+	actor.dash_time_left = actor.dash_capacity
 	actor.dash_buffer_timer = 0.001
 	actor._try_start_dash()
 	check(actor.is_dashing, "竖向攻击最后一拍仍能立即接冲刺")

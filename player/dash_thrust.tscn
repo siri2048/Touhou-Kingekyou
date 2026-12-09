@@ -6,7 +6,6 @@
 
 [sub_resource type="Resource" id="Data"]
 script = ExtResource("3")
-resets_air_action = false
 
 [sub_resource type="CapsuleShape2D" id="Shape"]
 resource_local_to_scene = true

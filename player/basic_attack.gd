@@ -3,6 +3,7 @@ extends Node2D
 
 const IMPACT_SCENE := preload("res://common/attack_impact.tscn")
 const SLASH_SCENE := preload("res://player/slash_effect.tscn")
+const RIPOSTE_PALETTE := preload("res://assets/vfx/riposte_palette.tres")
 
 signal attack_started(step: int)
 signal attack_finished(step: int)
@@ -22,6 +23,8 @@ var dash_end_attack_buffer_window: float:
 	get: return float(get_node("/root/InputBuffer").preinput_window)
 	set(value): get_node("/root/InputBuffer").preinput_window = value
 @export var attack_data: AttackData
+@export_group("Parry Riposte")
+@export_range(1.0, 2.5, 0.1) var riposte_scale_multiplier: float = 1.6
 
 @export_group("Slash")
 ## 刀光视觉总强度，同时缩放泛光、折射、路径粒子和命中爆发。
@@ -161,7 +164,19 @@ func _next_step(direction: Vector2, offset: int) -> int:
 
 
 func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
-	if knives_in_flight:
+	if actor.is_dead or knives_in_flight:
+		return
+	if actor.riposte_ready:
+		if direction == Vector2.ZERO:
+			direction = capture_attack_direction()
+		cancel_attack()
+		actor.riposte_ready = false
+		if actor.is_dashing:
+			actor.is_dashing = false
+			actor._end_dash()
+			actor.get_node("DashThrust").finish()
+		_vertical_recovery_left = 0.0
+		_start_attack(1, direction, true)
 		return
 	if _dash_end_attack_queued:
 		return
@@ -178,11 +193,12 @@ func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
 	if actor.is_dashing:
 		# 起步阶段的输入仍优先转为突刺；之后仅在末尾窗口缓存冲刺结束后的普攻。
 		var thrust := actor.get_node_or_null("DashThrust") as DashThrust
+		var time_until_end: float = actor.dash_time_until_end()
 		if thrust != null and thrust.can_claim_dash():
 			_fire_thrust()
 		elif dash_end_attack_buffer_window > 0.0 \
-				and actor.dash_timer <= dash_end_attack_buffer_window + 0.000001:
-			inputs.enqueue(actor, &"attack", actor.dash_timer + inputs.preinput_window,
+				and time_until_end <= dash_end_attack_buffer_window + 0.000001:
+			inputs.enqueue(actor, &"attack", time_until_end + inputs.preinput_window,
 				{"combo_offset": _dash_combo_offset, "direction": direction})
 		return
 	if direction.y == 0.0:
@@ -405,7 +421,7 @@ func advance_combat(delta: float) -> void:
 			return
 
 
-func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
+func _start_attack(step: int, direction: Vector2 = Vector2.ZERO, riposte: bool = false) -> void:
 	if knives_in_flight:
 		return
 	if direction == Vector2.ZERO:
@@ -447,13 +463,15 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
 	effect.symmetric_sweep = direction.y != 0.0
 	if step == 3:
 		_setup_cross_visual(effect, -1.0)
-	effect.slash_scale = slash_scale
+	effect.slash_scale = slash_scale * (riposte_scale_multiplier if riposte else 1.0)
 	effect.fade_duration = trail_fade_duration
 	effect.distortion_strength = distortion_strength * effect_intensity
 	effect.sweep_particle_count = roundi(sweep_particle_count * effect_intensity)
 	effect.rotation = slashes[i].rotation
 	effect.scale = slashes[i].scale
 	get_tree().current_scene.add_child(effect)
+	if riposte:
+		(effect.material as ShaderMaterial).set_shader_parameter("color_palette", RIPOSTE_PALETTE)
 	visuals[i] = effect
 	effect.start(attack_duration(), slash_glow_energy * effect_intensity)
 	if step == 3:
@@ -469,8 +487,10 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
 		get_tree().current_scene.add_child(cross_visual)
 		cross_visual.start(attack_duration(), slash_glow_energy * effect_intensity)
 	_strike_cancelled[i] = false
+	hitboxes[i].attack_direction = direction
 	hitboxes[i].activate(attack_data)
 	if step == 3:
+		cross_hitbox.attack_direction = direction
 		cross_hitbox.activate(attack_data)
 		_cross_hits.clear()
 		hitboxes[i]._hit_targets = _cross_hits
@@ -507,7 +527,7 @@ func _update_blade_hitbox(box: Hitbox, visual: SlashVisual, i: int) -> void:
 		box._physics_process(0.0)
 
 
-func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> void:
+func _on_hit_confirmed(_data: AttackData, _target: Node2D, hit_pos: Vector2) -> void:
 	visuals[current_step - 1].flash_hit()
 	if current_step == 3 and is_instance_valid(cross_visual):
 		cross_visual.flash_hit()
@@ -515,19 +535,17 @@ func _on_hit_confirmed(data: AttackData, target: Node2D, hit_pos: Vector2) -> vo
 	if attack_direction == Vector2.DOWN and not actor.is_on_floor():
 		actor.velocity.y = -220.0
 		actor.can_cut_jump = false
-	play_hit_feedback(data, target, hit_pos, (attack_direction + Vector2(0, -0.2)).normalized())
+	play_hit_feedback(hit_pos, (attack_direction + Vector2(0, -0.2)).normalized())
 
 
-func play_hit_feedback(data: AttackData, _target: Node2D, hit_pos: Vector2,
-		direction: Vector2, stop_duration: float = -1.0, allow_air_action_refresh: bool = true) -> void:
+func play_hit_feedback(hit_pos: Vector2, direction: Vector2, stop_duration: float = -1.0) -> void:
 	var impact := IMPACT_SCENE.instantiate() as AttackImpact
 	impact.particle_count = maxi(1, roundi(impact_particle_count * effect_intensity))
 	impact.glow_energy = impact_glow_energy * effect_intensity
 	impact.direction = direction
 	get_tree().current_scene.add_child(impact)
 	impact.global_position = hit_pos
-	if allow_air_action_refresh and data.resets_air_action and not actor.is_on_floor():
-		actor.refresh_air_actions()
+	actor.restore_dash_on_hit()
 	juice.hitstop(hitstop_duration if stop_duration < 0.0 else stop_duration)
 	juice.shake(hit_shake_intensity, hit_shake_duration)
 
@@ -563,7 +581,10 @@ func _launch_knives() -> void:
 	flying_knives.travel_direction = Vector2.RIGHT if body_sprite.flip_h else Vector2.LEFT
 	var camera := get_viewport().get_camera_2d()
 	var zoom_x := camera.zoom.x if camera != null else 1.0
-	flying_knives.travel_distance = get_viewport_rect().size.x / maxf(zoom_x, 0.01) * 0.5
+	var playfield := get_tree().get_first_node_in_group(&"playfield_frame") as Control
+	# 投掷距离按地图可见宽度计算，左右 HUD 空间不计入。
+	var playfield_width := playfield.size.x if playfield != null else get_viewport_rect().size.x
+	flying_knives.travel_distance = playfield_width / maxf(zoom_x, 0.01) * 0.5
 	flying_knives.hold_duration = knife_hold_duration
 	flying_knives.outbound_duration = knife_outbound_duration
 	flying_knives.return_speed = knife_return_speed
