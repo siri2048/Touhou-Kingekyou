@@ -4,6 +4,9 @@ extends Area2D
 signal damaged(attack_data: AttackData, attacker: Node2D, hit_pos: Vector2)
 signal parried(attack_data: AttackData, attacker: Node2D, hit_pos: Vector2)
 
+## 贴着地形的小型矩形受击区可以用露出的边缘判定命中。
+@export var check_exposed_edges := false
+
 var owner_actor: Node2D
 var is_parrying: bool = false
 var is_invincible: bool = false

@@ -30,14 +30,14 @@ func block(center: Vector2, size: Vector2) -> StaticBody2D:
 	return body
 
 
-func arena(start: Vector2, goal: Vector2, fuel: float = 1.6) -> void:
+func arena(start: Vector2, goal: Vector2, fuel: float = 1.6, floor_y: float = 0.0) -> void:
 	if is_instance_valid(world):
 		world.queue_free()
 		await process_frame
 	world = Node2D.new()
 	root.add_child(world)
 	current_scene = world
-	block(Vector2(0, 16), Vector2(640, 32))
+	block(Vector2(0, floor_y + 16.0), Vector2(640, 32))
 	player = load("res://player/player.tscn").instantiate()
 	player.position = goal
 	world.add_child(player)
@@ -179,6 +179,16 @@ func _run() -> void:
 		"a sealed target does not produce a route through solid terrain")
 	check(enemy._navigator.expanded <= enemy.navigation_search_limit,
 		"unreachable searches respect their expansion limit")
+
+	await arena(Vector2(-110, 560), Vector2(110, 560), 1.6, 560)
+	block(Vector2(0, 496), Vector2(32, 128))
+	attacked = false
+	for _frame in range(900):
+		await physics_frame
+		if enemy.weapon.active:
+			attacked = true
+			break
+	check(attacked and enemy.position.x > 20.0, "melee navigation follows a detour on a deep dungeon floor")
 
 	await arena(Vector2(-100, 0), Vector2(110, 0))
 	block(Vector2(-100, -88), Vector2(144, 16))

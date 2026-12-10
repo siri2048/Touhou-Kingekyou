@@ -1,0 +1,55 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://enemies/kedama.gd" id="1"]
+[ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
+[ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
+
+[sub_resource type="RectangleShape2D" id="Shape_body"]
+size = Vector2(24, 20)
+
+[sub_resource type="RectangleShape2D" id="Shape_hurt"]
+size = Vector2(28, 26)
+
+[node name="Kedama" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox")]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1")
+hurtbox = NodePath("Hurtbox")
+
+[node name="Body" type="CollisionShape2D" parent="."]
+position = Vector2(0, -10)
+shape = SubResource("Shape_body")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -10)
+scale = Vector2(2, 2)
+region_enabled = true
+
+[node name="Flame" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+position = Vector2(0, -26)
+scale = Vector2(2, 2)
+region_enabled = true
+
+[node name="Hurtbox" type="Area2D" parent="."]
+position = Vector2(0, -13)
+collision_layer = 64
+collision_mask = 8
+monitoring = false
+script = ExtResource("2")
+check_exposed_edges = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("Shape_hurt")
+
+[node name="Contact" type="Area2D" parent="."]
+position = Vector2(0, -10)
+collision_layer = 16
+collision_mask = 32
+monitoring = false
+script = ExtResource("3")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
+shape = SubResource("Shape_body")
