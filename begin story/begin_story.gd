@@ -42,6 +42,8 @@ func _ready() -> void:
 	popup.add_item("继续阅读", MenuItem.RESUME)
 	popup.add_item("从头播放", MenuItem.RESTART)
 	popup.add_item("跳过剧情", MenuItem.SKIP)
+	popup.about_to_popup.connect(popup.set_focused_item.bind(0))
+	popup.window_input.connect(_on_menu_input)
 	popup.id_pressed.connect(_on_menu_item)
 	_restart()
 	_reveal.pause()
@@ -54,17 +56,36 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _transitioning or _menu.get_popup().visible:
 		return
-	if event.is_action_pressed("ui_cancel"):
+	var key := event as InputEventKey
+	var key_pressed := key != null and key.pressed and not key.echo
+	if event.is_action_pressed("ui_cancel") or (key_pressed and key.physical_keycode == KEY_A):
 		_menu.show_popup()
 	elif event.is_action_pressed("ui_accept") \
-			or (event is InputEventKey and event.pressed and not event.echo
-				and event.physical_keycode == KEY_J) \
+			or (key_pressed and key.physical_keycode == KEY_J) \
 			or (event is InputEventMouseButton and event.pressed
 				and event.button_index == MOUSE_BUTTON_LEFT):
 		_advance()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _on_menu_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+
+	var popup := _menu.get_popup()
+	var index := maxi(popup.get_focused_item(), 0)
+	match event.physical_keycode:
+		KEY_A: popup.set_focused_item(maxi(index - 1, 0))
+		KEY_D: popup.set_focused_item(mini(index + 1, popup.item_count - 1))
+		KEY_J:
+			popup.set_input_as_handled()
+			popup.hide()
+			_on_menu_item(popup.get_item_id(index))
+			return
+		_: return
+	popup.set_input_as_handled()
 
 
 func _on_menu_item(id: int) -> void:
