@@ -221,34 +221,21 @@ func _run() -> void:
 		check(player.is_on_floor() and anim_player.current_animation == &"idle",
 			"Releasing flight allows normal landing and returns to idle")
 
-		# Trigger 3-hit basic attack combo (attack_1 -> attack_2 -> attack_3) and verify recovery to idle.
+		# Verify normal attacks alternate between the two clips and recover to idle.
 		var basic_attack := player.get_node_or_null("BasicAttack") as BasicAttack
 		if basic_attack != null:
 			var atk_seq: Array[StringName] = []
-			for step_idx in range(3):
+			for _step_idx in range(3):
 				basic_attack.request_attack(Vector2.LEFT)
-				for _i in range(25):
+				for _i in range(50):
 					await physics_frame
 					var cur := anim_player.current_animation
-					if atk_seq.is_empty() or atk_seq[-1] != cur:
+					if cur.begins_with("attack_") and (atk_seq.is_empty() or atk_seq[-1] != cur):
 						atk_seq.append(cur)
-					if step_idx < 2 and not basic_attack.is_attacking and not basic_attack.has_pending_attack():
+					if not basic_attack.locks_movement() and cur == &"idle":
 						break
-					if step_idx == 2 and not basic_attack.knives_in_flight and not basic_attack.has_pending_attack() and cur == &"idle":
-						break
-				if step_idx == 2:
-					for _w in range(60):
-						await physics_frame
-						var cur := anim_player.current_animation
-						if atk_seq.is_empty() or atk_seq[-1] != cur:
-							atk_seq.append(cur)
-						if not basic_attack.knives_in_flight and cur == &"idle":
-							break
-			check(atk_seq.has(&"attack_1") and atk_seq.has(&"attack_2") and atk_seq.has(&"attack_3")
-				and atk_seq.find(&"attack_1") < atk_seq.find(&"attack_2")
-				and atk_seq.find(&"attack_2") < atk_seq.find(&"attack_3")
-				and atk_seq[-1] == &"idle",
-				"3-hit combo plays attack_1 -> attack_2 -> attack_3 -> idle (seq=%s)" % [atk_seq])
+			check(atk_seq == [&"attack_1", &"attack_2", &"attack_1"] and anim_player.current_animation == &"idle",
+				"Normal attacks play attack_1 -> attack_2 -> attack_1 and return to idle (seq=%s)" % [atk_seq])
 			basic_attack.cancel_attack()
 			for child in world.get_children():
 				if child is SlashVisual or child is FlyingKnives:

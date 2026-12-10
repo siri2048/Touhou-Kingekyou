@@ -24,6 +24,8 @@ func run() -> void:
 	var attack := actor.get_node("BasicAttack") as BasicAttack
 	var thrust := actor.get_node("DashThrust") as DashThrust
 	attack.set_physics_process(false)
+	attack.attack_windup = 0.0
+	attack.attack_recovery = 0.0
 	thrust.set_physics_process(false)
 	attack.effect_intensity = 0.0
 	thrust.effect_intensity = 0.0
@@ -85,11 +87,8 @@ func run() -> void:
 	attack.request_attack()
 	actor._tick_dash(0.07)
 	attack.advance_combat(0.001)
-	check(attack.knives_in_flight and attack.current_step == 3,
-		"second slash-dash-attack continues knife finisher")
-	attack.flying_knives.set_physics_process(false)
-	attack.flying_knives.begin_return()
-	attack.flying_knives.advance_attack(1.0)
+	check(not attack.knives_in_flight and attack.current_step == 1,
+		"second slash-dash-attack returns to the first slash")
 	attack.cancel_attack()
 	# 缓存仍受剩余冲刺时间限制；过期的依赖指令应一起清除。
 	attack._start_attack(1)

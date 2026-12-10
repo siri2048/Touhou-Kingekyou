@@ -43,7 +43,6 @@ var _roll_takeoff_y := 0.0
 var _turn_left := 0.0
 var _wall_retreat_left := 0.0
 var _animation_time := 0.0
-var _last_moved_frame := -1
 var _air_nav: AirNavigator
 
 
@@ -54,7 +53,7 @@ func _ready() -> void:
 	_patrol_origin = global_position
 	_direction = -1.0 if _patrol_origin.x > 0.0 else 1.0
 	if kind == Kind.WHITE or kind == Kind.ROLLING:
-		add_to_group(&"stompable")
+		enable_stomp($Body)
 	_sprite.texture = BLOBS
 	_flame.texture = FLAME
 	_flame.visible = kind == Kind.RED
@@ -86,7 +85,7 @@ func _physics_process(delta: float) -> void:
 		_fly_patrol()
 	var requested_x := velocity.x
 	_move_at_time_rate(rate)
-	_last_moved_frame = Engine.get_physics_frames()
+	record_stomp_motion()
 	var moved_x := global_position.x - before_x
 	if is_on_wall() and requested_x * get_wall_normal().x < -0.01:
 		_direction = signf(get_wall_normal().x)
@@ -100,10 +99,6 @@ func _physics_process(delta: float) -> void:
 	_update_art(elapsed, moved_x)
 	if kind == Kind.SPIKED:
 		queue_redraw()
-
-
-func stomp_motion() -> Vector2:
-	return get_position_delta() if _last_moved_frame == Engine.get_physics_frames() else Vector2.ZERO
 
 
 func _fly_patrol() -> void:

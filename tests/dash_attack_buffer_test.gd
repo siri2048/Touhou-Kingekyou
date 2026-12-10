@@ -23,6 +23,7 @@ func run() -> void:
 	attack.dash_end_attack_buffer_window = 0.1
 	var thrust := actor.get_node("DashThrust") as DashThrust
 	attack.set_physics_process(false)
+	attack.attack_windup = 0.0
 	thrust.set_physics_process(false)
 	attack.effect_intensity = 0.0
 	thrust.effect_intensity = 0.0

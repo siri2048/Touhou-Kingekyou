@@ -1,0 +1,177 @@
+extends SceneTree
+
+const PLAYER := preload("res://player/player.tscn")
+const SHIELD := preload("res://enemies/ruin_fighter.tscn")
+const RUIN_FIGHTER := preload("res://enemies/ruin_fighter.gd")
+
+var checks := 0
+var failures := 0
+var player: CharacterBody2D
+var attack: BasicAttack
+var animation: AnimationPlayer
+
+
+func _initialize() -> void:
+	call_deferred(&"run")
+
+
+func run() -> void:
+	root.get_node("Juice").hitstop_enabled = false
+	root.get_node("Juice").screen_shake_enabled = false
+	var arena := Node2D.new()
+	root.add_child(arena)
+	current_scene = arena
+	var floor_body := StaticBody2D.new()
+	floor_body.position.y = 16.0
+	var floor_shape := CollisionShape2D.new()
+	var rectangle := RectangleShape2D.new()
+	rectangle.size = Vector2(1600.0, 32.0)
+	floor_shape.shape = rectangle
+	floor_body.add_child(floor_shape)
+	arena.add_child(floor_body)
+	player = PLAYER.instantiate()
+	arena.add_child(player)
+	player.lives_left = 10
+	attack = player.get_node("BasicAttack")
+	animation = player.get_node("AnimationPlayer")
+	check(is_equal_approx(attack.attack_range_scale, 0.5), "actual player uses half size")
+	check(is_equal_approx(attack.attack_windup, 0.1) and is_equal_approx(attack.attack_recovery, 0.15),
+		"actual player inherits the exported phase durations")
+	await frames(4)
+	check(player.is_on_floor(), "player is grounded for the movement test")
+	await check_movement_and_combo()
+	await check_interrupts(arena)
+	await check_enemy_guard(arena)
+	print("BASIC ATTACK PHASES: %d checks, %d failures" % [checks, failures])
+	arena.queue_free()
+	await process_frame
+	quit(0 if failures == 0 else 1)
+
+
+func check_movement_and_combo() -> void:
+	var starts: Array[int] = []
+	var record_start := func(step: int): starts.append(step)
+	attack.attack_started.connect(record_start)
+	await tap_attack()
+	check(await wait_for(attack.is_winding_up), "the attack enters windup")
+	var x := player.position.x
+	Input.action_press(&"move_right")
+	check(not attack.hitboxes[0].active and animation.current_animation == &"attack_1"
+		and is_zero_approx(animation.get_playing_speed()), "windup holds the starting pose without dealing damage")
+	tap_key(KEY_SPACE)
+	check(await wait_for(func(): return attack.is_attacking), "windup advances to an active attack")
+	check(attack.hitboxes[0].active and animation.get_playing_speed() > 0.0,
+		"active swing enables damage and plays the animation")
+	check(await wait_for(attack.is_recovering), "the swing enters recovery")
+	check(player.is_on_floor() and is_equal_approx(player.position.x, x), "movement and jump remain locked through all attack phases")
+	check(not attack.hitboxes[0].active and is_zero_approx(animation.get_playing_speed()),
+		"recovery disables damage and holds the finishing pose")
+	check(await wait_for(func(): return not attack.is_recovering()), "recovery expires")
+	check(await wait_for(func(): return player.position.x > x and animation.current_animation == &"run"),
+		"walking resumes after recovery")
+	Input.action_release(&"move_right")
+	for step in [2, 1, 2]:
+		await tap_attack()
+		check(await wait_for(func(): return attack.is_attacking and attack.current_step == step),
+			"the normal combo reaches step %d" % step)
+		check(await wait_for(func(): return not attack.locks_movement()), "normal attack ends")
+	check(starts == [1, 2, 1, 2] and not attack.knives_in_flight,
+		"repeated ordinary attacks alternate without an automatic finisher")
+	attack.attack_started.disconnect(record_start)
+
+
+func check_interrupts(attacker: Node2D) -> void:
+	attack.cancel_attack()
+	await tap_attack()
+	check(await wait_for(attack.is_winding_up), "enemy hit scenario starts in windup")
+	player.hurtbox.receive_hit(AttackData.new(), attacker, player.hurtbox.global_position)
+	check(player.lives_left == 9 and not attack.locks_movement()
+		and not animation.current_animation.begins_with("attack_"), "enemy damage cancels the windup and its animation")
+	await frames(15)
+	await tap_attack()
+	check(await wait_for(attack.is_winding_up), "parry scenario starts in windup")
+	tap_key(KEY_I)
+	await frames(2)
+	check(player.hurtbox.is_parrying and not attack.locks_movement(), "I starts parry and cancels the windup")
+	await wait_for(func(): return player.parry_cooldown_left <= 0.0, 90)
+	await tap_attack()
+	check(await wait_for(attack.is_winding_up), "dash scenario starts in windup")
+	Input.action_press(&"dash")
+	await frames(2)
+	Input.action_release(&"dash")
+	check(player.is_dashing and not attack.locks_movement() and not player.get_node("DashThrust").active,
+		"K cancels the windup and begins a regular dash")
+	await wait_for(func(): return not player.is_dashing)
+	await tap_attack()
+	check(await wait_for(func(): return attack.is_attacking), "active swing starts for interruption test")
+	tap_key(KEY_I)
+	Input.action_press(&"dash")
+	await frames(2)
+	Input.action_release(&"dash")
+	check(attack.is_attacking and not player.is_dashing and not player.hurtbox.is_parrying,
+		"dash and parry cannot interrupt an active swing")
+	player.hurtbox.receive_hit(AttackData.new(), attacker, player.hurtbox.global_position)
+	check(player.lives_left == 8 and attack.is_attacking and animation.current_animation == &"attack_1",
+		"nonlethal enemy damage is applied without stopping the active swing")
+	await wait_for(func(): return not attack.locks_movement())
+
+
+func check_enemy_guard(arena: Node2D) -> void:
+	attack.cancel_attack()
+	var enemy := SHIELD.instantiate() as RUIN_FIGHTER
+	enemy.kind = RUIN_FIGHTER.Kind.SHIELD
+	enemy.position = player.position + Vector2(20.0, 0.0)
+	arena.add_child(enemy)
+	enemy.set_physics_process(false)
+	enemy._facing = -1.0
+	enemy.hurtbox.is_invincible = true
+	var defenses := [0]
+	attack.attack_interrupted.connect(func(): defenses[0] += 1, CONNECT_ONE_SHOT)
+	await frames(2)
+	Input.action_press(&"move_right")
+	await tap_attack()
+	check(await wait_for(func(): return attack.is_attacking and animation.get_playing_speed() > 0.0),
+		"the attack animation is already playing before the shield receives the hit")
+	enemy.hurtbox.is_invincible = false
+	check(await wait_for(func(): return defenses[0] == 1), "actual shield blocks the frontal normal attack")
+	Input.action_release(&"move_right")
+	check(enemy.state != EnemyBase.State.DEAD and not attack.is_attacking and attack.is_recovering(),
+		"shield cancels the swing immediately and leaves its recovery")
+	check(not attack.hitboxes[0].active and not animation.current_animation.begins_with("attack_"),
+		"a blocked swing stops the hitbox and returns to the idle animation")
+
+
+func tap_attack() -> void:
+	Input.action_press(&"attack")
+	await frames(2)
+	Input.action_release(&"attack")
+
+
+func tap_key(key: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.keycode = key
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+
+func frames(count: int) -> void:
+	for _frame in range(count):
+		await physics_frame
+
+
+func wait_for(condition: Callable, timeout := 40) -> bool:
+	for _frame in range(timeout):
+		if condition.call():
+			return true
+		await physics_frame
+	return condition.call()
+
+
+func check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(message)

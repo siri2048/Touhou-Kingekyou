@@ -2,10 +2,16 @@ extends Node2D
 
 const KEDAMA_SCENE := preload("res://enemies/kedama.tscn")
 const KEDAMA_DEBUG := preload("res://ui/kedama_debug.tscn")
+const RUIN_HAZARD := preload("res://enemies/ruin_hazard.tscn")
+const RUIN_FIGHTER := preload("res://enemies/ruin_fighter.tscn")
+const RUIN_SWORD := preload("res://enemies/ruin_sword.tscn")
 const KEDAMA_LIMIT := 5
+enum Ruin { SPIDER, WISP, BUBBLE, SKELETON, SHIELD, SWORD, FAIRY }
 const KEDAMA_SPAWN_COLUMNS := [65.0, 105.0, 145.0, 185.0, 225.0, 265.0, 85.0, 125.0, 205.0, 285.0]
 
 static var _last_debug_counts := PackedInt32Array()
+static var _last_ruin_counts := PackedInt32Array()
+static var _last_wisp_lifetime := 8.0
 
 @export var opponent_scene: PackedScene
 @export var opponent_spawn := Vector2(-210, 0)
@@ -17,6 +23,8 @@ static var _last_debug_counts := PackedInt32Array()
 @export var hide_victory_ui: bool = false
 @export var kedama_enabled := false
 @export var kedama_counts := PackedInt32Array([2, 1, 1, 1])
+@export var ruin_counts := PackedInt32Array([0, 0, 0, 0, 0, 0, 0])
+@export_range(0.5, 60.0, 0.5) var wisp_lifetime := 8.0
 
 @onready var _player: CharacterBody2D = $Player
 @onready var _duel_hud: CanvasLayer = $DuelHUD
@@ -24,6 +32,9 @@ static var _last_debug_counts := PackedInt32Array()
 var _opponent_defeated := false
 var enemies_remaining: int = 0
 var _kedama: Array[Kedama] = []
+var _ruin_enemies: Array[EnemyBase] = []
+var _refresh_kedama := false
+var _refresh_ruins := false
 
 
 func _ready() -> void:
@@ -35,7 +46,12 @@ func _ready() -> void:
 		var debug := KEDAMA_DEBUG.instantiate()
 		add_child(debug)
 		debug.counts_applied.connect(set_kedama_counts)
+		debug.ruins_applied.connect(set_ruin_counts)
 		set_kedama_counts(_last_debug_counts if not _last_debug_counts.is_empty() else kedama_counts)
+		if _last_ruin_counts.is_empty():
+			set_ruin_counts(ruin_counts, wisp_lifetime)
+		else:
+			set_ruin_counts(_last_ruin_counts, _last_wisp_lifetime)
 	if opponent_scene == null:
 		return
 	var spawns := [opponent_spawn, Vector2(210, 0), Vector2(-270, 0), Vector2(270, 0),
@@ -57,27 +73,50 @@ func set_kedama_counts(counts: PackedInt32Array) -> void:
 	for kind in range(kedama_counts.size()):
 		kedama_counts[kind] = clampi(kedama_counts[kind], 0, KEDAMA_LIMIT)
 	_last_debug_counts = kedama_counts.duplicate()
+	_refresh_kedama = true
+	set_physics_process(true)
+
+
+func set_ruin_counts(counts: PackedInt32Array, lifetime: float) -> void:
+	if not kedama_enabled or counts.size() != Ruin.size():
+		return
+	ruin_counts = counts.duplicate()
+	for kind in range(ruin_counts.size()):
+		ruin_counts[kind] = clampi(ruin_counts[kind], 0, KEDAMA_LIMIT)
+	wisp_lifetime = clampf(lifetime, 0.5, 60.0)
+	_last_ruin_counts = ruin_counts.duplicate()
+	_last_wisp_lifetime = wisp_lifetime
+	_refresh_ruins = true
 	set_physics_process(true)
 
 
 func _physics_process(_delta: float) -> void:
 	set_physics_process(false)
+	_opponent_defeated = false
+	if not _player.is_dead:
+		_duel_hud.hide_result()
+	if _refresh_kedama:
+		_refresh_kedama = false
+		_respawn_kedama()
+	if _refresh_ruins:
+		_refresh_ruins = false
+		_respawn_ruins()
+
+
+func _respawn_kedama() -> void:
 	for enemy in _kedama:
 		if is_instance_valid(enemy) and enemy.state != EnemyBase.State.DEAD:
 			enemies_remaining -= 1
 			remove_child(enemy)
 			enemy.queue_free()
 	_kedama.clear()
-	_opponent_defeated = false
-	if not _player.is_dead:
-		_duel_hud.hide_result()
 
 	var slot := 0
 	for kind in range(kedama_counts.size()):
 		for _index in range(kedama_counts[kind]):
 			var enemy := KEDAMA_SCENE.instantiate() as Kedama
 			enemy.kind = kind as Kedama.Kind
-			var spawn = _kedama_spawn(slot, enemy.get_node(^"Body") as CollisionShape2D)
+			var spawn = _find_enemy_spawn(slot, enemy.get_node(^"Body") as CollisionShape2D)
 			slot += 1
 			if spawn == null:
 				enemy.free()
@@ -89,7 +128,48 @@ func _physics_process(_delta: float) -> void:
 			enemies_remaining += 1
 
 
-func _kedama_spawn(slot: int, body: CollisionShape2D) -> Variant:
+func _respawn_ruins() -> void:
+	for enemy in _ruin_enemies:
+		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
+			if enemy.is_in_group(&"ruins_opponents"):
+				enemies_remaining -= 1
+			remove_child(enemy)
+			enemy.queue_free()
+	_ruin_enemies.clear()
+	var slot := 6
+	for kind in range(ruin_counts.size()):
+		for _index in range(ruin_counts[kind]):
+			var enemy: EnemyBase
+			var body: CollisionShape2D
+			if kind <= Ruin.BUBBLE:
+				enemy = RUIN_HAZARD.instantiate()
+				enemy.kind = kind
+				enemy.wisp_lifetime = wisp_lifetime
+				enemy.prepare_variant()
+				body = enemy.get_node(^"Body")
+			elif kind == Ruin.SWORD:
+				enemy = RUIN_SWORD.instantiate()
+				body = enemy.get_node(^"Body")
+			else:
+				enemy = RUIN_FIGHTER.instantiate()
+				enemy.kind = kind - Ruin.SKELETON if kind < Ruin.FAIRY else 2
+				enemy.prepare_variant()
+				body = enemy.get_node(^"CollisionShape2D")
+			var spawn = _find_enemy_spawn(slot % 20, body, 72.0 * floorf(slot / 20.0))
+			slot += 1
+			if spawn == null:
+				enemy.free()
+				continue
+			enemy.position = to_local(spawn)
+			if kind != Ruin.WISP and kind != Ruin.BUBBLE:
+				enemy.add_to_group(&"ruins_opponents")
+				enemy.died.connect(_on_opponent_died)
+				enemies_remaining += 1
+			add_child(enemy)
+			_ruin_enemies.append(enemy)
+
+
+func _find_enemy_spawn(slot: int, body: CollisionShape2D, below := 0.0) -> Variant:
 	var side := -1.0 if slot % 2 == 0 else 1.0
 	var x: float = side * KEDAMA_SPAWN_COLUMNS[floori(slot * 0.5)]
 	var player_position := _player.global_position
@@ -100,7 +180,7 @@ func _kedama_spawn(slot: int, body: CollisionShape2D) -> Variant:
 	query.margin = 0.5
 	for y_offset in [-32.0, 0.0, 32.0, 64.0, 96.0, 128.0]:
 		for column in [x, x - 16.0, x + 16.0, player_position.x + side * 32.0, player_position.x]:
-			var start := Vector2(column, player_position.y + y_offset)
+			var start := Vector2(column, player_position.y + y_offset + below)
 			query.transform = Transform2D(0, start) * body.transform
 			query.motion = Vector2.ZERO
 			if not space.intersect_shape(query, 1).is_empty():

@@ -16,8 +16,10 @@ func run() -> void:
 	attack._start_attack(2)
 	attack.advance_combat(attack.frame_duration * 2)
 	attack.request_attack()
-	attack.advance_combat(0.1)
-	assert(attack.knives_in_flight, "buffered second swing transitions to knives")
+	attack.advance_combat(attack.attack_duration() - attack.frame_duration * 2
+		+ attack.attack_recovery + attack.attack_windup + 0.001)
+	assert(attack.current_step == 1 and not attack.knives_in_flight, "buffered second swing returns to the first swing")
+	attack._start_attack(3)
 	var knife := attack.flying_knives
 	knife.set_physics_process(false)
 	for i in range(100):
@@ -33,14 +35,12 @@ func run() -> void:
 	attack.advance_combat(delay * 0.5)
 	for i in range(100):
 		attack.request_attack()
-	attack.advance_combat(delay * 0.5 + 0.001)
+	attack.advance_combat(delay * 0.5 + attack.attack_windup + 0.001)
 	assert(attack.is_attacking, "repeated inputs cannot keep resetting initial buffer")
 	for i in range(1200):
 		attack.request_attack()
 		attack.advance_combat(1.0 / 120.0)
-		if attack.knives_in_flight:
-			attack.flying_knives.set_physics_process(false)
-			attack.flying_knives.advance_attack(1.0 / 120.0)
+		assert(not attack.knives_in_flight, "rapid normal attacks never launch the old finisher")
 	print("ATTACK SPAM: transition, flight lock, initial buffer and 1200 rapid input ticks passed")
 	world.queue_free()
 	await process_frame

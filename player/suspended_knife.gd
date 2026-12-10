@@ -132,6 +132,7 @@ func _begin_thrust() -> void:
 	var data := AttackData.new()
 	data.is_clashable = false
 	_hitbox.activate(data)
+	_hitbox.impact_direction = direction
 	_hitbox._hit_targets = hit_targets
 	_tip_glow.show()
 

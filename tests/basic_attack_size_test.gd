@@ -51,6 +51,9 @@ func run() -> void:
 	actor.position = Vector2(0, -2000)
 	var attack := actor.get_node("BasicAttack") as BasicAttack
 	attack.set_physics_process(false)
+	var live_scale := attack.slash_scale
+	check(is_equal_approx(attack.attack_range_scale, 0.5), "实际玩家的伤害判定和刀光总倍率为一半")
+	attack.attack_range_scale = 1.0
 	for step in [1, 2]:
 		for facing in [-1.0, 1.0]:
 			var small := sample(attack, step, facing, 1.2)
@@ -77,12 +80,41 @@ func run() -> void:
 	check(box._combat_overlaps().has(hurtbox), "增大后的碰撞箱覆盖远端目标")
 	sample(attack, 1, 1, 1.2)
 	check(not box._combat_overlaps().has(hurtbox), "默认尺寸不能命中扩大范围内的远端目标")
+	var normal := sample(attack, 1, 1, live_scale)
+	attack.attack_range_scale = 2.0
+	attack._update_sword_hitbox(0)
+	check(is_equal_approx(normal.visual.slash_scale, live_scale) and is_equal_approx(capsule.radius, normal.radius),
+		"调总倍率时当前刀光和命中判定保留本次出刀的尺寸")
+	var larger := sample(attack, 1, 1, live_scale)
+	check(scaled_points(normal.vertices, larger.vertices) and scaled_points(normal.warp, larger.warp)
+		and is_equal_approx(larger.radius, normal.radius * 2.0)
+		and is_equal_approx(larger.height, normal.height * 2.0),
+		"总倍率让下一刀的刀光、扰动和命中范围同步翻倍")
+	attack.attack_range_scale = 1.0
 	var knife_size := attack.knife_scale
 	attack.cancel_attack()
 	attack.slash_scale = 2.4
 	attack._start_attack(3)
 	attack.flying_knives.set_physics_process(false)
 	check(is_equal_approx(attack.flying_knives.knife_scale, knife_size), "普攻尺寸不会改变第三段飞刀尺寸")
+	var throw_distance := attack.flying_knives.travel_distance
+	var terrain_radius := attack.flying_knives.terrain_radius()
+	var knife_capsule := attack.flying_knives.hitboxes[0].get_node("CollisionShape2D").shape as CapsuleShape2D
+	var knife_radius := knife_capsule.radius
+	attack.attack_range_scale = 2.0
+	check(is_equal_approx(attack.flying_knives.knife_scale, knife_size)
+		and is_equal_approx(attack.flying_knives.travel_distance, throw_distance),
+		"飞行中的双刀保留投掷时的尺寸和距离")
+	attack.flying_knives.begin_return()
+	attack.flying_knives.advance_attack(1.0)
+	attack._start_attack(3)
+	attack.flying_knives.set_physics_process(false)
+	knife_capsule = attack.flying_knives.hitboxes[0].get_node("CollisionShape2D").shape as CapsuleShape2D
+	check(is_equal_approx(attack.flying_knives.knife_scale, knife_size * 2.0)
+		and is_equal_approx(attack.flying_knives.travel_distance, throw_distance * 2.0)
+		and is_equal_approx(attack.flying_knives.terrain_radius(), terrain_radius * 2.0)
+		and is_equal_approx(knife_capsule.radius, knife_radius * 2.0),
+		"总倍率同步缩放下一组飞刀的刀光尺寸、命中判定、撞墙判定和投掷距离")
 	attack.flying_knives.begin_return()
 	attack.flying_knives.advance_attack(1.0)
 	print("普攻尺寸检查：%d 项，%d 项失败" % [checks, failures])

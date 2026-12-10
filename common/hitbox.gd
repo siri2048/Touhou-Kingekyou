@@ -3,6 +3,7 @@ extends Area2D
 
 signal hit_confirmed(attack_data: AttackData, target: Node2D, hit_pos: Vector2)
 signal clashed(other: Hitbox, hit_pos: Vector2)
+signal attack_blocked(defender: Hurtbox, hit_pos: Vector2)
 signal attack_parried(parrier: Node2D, hit_pos: Vector2)
 
 @export var attack_data: AttackData
@@ -10,6 +11,8 @@ var owner_actor: Node2D
 var active: bool = false
 ## 世界坐标中的本次出招方向。零向量用于没有单向限制的判定。
 var attack_direction := Vector2.ZERO
+## 与攻击范围过滤独立，用于反冲等效果的实际来向。
+var impact_direction := Vector2.ZERO
 ## 飞行道具可以从自己的位置判定前方和视线。
 var use_owner_origin := true
 ## 部分法术可穿过地形，且不参与近战互杀仲裁。
@@ -74,7 +77,7 @@ func _physics_process(_delta: float) -> void:
 					return
 			_hit_targets.append(target)
 			var hit_pos: Vector2 = area.global_position
-			if area.receive_hit(attack_data, owner_actor, hit_pos):
+			if area.receive_hit(attack_data, owner_actor, hit_pos, _incoming_direction(), self):
 				hit_confirmed.emit(attack_data, target, hit_pos)
 
 
@@ -98,8 +101,8 @@ func _try_lethal_trade(other: Hitbox, hit_pos: Vector2) -> bool:
 	# 同一对判定内先结算两边的伤害，再触发会暂停场景的命中反馈。
 	deactivate()
 	other.deactivate()
-	var landed := theirs.receive_hit(attack_data, owner_actor, hit_pos)
-	var counter_landed := own.receive_hit(other.attack_data, other.owner_actor, hit_pos)
+	var landed := theirs.receive_hit(attack_data, owner_actor, hit_pos, _incoming_direction(), self)
+	var counter_landed := own.receive_hit(other.attack_data, other.owner_actor, hit_pos, other._incoming_direction(), other)
 	if landed:
 		hit_confirmed.emit(attack_data, other.owner_actor, hit_pos)
 	if counter_landed:
@@ -147,6 +150,10 @@ func _target_in_front(area: Area2D) -> bool:
 		if target_hurtbox != null:
 			target = target_hurtbox.global_position
 	return (target - origin).dot(attack_direction) >= 0.0
+
+
+func _incoming_direction() -> Vector2:
+	return attack_direction if impact_direction.is_zero_approx() else impact_direction
 
 
 func has_clear_path_to(target: Vector2) -> bool:
