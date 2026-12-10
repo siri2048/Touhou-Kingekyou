@@ -317,3 +317,17 @@ Godot 4.7.2 回归检查：
 飞刀路径粒子宽度收窄至原来的 55%，长度保持不变；切向与径向合成后的初速度统一提高到原来的 1.8 倍，再按 `Knife Scale` 缩放。共用粒子着色器的宽度参数默认仍为 1，仅飞刀材质覆盖为 0.55。
 
 逻辑检查：`--headless --path . --script res://tests/knife_vfx_test.gd`，覆盖三种帧率、刀尖跟随、总强度关闭和粒子回收。实际渲染检查：`--path . --script res://tests/knife_vfx_preview.gd`，输出 `.godot/knife_vfx_full.png` 及关闭星芒／粒子的同姿态对照，验证两者均确实出现在画面中。
+
+### 逐节点泛光控制
+
+角色 `Player/Sprite/BloomControl` 默认关闭 `Bloom Enabled`。控制器在角色原有材质和光照计算完成后，使用独立合成组限制超过普通白色的 HDR 能量；白色服装保持正常亮度，不再作为泛光光源。描边、动画、受击染色、精灵路径和物理节点不改动。该控制器只作用于身体精灵，刀光、残影、粒子、灯光和命中闪光继续按原设置渲染。
+
+对其他节点使用同一方法：在要控制的 `Sprite2D`、`MeshInstance2D`、粒子或视觉容器节点下添加一个 `BloomControl` 节点（或普通 `Node` 挂载 `common/bloom_control.gd`），然后在检查器切换 **Bloom Enabled**。默认开启且强度为 1，此时不添加合成步骤；关闭或调整强度时控制目标及其绘制子节点。`Target` 留空代表控制父节点，也可指定其他绘制节点。推荐单独控制身体或具体特效，避免把整套攻击放进同一个关闭泛光的容器。运行时可直接设置 `$Sprite/BloomControl.bloom_enabled = false`，重新设为 `true` 即恢复保存的强度，强度为 1 时恢复原渲染路径。
+
+`Bloom Strength` 提供逐节点强度滑块，范围 0–2、默认 1：0 表示不产生自身泛光，1 保持原效果，0.1–0.3 适合受光后仅微弱泛光的物体，大于 1 增强。需保持 `Bloom Enabled` 开启，关闭开关会覆盖强度设置，但保留滑块值以便重新开启。只有开关开启且强度为 1 时完全沿用原始渲染路径，其余值使用独立合成材质。强度调节不创造自发光，只压缩或增强光照后超过泛光阈值的高光余量，普通低亮颜色保持不变；具体光晕亮度也受全局阈值和滤波影响，并非严格的线性百分比。
+
+组件会自动跟随所在视口的 `glow_hdr_threshold`，围绕该阈值调节高光余量，避免低强度稍微一调就完全掉到阈值下。`tests/normal-map-test.tscn` 中的 `Props/TallVase`、`Props/RoundPot`、`Props/TwinPots` 各自添加了组件，强度为 0.2，可独立调整；测试场景也改用 `glow_bloom = 0` 的 HDR 阈值策略。法线贴图和火把照明保持，角色自身泛光仍关闭。
+
+全局 `WorldEnvironment` 保留 `glow_enabled = true`、HDR 阈值 1.2 和原有泛光强度，将 `glow_bloom` 调为 0，避免普通低于阈值的贴图也被强制泛光；攻击特效使用大于 1 的 HDR 能量，仍正常发光。其他场景若复用该组件，也应采用同样的 HDR 阈值策略。关闭节点自身发光不会屏蔽周围特效已经产生的自然光晕覆盖。
+
+检查：`tests/bloom_control_test.gd` 验证默认行为、独立开关、材质与动画路径、绘制顺序及重挂节点；`tests/bloom_control_preview.gd` 用真实渲染比较开关状态，并确认关闭后白色亮度保持 1.0、周围不再产生自身光晕，输出 `.godot/bloom_control_preview.png`。

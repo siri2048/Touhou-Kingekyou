@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="4_player"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="5_dungeon_diff"]
 [ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="6_dungeon_norm"]
+[ext_resource type="Script" path="res://common/bloom_control.gd" id="7_bloom_control"]
 
 [sub_resource type="Environment" id="Environment_normal_test"]
 background_mode = 3
@@ -13,7 +14,7 @@ glow_enabled = true
 glow_normalized = true
 glow_intensity = 0.7
 glow_strength = 1.1
-glow_bloom = 0.06
+glow_bloom = 0.0
 glow_blend_mode = 0
 glow_hdr_threshold = 1.2
 
@@ -179,6 +180,18 @@ z_index = -30
 position = Vector2(0, -64)
 
 [node name="Player" parent="." unique_id=1138934051 instance=ExtResource("4_player")]
+
+[node name="BloomControl" type="Node" parent="Props/TallVase"]
+script = ExtResource("7_bloom_control")
+bloom_strength = 0.2
+
+[node name="BloomControl" type="Node" parent="Props/RoundPot"]
+script = ExtResource("7_bloom_control")
+bloom_strength = 0.2
+
+[node name="BloomControl" type="Node" parent="Props/TwinPots"]
+script = ExtResource("7_bloom_control")
+bloom_strength = 0.2
 
 [node name="Overlay" type="CanvasLayer" parent="." unique_id=97019666]
 
