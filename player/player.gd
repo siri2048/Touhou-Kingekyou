@@ -33,6 +33,14 @@ signal died
 @export var speed: float = 130.0
 @export var acceleration: float = 1300.0
 @export var friction: float = 1600.0
+## 跑步动画 1.0x 播放速率对应的基准水平速度（px/s），用于随移动速度缩放防滑步。
+@export_range(10.0, 500.0, 1.0) var run_anim_reference_speed: float = 160.0
+## 走路动画 1.0x 播放速率对应的基准水平速度（px/s）。
+@export_range(10.0, 300.0, 1.0) var walk_anim_reference_speed: float = 65.0
+## 稳态地面移动低于等于该水平速度（px/s）时优先播放 walk 动画。
+@export_range(0.0, 200.0, 1.0) var walk_speed_threshold: float = 75.0
+@export_range(0.1, 1.0, 0.05) var move_anim_min_speed_scale: float = 0.45
+@export_range(1.0, 4.0, 0.05) var move_anim_max_speed_scale: float = 2.5
 
 # 自动上台阶。
 @export_group("Step")
@@ -651,9 +659,43 @@ func _tick_step_visual_offset(delta: float) -> void:
 		_step_visual_elapsed = 0.0
 
 
+func _calc_locomotion_speed_scale(anim_name: StringName) -> float:
+	var vx := absf(velocity.x)
+	var run_ref := maxf(run_anim_reference_speed, 1.0)
+	var walk_ref := maxf(walk_anim_reference_speed, 1.0)
+	match anim_name:
+		&"run":
+			return clampf(vx / run_ref, move_anim_min_speed_scale, move_anim_max_speed_scale)
+		&"walk":
+			return clampf(vx / walk_ref, move_anim_min_speed_scale, move_anim_max_speed_scale)
+		&"idle_to_run":
+			return clampf(vx / run_ref, maxf(move_anim_min_speed_scale, 0.75), move_anim_max_speed_scale)
+		_:
+			return 1.0
+
+
+func _apply_anim_speed_scale(anim_name: StringName) -> void:
+	if animation_player == null:
+		return
+	animation_player.speed_scale = _calc_locomotion_speed_scale(anim_name)
+
+
+func _should_use_walk_anim(target_speed: float = -1.0) -> bool:
+	if animation_player == null or not animation_player.has_animation(&"walk"):
+		return false
+	if is_dashing or walk_speed_threshold <= 0.0:
+		return false
+	var cur := animation_player.current_animation
+	# Braking from run should stay on run -> run_to_idle instead of flashing walk for 2 frames.
+	if target_speed >= 0.0 and target_speed <= 1.0 and cur == &"run":
+		return false
+	return absf(velocity.x) <= walk_speed_threshold
+
+
 func _play_anim(anim_name: StringName, is_transition: bool = false, restart: bool = false) -> bool:
 	if animation_player == null or not animation_player.has_animation(anim_name):
 		return false
+	_apply_anim_speed_scale(anim_name)
 	if restart or animation_player.current_animation != anim_name or not animation_player.is_playing():
 		if restart and animation_player.current_animation == anim_name:
 			animation_player.stop()
@@ -692,7 +734,8 @@ func _select_steady_animation() -> void:
 				_play_anim(&"idle")
 		return
 	if absf(velocity.x) > 10.0:
-		if not _play_anim(&"run"):
+		var move_anim := &"walk" if _should_use_walk_anim() else &"run"
+		if not _play_anim(move_anim):
 			_play_anim(&"idle")
 	else:
 		if not _play_anim(&"idle"):
@@ -767,14 +810,20 @@ func _update_animation(was_on_floor: bool = true) -> void:
 	var cur := animation_player.current_animation
 	if moving:
 		if _anim_transition == &"idle_to_run":
+			_apply_anim_speed_scale(&"idle_to_run")
 			return
-		if cur == &"idle" or cur == &"run_to_idle" or cur == &"idle_to_run":
+		var target_speed := absf(Input.get_axis("move_left", "move_right")) * speed
+		var want_walk := _should_use_walk_anim(target_speed)
+		var starting_slow_walk := want_walk and target_speed > 0.0 and target_speed <= walk_speed_threshold
+		if not starting_slow_walk and (cur == &"idle" or cur == &"run_to_idle" or cur == &"idle_to_run"):
 			if _play_anim(&"idle_to_run", true):
 				return
-		if not _play_anim(&"run"):
+		var move_anim := &"walk" if want_walk else &"run"
+		if not _play_anim(move_anim):
 			_play_anim(&"idle")
 	else:
 		if _anim_transition == &"run_to_idle":
+			_apply_anim_speed_scale(&"run_to_idle")
 			return
 		if cur == &"run" or cur == &"idle_to_run" or cur == &"run_to_idle":
 			if _play_anim(&"run_to_idle", true):

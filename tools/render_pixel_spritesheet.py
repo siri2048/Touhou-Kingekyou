@@ -229,6 +229,18 @@ def parse_args() -> argparse.Namespace:
         default=0.0,
         help="Forward torso pitch offset in degrees applied to the target pose in --blend-to-fbx.",
     )
+    parser.add_argument(
+        "--blend-to-frame-end",
+        type=float,
+        default=None,
+        help="Optional end frame in --blend-to-fbx for time-advancing crossfade across --blend-frames.",
+    )
+    parser.add_argument(
+        "--blend-alphas",
+        type=str,
+        default="",
+        help="Optional comma-separated blend weights (0..1) matching --blend-frames.",
+    )
     return parser.parse_args(argv)
 
 
@@ -1267,20 +1279,49 @@ def main() -> None:
             arm_abduction_deg=args.blend_from_arm_abduction_deg,
             torso_pitch_deg=args.blend_from_torso_pitch_deg,
         )
-        pose_b = capture_retargeted_pose(
-            scene,
-            dst_arm,
-            retarget_ctx_b,
-            args.blend_to_frame,
-            max_hip_z=args.max_hip_z,
-            arm_abduction_deg=args.blend_to_arm_abduction_deg,
-            torso_pitch_deg=args.blend_to_torso_pitch_deg,
-        )
         n_blend = max(1, args.blend_frames)
-        for bi in range(n_blend):
-            t = float(bi + 1) / float(n_blend + 1)
-            smooth_t = t * t * (3.0 - 2.0 * t)
-            blend_poses.append((pose_a, pose_b, smooth_t))
+        custom_alphas: list[float] | None = None
+        if args.blend_alphas.strip():
+            custom_alphas = [float(part.strip()) for part in args.blend_alphas.split(",") if part.strip()]
+            if len(custom_alphas) != n_blend:
+                raise ValueError(
+                    f"--blend-alphas count ({len(custom_alphas)}) must equal --blend-frames ({n_blend})."
+                )
+        if args.blend_to_frame_end is None:
+            pose_b = capture_retargeted_pose(
+                scene,
+                dst_arm,
+                retarget_ctx_b,
+                args.blend_to_frame,
+                max_hip_z=args.max_hip_z,
+                arm_abduction_deg=args.blend_to_arm_abduction_deg,
+                torso_pitch_deg=args.blend_to_torso_pitch_deg,
+            )
+            for bi in range(n_blend):
+                if custom_alphas is not None:
+                    alpha = custom_alphas[bi]
+                else:
+                    t = float(bi + 1) / float(n_blend + 1)
+                    alpha = t * t * (3.0 - 2.0 * t)
+                blend_poses.append((pose_a, pose_b, alpha))
+        else:
+            for bi in range(n_blend):
+                u = float(bi) / float(n_blend - 1) if n_blend > 1 else 1.0
+                target_f = args.blend_to_frame + (args.blend_to_frame_end - args.blend_to_frame) * u
+                pose_b_i = capture_retargeted_pose(
+                    scene,
+                    dst_arm,
+                    retarget_ctx_b,
+                    target_f,
+                    max_hip_z=args.max_hip_z,
+                    arm_abduction_deg=args.blend_to_arm_abduction_deg,
+                    torso_pitch_deg=args.blend_to_torso_pitch_deg,
+                )
+                if custom_alphas is not None:
+                    alpha = custom_alphas[bi]
+                else:
+                    alpha = 1.0 - (1.0 - float(bi + 1) / float(n_blend + 0.25)) ** 1.8
+                blend_poses.append((pose_a, pose_b_i, alpha))
 
     setup_render(scene, args.size)
     if not args.keep_rim_light:

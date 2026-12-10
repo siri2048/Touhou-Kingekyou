@@ -260,7 +260,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 31, 66), Rect2(32, 0, 33, 66), Rect2(66, 0, 33, 66), Rect2(100, 0, 38, 65)]
+"values": [Rect2(0, 0, 33, 66), Rect2(34, 0, 34, 66), Rect2(69, 0, 41, 64), Rect2(111, 0, 42, 63)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -272,7 +272,7 @@ tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
-"values": [Vector2(0.5, 14), Vector2(0.5, 15), Vector2(0.5, 15), Vector2(-2, 15.5)]
+"values": [Vector2(0.5, 15), Vector2(0, 15), Vector2(-3.5, 14), Vector2(-4, 13.5)]
 }
 
 [sub_resource type="Animation" id="Animation_8baa8"]
@@ -575,7 +575,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336, 0.17497812, 0.21872266, 0.2624672, 0.3062117, 0.34995624, 0.39370078, 0.4374453, 0.48118985, 0.5249344, 0.5686789, 0.6124234, 0.656168),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 39, 65), Rect2(40, 0, 36, 63), Rect2(77, 0, 36, 63), Rect2(114, 0, 37, 64), Rect2(152, 0, 37, 64), Rect2(190, 0, 36, 64), Rect2(227, 0, 37, 63), Rect2(265, 0, 36, 64), Rect2(302, 0, 35, 64), Rect2(338, 0, 34, 63), Rect2(373, 0, 33, 63), Rect2(407, 0, 37, 64), Rect2(445, 0, 40, 64), Rect2(0, 66, 42, 63), Rect2(43, 66, 42, 63), Rect2(86, 66, 41, 65)]
+"values": [Rect2(0, 0, 41, 65), Rect2(42, 0, 39, 65), Rect2(82, 0, 36, 63), Rect2(119, 0, 36, 63), Rect2(156, 0, 37, 64), Rect2(194, 0, 37, 64), Rect2(232, 0, 36, 64), Rect2(269, 0, 37, 63), Rect2(307, 0, 36, 64), Rect2(344, 0, 35, 64), Rect2(380, 0, 34, 63), Rect2(415, 0, 33, 63), Rect2(449, 0, 37, 64), Rect2(0, 66, 40, 64), Rect2(41, 66, 42, 63), Rect2(84, 66, 42, 63)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -587,7 +587,7 @@ tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336, 0.17497812, 0.21872266, 0.2624672, 0.3062117, 0.34995624, 0.39370078, 0.4374453, 0.48118985, 0.5249344, 0.5686789, 0.6124234, 0.656168),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Vector2(-2.5, 15.5), Vector2(-1, 16.5), Vector2(-1, 16.5), Vector2(-2.5, 16), Vector2(-1.5, 15), Vector2(-1, 14), Vector2(-1.5, 13.5), Vector2(-1, 15), Vector2(-0.5, 16), Vector2(0, 16.5), Vector2(0.5, 16.5), Vector2(-1.5, 16), Vector2(-3, 15), Vector2(-4, 14.5), Vector2(-4, 13.5), Vector2(-3.5, 14.5)]
+"values": [Vector2(-3.5, 14.5), Vector2(-2.5, 15.5), Vector2(-1, 16.5), Vector2(-1, 16.5), Vector2(-2.5, 16), Vector2(-1.5, 15), Vector2(-1, 14), Vector2(-1.5, 13.5), Vector2(-1, 15), Vector2(-0.5, 16), Vector2(0, 16.5), Vector2(0.5, 16.5), Vector2(-1.5, 16), Vector2(-3, 15), Vector2(-4, 14.5), Vector2(-4, 13.5)]
 }
 
 [sub_resource type="Animation" id="Animation_8kfd5"]

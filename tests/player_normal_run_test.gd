@@ -116,6 +116,7 @@ func _run() -> void:
 		player.set("_was_rising_airborne", false)
 		anim_player.play(&"idle")
 		await _physics_steps(4)
+		var settled_pos: Vector2 = player.global_position
 		check(anim_player.current_animation == &"idle", "Grounded stationary starts in 'idle'")
 
 		var run_seq: Array[StringName] = []
@@ -137,6 +138,40 @@ func _run() -> void:
 				stop_seq.append(cur)
 		check(stop_seq.has(&"run_to_idle") and stop_seq.has(&"idle") and stop_seq.find(&"run_to_idle") < stop_seq.find(&"idle"),
 			"Stopping movement transitions run_to_idle -> idle (seq=%s)" % [stop_seq])
+		check(is_equal_approx(anim_player.speed_scale, 1.0),
+			"Idle resets AnimationPlayer speed_scale to 1.0 (got %.3f)" % anim_player.speed_scale)
+
+		# Verify horizontal speed -> animation speed_scale anti-slide & slow walk switching.
+		player.global_position = settled_pos
+		player.velocity = Vector2.ZERO
+		await _physics_steps(2)
+		var orig_speed: float = player.speed
+		Input.action_press("move_right")
+		await _physics_steps(25)
+		var expected_full_scale := clampf(orig_speed / 160.0, 0.45, 2.5)
+		check(anim_player.current_animation == &"run" and is_equal_approx(anim_player.speed_scale, expected_full_scale),
+			"Full-speed run plays 'run' at speed-matched scale %.3f (anim=%s, scale=%.3f)" % [expected_full_scale, anim_player.current_animation, anim_player.speed_scale])
+
+		player.global_position = settled_pos
+		player.speed = 95.0
+		await _physics_steps(12)
+		check(anim_player.current_animation == &"run" and is_equal_approx(anim_player.speed_scale, 95.0 / 160.0),
+			"Reduced run speed scales 'run' speed_scale proportionally (scale=%.3f)" % anim_player.speed_scale)
+
+		player.global_position = settled_pos
+		player.speed = 55.0
+		await _physics_steps(12)
+		check(anim_player.current_animation == &"walk" and is_equal_approx(anim_player.speed_scale, 55.0 / 65.0),
+			"Slow steady speed switches to 'walk' and scales speed_scale proportionally (anim=%s, scale=%.3f)" % [anim_player.current_animation, anim_player.speed_scale])
+
+		Input.action_release("move_right")
+		player.speed = orig_speed
+		await _physics_steps(25)
+		check(anim_player.current_animation == &"idle" and is_equal_approx(anim_player.speed_scale, 1.0),
+			"Stopping after walk/run restores idle with speed_scale=1.0 (anim=%s, scale=%.3f)" % [anim_player.current_animation, anim_player.speed_scale])
+		player.global_position = settled_pos
+		player.velocity = Vector2.ZERO
+		await _physics_steps(2)
 
 		# Trigger full jump cycle (hold jump briefly so it reaches rising loop cleanly) and land back onto floor.
 		var jump_seq: Array[StringName] = []
