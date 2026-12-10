@@ -3,6 +3,7 @@ extends RefCounted
 ## 搜索分帧进行，平台/墙体一律来自 World 碰撞层，不依赖 TileMap 的绘制方式。
 
 const STEP := 1.0 / 30.0
+const Frontier := preload("res://enemies/navigation_frontier.gd")
 const ACTION_STEPS := 6
 const DIRECTIONS := [-1.0, 1.0, 0.0]
 
@@ -25,7 +26,7 @@ var _capacity := 1.6
 var _recovery := 0.8
 var _gravity := 980.0
 var _states: Array[Dictionary] = []
-var _open: Array[Vector2] = [] # (priority, state index), binary min heap
+var _open := Frontier.new()
 var _costs: Dictionary = {}
 var _closest_ground_index := -1
 var _closest_ground_score := INF
@@ -66,7 +67,7 @@ func begin(actor: CharacterBody2D, goal: Vector2, area: Rect2, limit: int) -> vo
 		"ground": actor.is_on_floor(), "g": 0.0, "parent": -1}
 	_states.append(initial)
 	_costs[_key(initial)] = 0.0
-	_push(_heuristic(origin), 0)
+	_open.push(_heuristic(origin), 0)
 
 
 func advance(node_budget: int = 24) -> void:
@@ -82,7 +83,7 @@ func advance(node_budget: int = 24) -> void:
 				_reconstruct(_closest_ground_index)
 			searching = false
 			return
-		var index := _pop()
+		var index := int(_open.pop().y)
 		var current := _states[index]
 		if float(current.g) > float(_costs.get(_key(current), INF)) + 0.001:
 			continue
@@ -109,7 +110,7 @@ func advance(node_budget: int = 24) -> void:
 				next.parent = index
 				_states.append(next)
 				# 加权 A* 优先较快找到可行路线，不承诺最短路线。
-				_push(float(next.g) + 1.5 * _heuristic(next.p), _states.size() - 1)
+				_open.push(float(next.g) + 1.5 * _heuristic(next.p), _states.size() - 1)
 		# 一个敌人的规划最多占用约 2 ms；至少完成一次展开。
 		if Time.get_ticks_usec() - started >= 2000:
 			break
@@ -191,36 +192,3 @@ func _reconstruct(index: int) -> void:
 		var state := _states[index]
 		path.push_front(state)
 		index = state.parent
-
-
-func _push(priority: float, index: int) -> void:
-	_open.append(Vector2(priority, index))
-	var child := _open.size() - 1
-	while child > 0:
-		var parent := (child - 1) / 2
-		if _open[parent].x <= _open[child].x:
-			break
-		var item := _open[parent]
-		_open[parent] = _open[child]
-		_open[child] = item
-		child = parent
-
-
-func _pop() -> int:
-	var index := int(_open[0].y)
-	var last: Vector2 = _open.pop_back()
-	if _open.is_empty():
-		return index
-	_open[0] = last
-	var parent := 0
-	while parent * 2 + 1 < _open.size():
-		var child := parent * 2 + 1
-		if child + 1 < _open.size() and _open[child + 1].x < _open[child].x:
-			child += 1
-		if _open[parent].x <= _open[child].x:
-			break
-		var item := _open[parent]
-		_open[parent] = _open[child]
-		_open[child] = item
-		parent = child
-	return index

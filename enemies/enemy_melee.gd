@@ -16,7 +16,7 @@ enum AttackPhase { CHASE, WINDUP, SWING, RECOVER }
 ## 每次攻击命中消耗一条命，生命条数不改变攻击伤害。
 @export_range(1, 10, 1) var life_count: int = 1
 @export_group("Navigation")
-## 世界坐标中的活动范围；地图扩大时同步调整。不包含两侧 HUD。
+## 基础活动范围；纵向搜索空间会包含当前敌人和目标所在的楼层。
 @export var navigation_bounds := Rect2(-320, -312, 640, 632)
 @export_range(0.2, 3.0, 0.1) var repath_interval: float = 0.8
 @export_range(256, 10000, 128) var navigation_search_limit: int = 2400
@@ -139,7 +139,12 @@ func _follow_route(delta: float) -> void:
 		if _repath_left <= 0.0:
 			_route_target = goal
 			_route_age = 0.0
-			_navigator.begin(self, goal, navigation_bounds, navigation_search_limit)
+			var search_bounds := navigation_bounds
+			if not navigation_bounds.has_point(global_position) or not navigation_bounds.has_point(goal):
+				var top := minf(search_bounds.position.y, minf(global_position.y, goal.y) - 96.0)
+				var bottom := maxf(search_bounds.end.y, maxf(global_position.y, goal.y) + 96.0)
+				search_bounds = Rect2(navigation_bounds.position.x, top, navigation_bounds.size.x, bottom - top)
+			_navigator.begin(self, goal, search_bounds, navigation_search_limit)
 		return
 	var action := _route[_route_index]
 	if _action_left <= 0.0:

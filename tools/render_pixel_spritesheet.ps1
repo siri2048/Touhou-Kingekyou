@@ -41,6 +41,10 @@ param(
     [double]$ArmAbductionDeg = 0.0,
     [double]$BlendFromArmAbductionDeg = 0.0,
     [double]$BlendToArmAbductionDeg = 0.0,
+    [double]$TorsoPitchDeg = 0.0,
+    [double]$BlendFromTorsoPitchDeg = 0.0,
+    [double]$BlendToTorsoPitchDeg = 0.0,
+    [switch]$HideKnives,
     [int]$GifFps = 0,
     [string]$GifOutput = ""
 )
@@ -145,11 +149,19 @@ if ($BlendToFbx -ne "") {
         "--blend-to-frame", "$BlendToFrame",
         "--blend-frames", "$BlendFrames",
         "--blend-from-arm-abduction-deg", "$BlendFromArmAbductionDeg",
-        "--blend-to-arm-abduction-deg", "$BlendToArmAbductionDeg"
+        "--blend-to-arm-abduction-deg", "$BlendToArmAbductionDeg",
+        "--blend-from-torso-pitch-deg", "$BlendFromTorsoPitchDeg",
+        "--blend-to-torso-pitch-deg", "$BlendToTorsoPitchDeg"
     )
 }
 if ([Math]::Abs($ArmAbductionDeg) -gt 0.0001) {
     $argsList += @("--arm-abduction-deg", "$ArmAbductionDeg")
+}
+if ([Math]::Abs($TorsoPitchDeg) -gt 0.0001) {
+    $argsList += @("--torso-pitch-deg", "$TorsoPitchDeg")
+}
+if ($HideKnives) {
+    $argsList += "--hide-knives"
 }
 
 & $blender @argsList

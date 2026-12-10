@@ -9,3 +9,4 @@ opponent_spawn = Vector2(-150, 0)
 enemy_count = 1
 enemy_lives = 1
 player_lives = 1
+kedama_enabled = false

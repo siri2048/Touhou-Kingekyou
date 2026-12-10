@@ -146,6 +146,10 @@ func show_result(title: String) -> void:
 	_result.show()
 
 
+func hide_result() -> void:
+	_result.hide()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _result.visible or _restart_requested or not event.is_action_pressed(&"restart"):
 		return
