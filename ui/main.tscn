@@ -52,7 +52,6 @@ follow_target = NodePath("../Player")
 [node name="Player" parent="." unique_id=32043150 instance=ExtResource("1_fblgx")]
 parry_window = 0.18
 parry_cooldown = 0.6
-flight_rise_speed = 150.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=612242590]
 environment = SubResource("Environment_combat")
@@ -95,7 +94,6 @@ position = Vector2(0, -328)
 shape = SubResource("RectangleShape2D_ceiling")
 
 [node name="ScreenLayout" parent="." unique_id=64372487 instance=ExtResource("6_screen_layout")]
-visible = false
 
 [node name="DuelHUD" parent="." unique_id=1945189414 instance=ExtResource("8_duel_hud")]
 

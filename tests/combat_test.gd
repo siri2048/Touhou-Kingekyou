@@ -36,20 +36,6 @@ func fresh_combat() -> BasicAttack:
 	return attack
 
 
-## 按玩家脚本的方式模拟真实冲刺，使攻击控制器按游戏中的方式响应。
-## 攻击窗口拒绝冲刺时返回 false，与玩家的 _can_dash() 一致。
-func start_dash(actor: CharacterBody2D, direction: Vector2) -> bool:
-	var attack := actor.get_node_or_null("BasicAttack") as BasicAttack
-	if attack != null and not attack.allows_dash():
-		return false
-	actor.is_dashing = true
-	actor.dash_dir = direction
-	actor.dash_timer = actor.dash_duration
-	actor.dash_sequence += 1
-	actor.dash_started.emit(direction)
-	return true
-
-
 ## 等待顿帧实际解除暂停，而非猜测等待时长。
 func _await_unpaused() -> void:
 	var guard := 0
@@ -90,22 +76,16 @@ func _run() -> void:
 	_test_enemy_base()
 	await _test_hitstop_and_shake()
 	await _test_dash_juice()
-	await _test_dash_thrust_through_hitstop()
+	await _test_attack_input_through_dash_hitstop()
 	await _test_dash_jet()
 	await _test_afterimages()
 	await _test_attack_buffer()
 	await _test_dash_directions()
-	await _test_dash_claims_strike()
-	await _test_dash_windows()
-	await _test_thrust()
-	await _test_thrust_length()
-	await _test_blocked_thrust()
 	await _test_effect_intensity()
 	await create_timer(0.85).timeout
 	check(_blood_count() == 0, "blood bursts clean up")
 	check(get_nodes_in_group("attack_impacts").is_empty(), "impact bursts clean up")
 	check(get_nodes_in_group("slash_effects").is_empty(), "all independent slash instances clean up")
-	check(get_nodes_in_group("thrust_effects").is_empty(), "all thrust beams clean up")
 	print("COMBAT TESTS: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	await process_frame
@@ -314,7 +294,8 @@ func _test_hits() -> void:
 	player.velocity = Vector2(10, 100)
 	player.dash_time_left = 0.0
 	combat._on_hit_confirmed(data, dummy, dummy.global_position)
-	check(player.velocity == Vector2(10, 100) and is_equal_approx(player.dash_time_left, player.dash_hit_recovery), "空中命中保持速度并恢复冲刺资源")
+	check(player.velocity == Vector2(10, -combat.air_hit_lift_speed)
+		and is_equal_approx(player.dash_time_left, player.dash_hit_recovery), "空中命中提供反弹并恢复冲刺资源")
 
 
 func _test_delta_sampling() -> void:
@@ -444,8 +425,6 @@ func _test_dash_juice() -> void:
 	# 冲刺应配合轻顿帧与沿冲刺轴的镜头位移，突出移动方向。
 	juice.hitstop_enabled = true
 	juice.screen_shake_enabled = true
-	var thrust := player.get_node("DashThrust") as DashThrust
-	thrust.finish()
 	player.position = Vector2(800, -100)
 	player.velocity = Vector2.ZERO
 	player.is_dashing = false
@@ -467,7 +446,6 @@ func _test_dash_juice() -> void:
 	player.is_dashing = false
 	player.dash_timer = 0.0
 	player.dash_time_left = player.dash_capacity
-	thrust.finish()
 
 	# 竖向冲刺应使镜头沿竖向位移。
 	await physics_frame
@@ -483,7 +461,6 @@ func _test_dash_juice() -> void:
 	player.is_dashing = false
 	player.dash_timer = 0.0
 	player.dash_time_left = player.dash_capacity
-	thrust.finish()
 	await physics_frame
 
 	# 震屏应严格沿一个轴往返，而非同时沿两个轴抖动。
@@ -499,13 +476,10 @@ func _test_dash_juice() -> void:
 	juice.screen_shake_enabled = false
 
 
-func _test_dash_thrust_through_hitstop() -> void:
-	# 复现旧问题：同帧按下攻击与冲刺时，冲刺暂停了场景，
-	# 攻击输入落在冻结期间而被吞掉，导致预期突刺退化为普通冲刺。
+func _test_attack_input_through_dash_hitstop() -> void:
+	# 同时输入冲刺和攻击时，短冲结束后才释放缓存的普攻。
 	juice.hitstop_enabled = true
 	juice.screen_shake_enabled = false
-	var thrust := player.get_node("DashThrust") as DashThrust
-	thrust.finish()
 	combat.cancel_attack()
 	player.position = Vector2(800, -100)
 	player.velocity = Vector2.ZERO
@@ -515,10 +489,13 @@ func _test_dash_thrust_through_hitstop() -> void:
 	player.dash_time_left = player.dash_capacity
 	await physics_frame
 	player.set_physics_process(true)
+	combat.set_physics_process(true)
 	await physics_frame
 	await physics_frame
 
 	var original_hitstop: float = player.dash_hitstop
+	var original_window := combat.dash_end_attack_buffer_window
+	combat.dash_end_attack_buffer_window = player.dash_duration
 	player.dash_hitstop = 0.12
 	Input.action_press("attack")
 	Input.action_press("dash")
@@ -526,22 +503,17 @@ func _test_dash_thrust_through_hitstop() -> void:
 	await physics_frame
 	check(player.is_dashing, "the dash started from the pressed dash key")
 	check(paused, "the dash froze the scene before the attack could be read")
-	check(not thrust.active, "the attack is held, not fired mid-freeze")
+	check(not combat.is_attacking, "the attack is held during the dash freeze")
 	Input.action_release("attack")
 	Input.action_release("dash")
 
-	var guard := 0
-	while guard < 90 and not thrust.active:
+	for _frame in range(90):
 		await physics_frame
-		guard += 1
-	check(thrust.active, "an attack held through the dash freeze still becomes a thrust")
-	check(player.is_dashing, "the thrust did not cancel or restart the dash")
-	await _await_unpaused()
-	thrust.finish()
-	if is_instance_valid(thrust.visual):
-		# 不留下仍在淡出的光束，避免干扰后续按分组统计的测试。
-		thrust.visual.queue_free()
+		if combat.is_attacking:
+			break
+	check(combat.is_attacking and not player.is_dashing, "the buffered attack only swings after the dash")
 	player.dash_hitstop = original_hitstop
+	combat.dash_end_attack_buffer_window = original_window
 	player.is_dashing = false
 	player.dash_timer = 0.0
 	player.dash_time_left = player.dash_capacity
@@ -558,8 +530,8 @@ func _test_dash_thrust_through_hitstop() -> void:
 	await physics_frame
 	Input.action_release("dash")
 	await _await_unpaused()
-	check(player.dash_buffer_timer > 0.0,
-		"a dash pressed during a freeze is buffered for the player")
+	check(player.is_dashing, "a dash pressed during a freeze starts once the scene unpauses")
+	player.is_dashing = false
 	player.dash_buffer_timer = 0.0
 	await physics_frame
 	juice.hitstop_enabled = false
@@ -567,10 +539,10 @@ func _test_dash_thrust_through_hitstop() -> void:
 
 
 func _test_dash_jet() -> void:
-	# 所有冲刺均生成空气波环；普通冲刺额外生成粒子与垂直短线，突刺已有光束则不叠加这些效果。
+	# 冲刺生成空气波环、粒子与垂直短线。
 	var jet := player.get_node("DashJet") as DashJet
 	player.position = Vector2(800, -100)
-	jet.fire(Vector2.RIGHT, true)
+	jet.fire(Vector2.RIGHT)
 	check(jet._rings.size() == 3, "a dash spawns three air-wave rings")
 	check(jet._particles != null and jet._bars != null,
 		"a plain dash adds the jet particles and the perpendicular streaks")
@@ -592,7 +564,7 @@ func _test_dash_jet() -> void:
 
 	# 每层波环应在延迟到点时的角色位置生成，而非全部从冲刺起点生成。
 	player.position = Vector2(800, -100)
-	jet.fire(Vector2.RIGHT, true)
+	jet.fire(Vector2.RIGHT)
 	jet._process(0.02)
 	var first_born := jet._rings[0].position.x
 	player.position += Vector2.RIGHT * 60.0
@@ -604,14 +576,14 @@ func _test_dash_jet() -> void:
 
 	var original_spread := jet.ring_speed_spread
 	jet.ring_speed_spread = 0.0
-	jet.fire(Vector2.RIGHT, true)
+	jet.fire(Vector2.RIGHT)
 	jet._process(0.15)
 	var flat_x := jet._rings[2].position.x
 	jet._finish()
 	await process_frame
 
 	jet.ring_speed_spread = 0.7
-	jet.fire(Vector2.RIGHT, true)
+	jet.fire(Vector2.RIGHT)
 	jet._process(0.15)
 	var spread_x := jet._rings[2].position.x
 	check(spread_x < flat_x - 1.0,
@@ -620,10 +592,7 @@ func _test_dash_jet() -> void:
 	jet.ring_speed_spread = original_spread
 	await process_frame
 
-	jet.fire(Vector2.UP, false)
-	check(jet._rings.size() == 3, "a dash attack still gets the air waves")
-	check(jet._particles == null and jet._bars == null,
-		"a dash attack skips the jet that would fight its beam")
+	jet.fire(Vector2.UP)
 	check(is_equal_approx(jet._root.rotation, -PI / 2.0), "a vertical dash turns the rings upright")
 	jet._finish()
 	await process_frame
@@ -694,6 +663,7 @@ func _test_arbitration() -> void:
 	player_hurt.monitoring = false
 	a.add_child(player_hurt)
 	var collision := CollisionShape2D.new()
+	collision.name = "CollisionShape2D"
 	collision.shape = RectangleShape2D.new()
 	collision.shape.size = Vector2(30, 30)
 	player_hurt.add_child(collision)
@@ -721,6 +691,7 @@ func _box(actor: Node2D, layer: int, mask: int) -> Hitbox:
 	var box := Hitbox.new()
 	box.owner_actor = actor
 	box.attack_data = AttackData.new()
+	box.blocked_by_terrain = false
 	box.collision_layer = layer
 	box.collision_mask = mask
 	var collision := CollisionShape2D.new()
@@ -759,8 +730,7 @@ func _test_attack_buffer() -> void:
 
 
 func _test_dash_directions() -> void:
-	# 冲刺只允许四向：左右优先于上下，上下优先于角色朝向；
-	# 任何组合都不能产生斜向，避免斜向下冲刺落地后沿地面滑行。
+	# 同时输入横纵方向时，冲刺方向归一化为斜向。
 	var probe := fresh_combat()
 	var actor := probe.get_parent() as CharacterBody2D
 	var sprite := actor.get_node("Sprite") as Sprite2D
@@ -770,9 +740,9 @@ func _test_dash_directions() -> void:
 		{"keys": ["move_left"], "expect": Vector2.LEFT, "why": "left dashes left"},
 		{"keys": ["move_up"], "expect": Vector2.UP, "why": "up alone dashes up"},
 		{"keys": ["move_down"], "expect": Vector2.DOWN, "why": "down alone dashes down"},
-		{"keys": ["move_left", "move_up"], "expect": Vector2.LEFT, "why": "left beats up"},
-		{"keys": ["move_right", "move_down"], "expect": Vector2.RIGHT, "why": "right beats down"},
-		{"keys": ["move_right", "move_up"], "expect": Vector2.RIGHT, "why": "right beats up-right"},
+		{"keys": ["move_left", "move_up"], "expect": Vector2(-1, -1).normalized(), "why": "left and up dash diagonally"},
+		{"keys": ["move_right", "move_down"], "expect": Vector2(1, 1).normalized(), "why": "right and down dash diagonally"},
+		{"keys": ["move_right", "move_up"], "expect": Vector2(1, -1).normalized(), "why": "right and up dash diagonally"},
 	]
 	for entry in cases:
 		for key in entry["keys"]:
@@ -780,8 +750,8 @@ func _test_dash_directions() -> void:
 		var dir: Vector2 = actor._get_dash_direction()
 		for key in entry["keys"]:
 			Input.action_release(key)
-		check(dir == entry["expect"], entry["why"])
-		check(dir.x == 0.0 or dir.y == 0.0, "no diagonal dash for %s" % str(entry["keys"]))
+		check(dir.is_equal_approx(entry["expect"]), entry["why"])
+		check(is_equal_approx(dir.length(), 1.0), "dash input normalizes velocity for %s" % str(entry["keys"]))
 	# 本项目中 flip_h 为真表示面向右侧，与玩家脚本一致。
 	sprite.flip_h = false
 	check(actor._get_dash_direction() == Vector2.LEFT, "no input dashes where the sprite faces (left)")
@@ -791,279 +761,13 @@ func _test_dash_directions() -> void:
 	Input.action_press("jump")
 	check(actor._get_dash_direction() == Vector2.UP, "jump alone still aims the dash up")
 	Input.action_press("move_right")
-	check(actor._get_dash_direction() == Vector2.RIGHT,
-		"a held side key keeps the dash horizontal even while jump is down")
+	check(actor._get_dash_direction().is_equal_approx(Vector2(1, -1).normalized()),
+		"a held side key combines with jump for a diagonal dash")
 	Input.action_release("move_right")
 	Input.action_release("jump")
 	check(not Input.is_action_pressed("jump") and not Input.is_action_pressed("move_right"),
 		"dash direction probes release their input")
 	probe.get_parent().queue_free()
-	await process_frame
-
-
-func _test_dash_claims_strike() -> void:
-	# 同帧按下攻击与冲刺时，冲刺领取攻击并转为突刺，不应生成挥砍刀光。
-	var attack := fresh_combat()
-	var actor := attack.get_parent() as CharacterBody2D
-	actor.position = Vector2(-40, 0)
-	actor.get_node("Sprite").flip_h = false
-	attack.attack_buffer = 0.05
-	attack.request_attack()
-	start_dash(actor, Vector2.RIGHT)
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	check(not attack.has_pending_attack(), "dash consumes the buffered press")
-	check(not attack.is_attacking and attack.current_step == 0, "buffered press never becomes a slash")
-	check(thrust.active, "simultaneous attack and dash becomes a thrust")
-	check(get_nodes_in_group("thrust_effects").size() == 1, "thrust beam is alive")
-	thrust.finish()
-	await process_frame
-	attack.get_parent().queue_free()
-	await process_frame
-
-	# 同帧先启动冲刺，再按攻击，也应转为突刺，而不是并行挥砍。
-	attack = fresh_combat()
-	actor = attack.get_parent() as CharacterBody2D
-	actor.position = Vector2(-40, 0)
-	actor.get_node("Sprite").flip_h = false
-	attack.attack_buffer = 0.05
-	start_dash(actor, Vector2.RIGHT)
-	attack.request_attack()
-	thrust = actor.get_node("DashThrust") as DashThrust
-	check(not attack.has_pending_attack() and not attack.is_attacking,
-		"attack pressed during a dash does not start a slash")
-	check(thrust.active, "attack pressed during a dash becomes a thrust")
-	thrust.finish()
-	await process_frame
-	attack.get_parent().queue_free()
-	await process_frame
-
-	# 挥砍前可取消为普通冲刺，单独覆盖前摇而非按键缓冲。
-	attack = fresh_combat()
-	actor = attack.get_parent() as CharacterBody2D
-	actor.position = Vector2(-40, 0)
-	actor.get_node("Sprite").flip_h = false
-	attack.attack_windup = 0.1
-	attack.request_attack()
-	attack.advance_combat(0.02)
-	check(attack.is_winding_up(), "the attack is winding up before the dash")
-	start_dash(actor, Vector2.RIGHT)
-	thrust = actor.get_node("DashThrust") as DashThrust
-	check(not attack.has_pending_attack() and attack.current_step == 0, "dash cancels the windup")
-	check(attack.visuals[0] == null and not attack.hitboxes[0].active, "cancelled windup never activates the slash")
-	check(actor.is_dashing and not thrust.active, "a cancelled windup starts a plain dash")
-	thrust.finish()
-	await process_frame
-	attack.get_parent().queue_free()
-	await process_frame
-
-
-func _test_dash_windows() -> void:
-	# 旧规则测试一：超过起步窗口后，冲刺拒绝攻击，不出突刺，也不并行挥砍。
-	var attack := fresh_combat()
-	var actor := attack.get_parent() as CharacterBody2D
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	start_dash(actor, Vector2.RIGHT)
-	check(thrust.can_claim_dash(), "a fresh dash still accepts an attack")
-	actor.dash_timer = actor.dash_duration - (thrust.dash_attack_window + 0.02)
-	check(not thrust.can_claim_dash(), "dash past its window refuses the thrust")
-	var beams := get_nodes_in_group("thrust_effects").size()
-	attack.request_attack()
-	check(not thrust.active, "attack pressed late in the dash does not thrust")
-	check(not attack.is_attacking and not attack.has_pending_attack(),
-		"attack pressed late in the dash does not start a slash")
-	check(get_nodes_in_group("thrust_effects").size() == beams,
-		"the refused press spawns no beam")
-	actor.is_dashing = false
-	attack.get_parent().queue_free()
-	await process_frame
-
-	# 旧规则测试二：超过起步窗口后，挥砍直接拒绝冲刺，无需取消任何动作。
-	attack = fresh_combat()
-	actor = attack.get_parent() as CharacterBody2D
-	thrust = actor.get_node("DashThrust") as DashThrust
-	attack.request_attack()
-	attack.advance_combat(attack.attack_dash_window + 0.03)
-	check(attack.is_attacking, "the swing is running")
-	check(not attack.allows_dash(), "swing past its window refuses a dash")
-	check(not actor._can_dash(), "player will not start a dash mid-swing")
-	check(not start_dash(actor, Vector2.RIGHT) and not actor.is_dashing,
-		"dash pressed mid-swing never starts")
-	check(attack.is_attacking and not thrust.active,
-		"the refused dash leaves the swing running and spawns no thrust")
-	attack.get_parent().queue_free()
-	await process_frame
-
-	# 规则测试三：挥砍的首拍已经受保护，冲刺无法接管。
-	attack = fresh_combat()
-	actor = attack.get_parent() as CharacterBody2D
-	thrust = actor.get_node("DashThrust") as DashThrust
-	attack.request_attack()
-	attack.advance_combat(0.01)
-	check(not attack.allows_dash(), "dash is blocked as soon as the swing starts")
-	check(not start_dash(actor, Vector2.RIGHT), "dash waits for the swing to end")
-	check(not thrust.active and attack.is_attacking, "the opening swing continues without thrust")
-	thrust.finish()
-	actor.is_dashing = false
-	attack.get_parent().queue_free()
-	await process_frame
-
-	# 规则测试四：仍在出刀缓冲中的输入始终接受冲刺，因为尚未生成需要保护的挥砍动作。
-	attack = fresh_combat()
-	actor = attack.get_parent() as CharacterBody2D
-	thrust = actor.get_node("DashThrust") as DashThrust
-	attack.attack_buffer = 0.04
-	attack.attack_dash_window = 0.0
-	attack.request_attack()
-	check(attack.has_pending_attack(), "press is buffered")
-	check(attack.allows_dash(), "a buffered press accepts the dash regardless of the window")
-	start_dash(actor, Vector2.RIGHT)
-	check(not attack.has_pending_attack() and not attack.is_attacking,
-		"the dash consumes the buffered press instead of swinging")
-	check(thrust.active, "buffered press becomes a thrust")
-	thrust.finish()
-	actor.is_dashing = false
-	attack.get_parent().queue_free()
-	await process_frame
-
-
-func _test_thrust_length() -> void:
-	# length_per_dash 同时延长条带两端：尖端越过角色，尾端越过冲刺起点。
-	# 倍率为 1.0 时不能有额外延伸，条带恰好在角色位置结束。
-	var attack := fresh_combat()
-	var actor := attack.get_parent() as CharacterBody2D
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	var dash_travel: float = actor.dash_speed * actor.dash_duration
-	var start := Vector2(700, -100)
-	actor.position = start
-
-	thrust.length_per_dash = 1.0
-	start_dash(actor, Vector2.RIGHT)
-	thrust.request_attack()
-	var beam := thrust.visual
-	actor.position = start + Vector2.RIGHT * dash_travel
-	beam.advance_active(0.0)
-	check(is_equal_approx(beam.band_span(), dash_travel),
-		"length_per_dash 1.0 keeps the band exactly on the dash path")
-	check(is_zero_approx(beam.front_reach()),
-		"1.0 leaves no overhang past the actor")
-	thrust.finish()
-	actor.is_dashing = false
-	await process_frame
-
-	thrust.length_per_dash = 1.6
-	actor.position = start
-	start_dash(actor, Vector2.RIGHT)
-	thrust.request_attack()
-	beam = thrust.visual
-	actor.position = start + Vector2.RIGHT * dash_travel
-	beam.advance_active(0.0)
-	check(is_equal_approx(beam.band_span(), dash_travel * 1.6),
-		"length_per_dash 1.6 multiplies the whole band")
-	check(beam.front_reach() > 1.0,
-		"the extra length reaches past the actor")
-	check(beam.back_reach() > dash_travel + 1.0,
-		"the extra length also reaches behind the dash origin")
-	check(is_equal_approx(beam.front_reach(), beam.back_reach() - dash_travel),
-		"the extra length is split evenly between the two ends")
-	thrust.finish()
-	actor.is_dashing = false
-	await process_frame
-
-	# 冲刺开始后过几帧才输入攻击，条带仍应锚定原冲刺起点，而非按键位置。
-	var late := fresh_combat()
-	var late_actor := late.get_parent() as CharacterBody2D
-	var late_thrust := late_actor.get_node("DashThrust") as DashThrust
-	var late_start := Vector2(600, -100)
-	late_actor.position = late_start
-	late_thrust.length_per_dash = 1.0
-	start_dash(late_actor, Vector2.RIGHT)
-	late_actor.position = late_start + Vector2.RIGHT * 30.0
-	late_thrust.request_attack()
-	late_actor.position = late_start + Vector2.RIGHT * dash_travel
-	late_thrust.visual.advance_active(0.0)
-	check(is_equal_approx(late_thrust.visual.back_reach(), dash_travel),
-		"a late press still anchors the band at the dash origin")
-	late_thrust.finish()
-	late_actor.is_dashing = false
-	late.get_parent().queue_free()
-	await process_frame
-
-	attack.get_parent().queue_free()
-	await process_frame
-
-
-func _test_blocked_thrust() -> void:
-	# 顶墙冲刺没有实际位移，即使调高 length_per_dash，也不应绘制拖尾。
-	var attack := fresh_combat()
-	var actor := attack.get_parent() as CharacterBody2D
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	thrust.length_per_dash = 1.6
-	start_dash(actor, Vector2.RIGHT)
-	thrust.request_attack()
-	var beam := thrust.visual
-	beam.advance_active(0.05)
-	check(is_zero_approx(beam.band_span()),
-		"a dash with no travel collapses the band")
-	check(not beam.is_band_visible(),
-		"a dash with no travel draws nothing, whatever length_per_dash says")
-	thrust.finish()
-	actor.is_dashing = false
-	attack.get_parent().queue_free()
-	await process_frame
-
-
-func _test_thrust() -> void:
-	var attack := fresh_combat()
-	var actor := attack.get_parent() as CharacterBody2D
-	# 站在假人右侧，向左突刺穿过目标。
-	actor.position = Vector2(-60, 0)
-	actor.get_node("Sprite").flip_h = true
-	var charge_before: float = actor.dash_capacity * 0.5
-	actor.dash_time_left = charge_before
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	var before_hits := hits
-	start_dash(actor, Vector2.LEFT)
-	thrust.request_attack()
-	check(thrust.active, "thrust fires on the dash")
-	var beam := thrust.visual
-	check(is_instance_valid(beam) and beam.get_parent() == world, "beam is added to the world, not the actor")
-	check(is_zero_approx(beam.band_span()), "beam starts at zero length before movement")
-	check(beam.width >= 20.0, "beam is visibly wider than a basic slash")
-	check(beam.get_child_count() == 4,
-		"beam stacks refraction, speed lines, core and particles only")
-	check(thrust.hitbox.get_node("CollisionShape2D").shape.radius >= 12.0,
-		"thrust hitbox matches the beam width")
-
-	# 伤害判定跟随冲刺路径；按冲刺方式移动角色，让胶囊覆盖经过的区域。
-	actor.position = Vector2(-160, 0)
-	thrust._sweep()
-	check(hits == before_hits + 1, "thrust sweep hits the dummy on the dash path")
-	beam.advance_active(0.0)
-	check(thrust.hit_reach < beam.band_span() * 0.5,
-		"hit range stays shorter than the streak")
-	check(is_equal_approx(actor.dash_time_left, charge_before + actor.dash_hit_recovery),
-		"effective thrust hit replenishes dash charge once")
-	check(thrust.last_dash_sequence == actor.dash_sequence, "one thrust per dash")
-	check(not thrust.request_attack(), "the same dash cannot thrust twice")
-
-	# 突刺的判定仍不直接修改冲刺计时与速度。
-	var dash_timer: float = actor.dash_timer
-	var velocity: Vector2 = actor.velocity
-	thrust._physics_process(0.016)
-	check(actor.dash_timer == dash_timer and actor.velocity == velocity,
-		"thrust sweep preserves dash timer and velocity")
-
-	thrust.finish()
-	check(not thrust.active and not thrust.hitbox.active, "thrust ends its hitbox")
-	check(beam.released, "beam detaches and fades after the dash")
-	var frozen := beam.global_position
-	actor.position += Vector2(60, 0)
-	beam.advance_fade(0.05)
-	check(beam.global_position == frozen, "released beam stays where the thrust ended")
-	await create_timer(0.6).timeout
-	check(not is_instance_valid(beam), "beam frees itself after fading")
-	actor.is_dashing = false
-	attack.get_parent().queue_free()
 	await process_frame
 
 
@@ -1081,31 +785,6 @@ func _test_effect_intensity() -> void:
 	await process_frame
 	attack.get_parent().queue_free()
 	await process_frame
-
-	var actor := preload("res://player/player.tscn").instantiate() as CharacterBody2D
-	world.add_child(actor)
-	actor.set_physics_process(false)
-	actor.position = Vector2(600, -100)
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	thrust.effect_intensity = 0.0
-	start_dash(actor, Vector2.RIGHT)
-	thrust.request_attack()
-	check(is_zero_approx(thrust.visual.intensity),
-		"thrust intensity 0 is carried into the beam")
-	check(thrust.active and thrust.hitbox.active,
-		"intensity 0 hides the beam but keeps the hitbox")
-	thrust.finish()
-	await process_frame
-	thrust.effect_intensity = 1.6
-	start_dash(actor, Vector2.RIGHT)
-	thrust.request_attack()
-	check(is_equal_approx(thrust.visual.intensity, 1.6),
-		"thrust intensity above 1 is carried into the beam")
-	thrust.finish()
-	await process_frame
-	actor.queue_free()
-	await process_frame
-
 
 func _blood_count() -> int:
 	var count := 0

@@ -1,15 +1,16 @@
 extends CharacterBody2D
 
 const PARRY_SUCCESS := preload("res://common/parry_success.gd")
+const DamageReaction := preload("res://common/damage_reaction.gd")
+const DAMAGE_FLASH_COLOR := Color(1.5, 0.32, 0.22)
 const STEP_FORWARD_MIN := 1.0
 const STEP_UP_CLEARANCE := 1.0
 const STEP_HEIGHT_EPSILON := 0.05
 const STEP_MIN_HEIGHT := 0.05
 
-## 冲刺实际触发时发出，供攻击控制器决定是否领取攻击并转为突刺。
+## 冲刺实际触发时发出，供攻击控制器取消前摇并记录连段位置。
 signal dash_started(direction: Vector2)
 signal dash_time_changed(remaining: float, capacity: float)
-signal flight_time_changed(remaining: float, capacity: float)
 signal life_lost
 signal died
 
@@ -17,10 +18,16 @@ signal died
 @export_range(0.05, 0.5, 0.01) var parry_window: float = 0.18
 @export_range(0.0, 3.0, 0.05) var parry_cooldown: float = 0.6
 
+@export_group("Damage Feedback")
+@export_range(0.0, 0.5, 0.01, "suffix:s") var damage_flash_duration: float = 0.16
+@export_range(0.0, 12.0, 0.5, "suffix:px") var damage_visual_recoil: float = 4.0
+@export_range(0.0, 8.0, 0.1, "suffix:px") var damage_shake_intensity: float = 2.8
+@export_range(0.0, 0.5, 0.01, "suffix:s") var damage_shake_duration: float = 0.15
+
 # 平台跳跃角色控制器。
 # 所有移动共用 CharacterBody2D 的速度，通过计时器和状态标记协调：
-# 奔跑具有加速度和摩擦力，空中控制略弱。
-# 空格在地面触发跳跃，在空中持续按住会消耗飞行时间向上飞。
+# 地面和空中分别配置加速与松键减速。
+# 空格在地面触发跳跃，提前松开可缩短跳跃。
 # 冲刺沿八方向移动，持续消耗冲刺时间，停冲时缓慢恢复。
 # 贴墙滑落减缓下坠。
 # 调节参数均已导出，可在检查器中调整，也支持运行时调试。
@@ -42,6 +49,16 @@ signal died
 @export_range(0.1, 1.0, 0.05) var move_anim_min_speed_scale: float = 0.45
 @export_range(1.0, 4.0, 0.05) var move_anim_max_speed_scale: float = 2.5
 
+@export_group("Air Control")
+@export_range(0.0, 4000.0, 25.0) var air_acceleration: float = 1900.0
+@export_range(0.0, 4000.0, 25.0) var air_brake: float = 1000.0
+## 空中攻击期间保留的水平操控比例。
+@export_range(0.0, 1.0, 0.05) var air_attack_control: float = 0.6
+## 空中出刀时的下坠重力倍率。上升和后摇沿用正常重力。
+@export_range(0.2, 1.0, 0.05) var air_attack_fall_gravity_scale: float = 0.55
+## 空中出刀时逐渐接近的下坠速度上限。
+@export_range(100.0, 1000.0, 10.0) var air_attack_max_fall_speed: float = 360.0
+
 # 自动上台阶。
 @export_group("Step")
 ## 允许自动跨上的最大台阶高度（像素）；32px 图格半格高为 16px，设为 0 可关闭。
@@ -53,13 +70,6 @@ signal died
 @export_group("Jump")
 @export var jump_velocity: float = -300.0
 @export var jump_cut: float = 0.45
-
-@export_group("Flight")
-## 飞行条满时可持续上飞的秒数。
-@export_range(0.0, 5.0, 0.05) var flight_duration: float = 5
-@export_range(1.0, 500.0, 1.0) var flight_rise_speed: float = 150.0
-## 连续站在地面上时，从空条回满所需的秒数。
-@export_range(0.1, 10.0, 0.05) var flight_refill_time: float = 2.0
 
 # 冲刺：按住方向键瞄准，长按冲刺键可持续突进。
 @export_group("Dash")
@@ -116,8 +126,6 @@ var base_gravity: float = ProjectSettings.get_setting("physics/2d/default_gravit
 # 运行时状态。
 var jump_buffer_timer: float = 0.0
 var _ground_jump_requested := false
-var flight_time_left: float = 0.0
-var _is_flying := false
 var _web_hold_left := 0.0
 var _enemy_impulse_left := 0.0
 var _movement_frame := -1
@@ -126,12 +134,12 @@ var is_dead: bool = false
 var life_count: int = 1
 var lives_left: int = 1
 var _damage_protection_left: float = 0.0
+var _damage_reaction := DamageReaction.new()
 var _parry_time: float = 0.0
 var parry_cooldown_left: float = 0.0
 var riposte_ready: bool = false
 
 # 冲刺与贴墙状态。
-var dash_sequence: int = 0
 ## 仅在发出缓存冲刺的 dash_started 信号期间设为真，用于保留此前挥砍的连段位置。
 var buffered_dash_start: bool = false
 var dash_combo_offset: int = 0
@@ -167,7 +175,6 @@ func _ready():
 	hurtbox.damaged.connect(_on_damaged)
 	hurtbox.parried.connect(_on_parried)
 	_sprite_offset = animated_sprite.position
-	flight_time_left = flight_duration
 	dash_time_left = dash_capacity
 	get_node("/root/InputBuffer").register_actor(self)
 	if juice != null:
@@ -230,11 +237,15 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 		juice.shake(3.0, 0.12)
 
 
-func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> void:
+func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void:
 	if is_dead or _damage_protection_left > 0.0:
 		return
+	var direction := DamageReaction.hit_direction(self, attacker, hurtbox.impact_direction)
+	_damage_reaction.play(animated_sprite, direction, DAMAGE_FLASH_COLOR, damage_flash_duration, damage_visual_recoil)
+	if juice != null:
+		juice.shake(damage_shake_intensity, damage_shake_duration, direction)
 	($BasicAttack as BasicAttack).interrupt_windup()
-	# 只中断普通冲刺和突刺。停时瞬步由 TimeArts 管理，受击时继续完成其施法。
+	# 普通冲刺受击中断，停时瞬步由 TimeArts 管理。
 	_interrupt_dash_on_hit()
 	lives_left = maxi(0, lives_left - 1)
 	life_lost.emit()
@@ -242,7 +253,6 @@ func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> voi
 		# 保留短暂受击保护，同一轮重叠攻击只消耗一条测试生命。
 		_damage_protection_left = 0.2
 		hurtbox.is_invincible = true
-		animated_sprite.self_modulate = Color(1, 0.4, 0.4)
 		return
 	is_dead = true
 	hurtbox.is_invincible = true
@@ -284,8 +294,7 @@ func motion_this_physics_frame() -> Vector2:
 
 
 func _interrupt_dash_on_hit() -> void:
-	var thrust := $DashThrust as DashThrust
-	if not is_dashing and not thrust.active:
+	if not is_dashing:
 		return
 	# 受击立刻停下，不使用正常收招的惯性，也不让预输入自动续冲或补出一刀。
 	is_dashing = false
@@ -294,14 +303,11 @@ func _interrupt_dash_on_hit() -> void:
 	buffered_dash_start = false
 	dash_combo_offset = 0
 	velocity = Vector2.ZERO
-	thrust.finish()
 	$BasicAttack.cancel_attack()
-	get_node("/root/InputBuffer").clear(self)
 
 
 func _disable_after_death() -> void:
 	$BasicAttack.cancel_attack()
-	$DashThrust.finish()
 	get_node("/root/InputBuffer").clear(self)
 	process_mode = Node.PROCESS_MODE_DISABLED
 
@@ -335,7 +341,6 @@ func _physics_process(delta):
 		_damage_protection_left = maxf(0.0, _damage_protection_left - delta)
 		if _damage_protection_left == 0.0:
 			hurtbox.is_invincible = false
-			animated_sprite.self_modulate = Color.WHITE
 	parry_cooldown_left = maxf(0.0, parry_cooldown_left - delta)
 	if _parry_time > 0.0:
 		_parry_time = maxf(0.0, _parry_time - delta)
@@ -353,30 +358,32 @@ func _physics_process(delta):
 		dash_buffer_timer -= delta
 	var ground_jump_pressed := _ground_jump_requested
 	_ground_jump_requested = false
-	jump_buffer_timer = maxf(0.0, jump_buffer_timer - delta) if is_on_floor() else 0.0
+	var was_on_floor := is_on_floor()
+	jump_buffer_timer = maxf(0.0, jump_buffer_timer - delta) if was_on_floor else 0.0
 	var attack := $BasicAttack as BasicAttack
-	_is_flying = false
+	var attack_in_progress := attack.locks_movement()
+	var attack_requested := attack_in_progress or Input.is_action_just_pressed(&"attack")
 	if is_dashing:
-		if is_on_floor() and ground_jump_pressed:
+		if was_on_floor and ground_jump_pressed:
 			jump_buffer_timer = jump_buffer
 	elif _enemy_impulse_left > 0.0:
 		_enemy_impulse_left = maxf(0.0, _enemy_impulse_left - delta)
 		_apply_gravity(delta)
-	elif attack.locks_movement() or Input.is_action_just_pressed(&"attack"):
-		# 锁住主动走动、起跳和飞行，保留空中的重力与外部反冲。
+	elif was_on_floor and attack_requested:
+		# 地面挥砍站定，允许在第一刀按下的同一帧起跳出刀。
 		velocity.x = 0.0
 		is_wall_sliding = false
 		jump_buffer_timer = 0.0
-		_apply_gravity(delta)
+		if ground_jump_pressed and not attack_in_progress:
+			_handle_jump(true)
 		_try_start_dash()
 	else:
-		_apply_gravity(delta)
-		_handle_wall_slide()
+		var air_attack := not was_on_floor and attack_requested
+		_apply_gravity(delta, air_attack and not attack.is_recovering())
+		_handle_wall_slide(air_attack)
 		_handle_jump(ground_jump_pressed)
-		_handle_horizontal(delta)
+		_handle_horizontal(delta, air_attack)
 		_try_start_dash()
-		_apply_flight(delta)
-	var was_on_floor := is_on_floor()
 	var pre_pos := global_position
 	var pre_vel := velocity
 	move_and_slide()
@@ -387,8 +394,6 @@ func _physics_process(delta):
 	_update_animation(was_on_floor)
 	if not is_dashing:
 		_set_dash_time(dash_time_left + delta * dash_recovery_rate)
-	if is_on_floor():
-		_set_flight_time(flight_time_left + delta * flight_duration / flight_refill_time)
 
 
 func _try_stomp(previous_feet: Vector2) -> void:
@@ -425,33 +430,21 @@ func _try_stomp(previous_feet: Vector2) -> void:
 	can_cut_jump = false
 
 
-func _apply_flight(delta: float) -> void:
-	if is_dashing or is_on_floor() or flight_time_left <= 0.0 or not Input.is_action_pressed("jump"):
-		return
-	# 起跳惯性更快时先保留它，等飞行接管上升速度后才取消跳跃截断。
-	if velocity.y >= -flight_rise_speed:
-		velocity.y = -flight_rise_speed
-		can_cut_jump = false
-	_is_flying = not can_cut_jump
-	is_wall_sliding = false
-	_set_flight_time(flight_time_left - delta)
-
-
-func _set_flight_time(seconds: float) -> void:
-	var remaining := clampf(seconds, 0.0, flight_duration)
-	if remaining == flight_time_left:
-		return
-	flight_time_left = remaining
-	flight_time_changed.emit(remaining, flight_duration)
-
-
-func _apply_gravity(delta):
+func _apply_gravity(delta: float, soften_fall: bool = false) -> void:
 	if not is_on_floor():
-		var mult = rise_gravity_mult if velocity.y < 0.0 else fall_gravity_mult
+		var mult := rise_gravity_mult if velocity.y < 0.0 else fall_gravity_mult
+		var fall_limit := max_fall_speed
+		if soften_fall and velocity.y >= 0.0:
+			fall_limit = minf(air_attack_max_fall_speed, max_fall_speed)
+			if velocity.y <= fall_limit:
+				mult *= air_attack_fall_gravity_scale
 		if absf(velocity.y) < apex_speed_threshold:
 			mult *= apex_gravity_mult
-		velocity.y += base_gravity * mult * delta
-		velocity.y = min(velocity.y, max_fall_speed)
+		var gravity_step := base_gravity * mult * delta
+		if soften_fall and velocity.y > fall_limit:
+			velocity.y = move_toward(velocity.y, fall_limit, gravity_step)
+		else:
+			velocity.y = minf(velocity.y + gravity_step, fall_limit)
 
 
 func _handle_jump(ground_jump_pressed: bool) -> void:
@@ -473,7 +466,7 @@ func _handle_jump(ground_jump_pressed: bool) -> void:
 
 
 # 空中贴墙并持续朝墙输入时减速下滑。
-func _handle_wall_slide():
+func _handle_wall_slide(keep_facing: bool = false) -> void:
 	is_wall_sliding = false
 	if is_on_floor() or not is_on_wall_only() or velocity.y <= 0.0:
 		return
@@ -483,7 +476,8 @@ func _handle_wall_slide():
 	if direction != 0.0 and signf(direction) == -signf(wall_normal.x):
 		velocity.y = minf(velocity.y, wall_slide_speed)
 		is_wall_sliding = true
-		animated_sprite.flip_h = wall_normal.x < 0.0
+		if not keep_facing:
+			animated_sprite.flip_h = wall_normal.x < 0.0
 
 
 func _tick_dash(delta):
@@ -542,13 +536,6 @@ func _get_dash_direction() -> Vector2:
 	return direction.normalized()
 
 
-# 返回当前冲刺已运行的时间；非冲刺时返回无穷大，便于直接判断是否处于起步窗口。
-func dash_elapsed() -> float:
-	if not is_dashing:
-		return INF
-	return dash_duration - dash_timer
-
-
 # 判断冲刺当前是否能立即执行。挥砍末尾的预输入要等收招后执行。
 func _can_dash() -> bool:
 	if is_dead or is_dashing or dash_time_left <= 0.000001 \
@@ -595,7 +582,6 @@ func _try_start_dash():
 			dash_dir = Vector2(1.0 if animated_sprite.flip_h else -1.0, 0.0)
 	# 预输入和实时输入共用归一化，地面方向修正后也保持相同总速度。
 	dash_dir = dash_dir.normalized()
-	dash_sequence += 1
 	is_dashing = true
 	is_wall_sliding = false
 	can_cut_jump = false   # 此后冲刺接管竖向速度。
@@ -605,25 +591,25 @@ func _try_start_dash():
 		animated_sprite.flip_h = dash_dir.x > 0.0
 	dash_started.emit(dash_dir)
 	buffered_dash_start = false
-	# 冲刺尾流：所有冲刺均保留空气波环；喷气粒子和垂直短线仅用于普通冲刺，因为突刺刀光已覆盖该区域。
 	var jet := get_node_or_null("DashJet") as DashJet
 	if jet != null:
-		var thrust := get_node_or_null("DashThrust") as DashThrust
-		jet.fire(dash_dir, thrust == null or not thrust.active)
+		jet.fire(dash_dir)
 	# 冲刺冲击反馈：轻顿帧配合沿冲刺轴的镜头位移，强调移动方向。
 	if juice != null:
 		juice.hitstop(dash_hitstop)
 		juice.shake(dash_shake_intensity, dash_shake_duration, dash_dir)
 
 
-func _handle_horizontal(delta):
-	var direction = Input.get_axis("move_left", "move_right")
-	if direction != 0.0:
-		var accel = acceleration if is_on_floor() else acceleration * 0.7
-		velocity.x = move_toward(velocity.x, direction * speed, accel * delta)
+func _handle_horizontal(delta: float, air_attack: bool = false) -> void:
+	var direction := Input.get_axis("move_left", "move_right")
+	var rate := acceleration if is_on_floor() else air_acceleration
+	if is_zero_approx(direction):
+		rate = friction if is_on_floor() else air_brake
+	if air_attack:
+		rate *= air_attack_control
+	velocity.x = move_toward(velocity.x, direction * speed, rate * delta)
+	if not air_attack and not is_zero_approx(direction):
 		animated_sprite.flip_h = direction > 0.0
-	else:
-		velocity.x = move_toward(velocity.x, 0.0, friction * delta)
 
 
 func _has_blocking_horizontal_collision(move_dir_x: float) -> bool:
@@ -830,9 +816,7 @@ func _select_steady_animation() -> void:
 	if animation_player == null:
 		return
 	if not is_on_floor():
-		if _is_flying:
-			_play_anim(&"idle")
-		elif velocity.y < -apex_speed_threshold * 0.35:
+		if velocity.y < -apex_speed_threshold * 0.35:
 			if not _play_anim(&"jump_rise"):
 				_play_anim(&"idle")
 		else:
@@ -879,10 +863,6 @@ func _update_animation(was_on_floor: bool = true) -> void:
 	var moving := absf(velocity.x) > 10.0
 
 	if not on_floor:
-		if _is_flying:
-			_was_rising_airborne = false
-			_select_steady_animation()
-			return
 		var rise_thresh := -apex_speed_threshold * 0.35
 		if was_on_floor:
 			if velocity.y < 0.0:

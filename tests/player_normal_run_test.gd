@@ -173,15 +173,9 @@ func _run() -> void:
 		player.velocity = Vector2.ZERO
 		await _physics_steps(2)
 
-		# Trigger full jump cycle (hold jump briefly so it reaches rising loop cleanly) and land back onto floor.
+		# Holding Space through the entire jump still allows the player to land.
 		var jump_seq: Array[StringName] = []
 		_send_key_action(&"jump", KEY_SPACE, true)
-		for _i in range(15):
-			await physics_frame
-			var cur := anim_player.current_animation
-			if jump_seq.is_empty() or jump_seq[-1] != cur:
-				jump_seq.append(cur)
-		_send_key_action(&"jump", KEY_SPACE, false)
 		for _i in range(85):
 			await physics_frame
 			var cur := anim_player.current_animation
@@ -189,11 +183,12 @@ func _run() -> void:
 				jump_seq.append(cur)
 			if player.is_on_floor() and cur == &"idle" and jump_seq.has(&"jump_land"):
 				break
-		check(jump_seq.has(&"jump_start") and jump_seq.has(&"jump_rise") and jump_seq.has(&"jump_apex")
+		_send_key_action(&"jump", KEY_SPACE, false)
+		check(player.is_on_floor() and jump_seq.has(&"jump_start") and jump_seq.has(&"jump_rise") and jump_seq.has(&"jump_apex")
 			and jump_seq.has(&"jump_fall") and jump_seq.has(&"jump_land") and jump_seq[-1] == &"idle",
-			"Full jump executes jump_start -> jump_rise -> jump_apex -> jump_fall -> jump_land -> idle (seq=%s)" % [jump_seq])
+			"Holding Space allows a full jump and landing animation cycle (seq=%s)" % [jump_seq])
 
-		# Press Space again during a fall to verify the flight pose and control separately from takeoff.
+		# Re-pressing Space during the fall neither reverses it nor restarts takeoff.
 		_send_key_action(&"jump", KEY_SPACE, true)
 		await _physics_steps(10)
 		_send_key_action(&"jump", KEY_SPACE, false)
@@ -202,24 +197,21 @@ func _run() -> void:
 			if not player.is_on_floor() and anim_player.current_animation == &"jump_fall":
 				break
 		check(not player.is_on_floor() and anim_player.current_animation == &"jump_fall",
-			"Re-pressing Space for flight starts from the airborne falling pose")
-		var flight_origin_y := player.global_position.y
-		var fuel_before_flight: float = player.flight_time_left
+			"The second Space press starts from the airborne falling pose")
+		var fall_origin_y := player.global_position.y
 		_send_key_action(&"jump", KEY_SPACE, true)
-		var held_flight_pose := true
-		for _i in range(12):
-			await physics_frame
-			held_flight_pose = held_flight_pose and anim_player.current_animation == &"idle"
-		_send_key_action(&"jump", KEY_SPACE, false)
-		check(held_flight_pose and not player.is_on_floor() and player.global_position.y < flight_origin_y
-			and player.flight_time_left < fuel_before_flight,
-			"Airborne Space spends flight time and rises in the idle pose without a jump animation")
+		await _physics_steps(3)
+		check(player.global_position.y > fall_origin_y and player.velocity.y >= 0.0
+			and (anim_player.current_animation == &"jump_fall" or player.is_on_floor()),
+			"Holding Space after a midair press leaves the player falling or landed")
 		for _i in range(90):
 			await physics_frame
 			if player.is_on_floor() and anim_player.current_animation == &"idle":
 				break
+		await _physics_steps(3)
 		check(player.is_on_floor() and anim_player.current_animation == &"idle",
-			"Releasing flight allows normal landing and returns to idle")
+			"Holding Space after a midair press allows landing without an automatic jump")
+		_send_key_action(&"jump", KEY_SPACE, false)
 
 		# Verify normal attacks alternate between the two clips and recover to idle.
 		var basic_attack := player.get_node_or_null("BasicAttack") as BasicAttack

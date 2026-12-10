@@ -21,7 +21,6 @@ func run() -> void:
 	actor.position = Vector2(0, -1500)
 	var attack := actor.get_node("BasicAttack") as BasicAttack
 	attack.set_physics_process(false)
-	actor.get_node("DashThrust").set_physics_process(false)
 	for x in [-1, 0, 1]:
 		for y in [-1, 0, 1]:
 			if x == 0 and y == 0:
@@ -39,12 +38,10 @@ func run() -> void:
 			check(actor.is_dashing and actor.dash_dir.is_equal_approx(expected), "实际冲刺使用归一化方向")
 			actor._tick_dash(0.01)
 			check(is_equal_approx(actor.velocity.length(), actor.dash_speed), "斜向总速度与轴向相同")
-			if x != 0 and y != 0:
-				actor.get_node("DashThrust").last_dash_sequence = -1
-				attack.request_attack()
-				var thrust := actor.get_node("DashThrust")
-				check(thrust.active and thrust.direction.is_equal_approx(expected), "突刺沿斜向冲刺方向释放")
-				thrust.finish()
+			attack.request_attack()
+			attack.advance_combat(0.01)
+			check(actor.is_dashing and not attack.is_attacking, "按攻击不影响冲刺或生成攻击")
+			attack.cancel_attack()
 	actor.is_dashing = false
 	attack.cancel_attack()
 	release_keys()

@@ -146,12 +146,13 @@ func take_damage(data: AttackData, attacker: Node2D) -> void:
 		if direction.is_zero_approx():
 			direction = attacker.global_position.direction_to(global_position)
 		attacker.apply_enemy_impulse(-direction.normalized() * 465.0)
+	show_hit_reaction(attacker, true)
 	hit_received.emit(data, attacker)
 	die()
 
 
 func on_stomped() -> float:
-	die()
+	super.on_stomped()
 	return 2.0 if kind == Kind.BUBBLE else 1.0
 
 

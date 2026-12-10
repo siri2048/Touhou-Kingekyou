@@ -22,13 +22,10 @@ func run() -> void:
 	actor.position = Vector2(0, -2000)
 	actor.set_physics_process(false)
 	var attack := actor.get_node("BasicAttack") as BasicAttack
-	var thrust := actor.get_node("DashThrust") as DashThrust
 	attack.set_physics_process(false)
 	attack.attack_windup = 0.0
 	attack.attack_recovery = 0.0
-	thrust.set_physics_process(false)
 	attack.effect_intensity = 0.0
-	thrust.effect_intensity = 0.0
 	actor.dash_duration = 0.14
 	var starts: Array[int] = []
 	attack.attack_started.connect(func(step: int): starts.append(step))
@@ -61,7 +58,7 @@ func run() -> void:
 	check(not attack.is_attacking and starts == [1], "queued attack cannot skip ahead of dash")
 	actor.dash_time_left = actor.dash_capacity
 	actor._try_start_dash()
-	check(actor.is_dashing and not thrust.active, "buffered dash is a plain dash")
+	check(actor.is_dashing and not attack.is_attacking, "buffered dash starts without an attack")
 	check(actor.dash_combo_offset == 1 and inputs.peek(actor).action == &"attack",
 		"dash consumes only itself and retains attack offset")
 	inputs.tick(actor, actor.dash_capacity)
@@ -107,12 +104,12 @@ func run() -> void:
 	actor._try_start_dash()
 	check(not actor.is_dashing, "expired input cannot trigger a delayed dash")
 	attack.cancel_attack()
-	# 保留同帧输入与起步阶段转为突刺的原有行为。
+	# 冲刺取消尚在缓冲中的攻击。
 	attack.request_attack()
 	actor.dash_buffer_timer = 0.001
 	actor._try_start_dash()
-	check(thrust.active, "opening attack-dash still converts to thrust")
-	thrust.finish()
+	check(actor.is_dashing and not attack.has_pending_attack() and not attack.is_attacking,
+		"a dash preempts a buffered attack without dealing damage")
 	actor.is_dashing = false
 	attack.cancel_attack()
 	attack._start_attack(1)
@@ -125,7 +122,7 @@ func run() -> void:
 	actor._try_start_dash()
 	actor._tick_dash(0.15)
 	attack.advance_combat(0.001)
-	check(attack.current_step == 2 and not thrust.active, "hitstop sequence also preserves combo offset")
+	check(attack.current_step == 2 and attack.is_attacking, "hitstop sequence also preserves combo offset")
 	attack.cancel_attack()
 	# 通过实际 Juice 信号验证输入分发，而非直接调用路由方法。
 	attack._start_attack(1)

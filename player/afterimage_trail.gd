@@ -1,7 +1,7 @@
 class_name AfterimageTrail
 extends Node2D
 
-# 冲刺期间每隔 interval 秒生成一份当前姿态的残影，普通冲刺和冲刺攻击共用这套拖尾。
+# 冲刺期间每隔 interval 秒生成一份当前姿态的残影。
 # 每份残影都是独立的 Sprite2D，直接复制生成瞬间的实际绘制位置与当前帧，
 # 不使用预测或插值，避免残影偏离角色。
 

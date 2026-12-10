@@ -4,7 +4,6 @@ var checks := 0
 var failures := 0
 var actor: CharacterBody2D
 var enemy: EnemyBase
-var thrust: DashThrust
 var inputs: Node
 
 
@@ -19,9 +18,8 @@ func check(value: bool, label: String) -> void:
 		push_error(label)
 
 
-func start_dash(direction: Vector2, with_thrust: bool = false) -> void:
+func start_dash(direction: Vector2) -> void:
 	actor.get_node("BasicAttack").cancel_attack()
-	thrust.finish()
 	actor.hurtbox.is_invincible = false
 	actor.hurtbox.is_parrying = false
 	actor._damage_protection_left = 0.0
@@ -32,8 +30,6 @@ func start_dash(direction: Vector2, with_thrust: bool = false) -> void:
 	actor._try_start_dash()
 	check(actor.is_dashing, "dash starts before testing a hit")
 	actor.velocity = direction * actor.dash_speed
-	if with_thrust:
-		check(thrust.request_attack() and thrust.hitbox.active, "dash attack is active before the hit")
 
 
 func _run() -> void:
@@ -47,8 +43,6 @@ func _run() -> void:
 	actor.life_count = 10
 	actor.lives_left = 10
 	actor.get_node("BasicAttack").set_physics_process(false)
-	thrust = actor.get_node("DashThrust") as DashThrust
-	thrust.set_physics_process(false)
 	inputs = root.get_node("InputBuffer")
 	enemy = load("res://enemies/enemy_melee.tscn").instantiate() as EnemyBase
 	enemy.position = actor.position + Vector2(-40, 0)
@@ -83,24 +77,22 @@ func _run() -> void:
 	Input.action_release(&"dash")
 	await process_frame
 
-	# 四向突刺都要立刻关闭判定与预输入，不会在下一帧补出攻击。
+	# 四向冲刺受击时都要清理预输入，避免在下一帧补出攻击。
 	for direction in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		enemy.position = actor.position + Vector2(300, 0)
 		await physics_frame
 		await physics_frame
-		start_dash(direction, true)
+		start_dash(direction)
 		inputs.enqueue(actor, &"attack", 0.2, {"direction": direction})
 		actor.dash_buffer_timer = 0.1
 		actor.hurtbox.receive_hit(AttackData.new(), enemy, actor.hurtbox.global_position)
 		check(not actor.is_dashing and actor.velocity == Vector2.ZERO, "damage stops dash direction %s" % direction)
-		check(not thrust.active and not thrust.hitbox.active and thrust.visual.released,
-			"damage immediately ends thrust damage and releases its visual")
 		check(inputs.peek(actor).is_empty() and actor.dash_buffer_timer == 0.0,
 			"interruption clears queued followup attacks and dashes")
 		actor.get_node("BasicAttack").advance_combat(0.01)
-		check(not actor.get_node("BasicAttack").is_attacking, "interrupted thrust cannot produce a buffered followup slash")
+		check(not actor.get_node("BasicAttack").is_attacking, "interrupted dash cannot produce a buffered followup slash")
 
-	# 正面双方同时出刀仍应互相命中，不能因为清掉突刺而吞掉已结算的反击。
+	# 正面冲向敌人时仍会受到攻击，冲刺本身没有伤害。
 	enemy.position = actor.position + Vector2(40, 0)
 	enemy.weapon.position.x = -weapon_half_extent
 	enemy.weapon.attack_direction = Vector2.LEFT
@@ -110,11 +102,10 @@ func _run() -> void:
 	lives = actor.lives_left
 	var enemy_lives: int = enemy.lives_left
 	enemy.weapon.activate()
-	thrust.request_attack()
-	check(actor.lives_left == lives - 1 and enemy.lives_left == enemy_lives - 1,
-		"simultaneous enemy attack and thrust still damage both participants")
-	check(not actor.is_dashing and not thrust.active and not thrust.hitbox.active,
-		"a simultaneous hit also interrupts the surviving player's dash")
+	actor.get_node("BasicAttack").request_attack(Vector2.RIGHT)
+	enemy.weapon._physics_process(0.0)
+	check(actor.lives_left == lives - 1 and enemy.lives_left == enemy_lives and not actor.is_dashing,
+		"an attack input during dash leaves the enemy unharmed and does not prevent interruption")
 	enemy.weapon.deactivate()
 
 	# 同样的敌人判定打中瞬步前摇时会扣命，但瞬步在存活时继续执行。
@@ -135,23 +126,23 @@ func _run() -> void:
 	check(actor.global_position.x > origin.x + 10.0 and arts.step_cast_left == 0.0,
 		"Time Step still displaces the player after a nonfatal hit")
 
-	start_dash(Vector2.RIGHT, true)
+	start_dash(Vector2.RIGHT)
 	actor._start_parry()
 	lives = actor.lives_left
 	actor.hurtbox.receive_hit(AttackData.new(), enemy, actor.hurtbox.global_position)
-	check(actor.lives_left == lives and actor.is_dashing and thrust.active,
+	check(actor.lives_left == lives and actor.is_dashing,
 		"successful parry does not count as damage or interrupt dash")
 	actor.hurtbox.is_parrying = false
 	actor.hurtbox.is_invincible = true
 	actor.hurtbox.receive_hit(AttackData.new(), enemy, actor.hurtbox.global_position)
-	check(actor.lives_left == lives and actor.is_dashing and thrust.active,
+	check(actor.lives_left == lives and actor.is_dashing,
 		"an ignored hit during invulnerability does not interrupt dash")
 
-	# 致命命中也必须在延后死亡清理之前关闭突刺，避免本帧残留伤害。
+	# 致命命中也要立即停止冲刺。
 	actor.hurtbox.is_invincible = false
 	actor.lives_left = 1
 	actor.hurtbox.receive_hit(AttackData.new(), enemy, actor.hurtbox.global_position)
-	check(actor.is_dead and not actor.is_dashing and not thrust.active and not thrust.hitbox.active,
-		"fatal damage stops dash and thrust immediately")
+	check(actor.is_dead and not actor.is_dashing and actor.velocity == Vector2.ZERO,
+		"fatal damage stops dash immediately")
 	print("DASH INTERRUPT: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

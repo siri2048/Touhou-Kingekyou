@@ -5,7 +5,6 @@
 [ext_resource type="Shader" uid="uid://d1ad0qm2k4eqq" path="res://player/pixel_outline.gdshader" id="2_outline_shader"]
 [ext_resource type="PackedScene" uid="uid://p02wx445grno" path="res://player/basic_attack.tscn" id="3_attack"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="4_hurtbox"]
-[ext_resource type="PackedScene" uid="uid://b2kv51gjxh2yd" path="res://player/dash_thrust.tscn" id="5_thrust"]
 [ext_resource type="Script" uid="uid://lp46astk1l0i" path="res://player/afterimage_trail.gd" id="6_trail"]
 [ext_resource type="Script" uid="uid://brhi2o2rthuwc" path="res://player/dash_jet.gd" id="7_jet"]
 [ext_resource type="Script" uid="uid://vavwlestqk5u" path="res://player/time_arts.gd" id="8_time"]
@@ -16,6 +15,7 @@
 size = Vector2(16, 56)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_pixel_outline"]
+resource_local_to_scene = true
 shader = ExtResource("2_outline_shader")
 shader_parameter/outline_enabled = true
 shader_parameter/outline_color = Color(0.06, 0.055, 0.09, 1)
@@ -32,7 +32,6 @@ speed = 250.0
 acceleration = 1500.0
 friction = 2000.0
 jump_velocity = -400.0
-flight_rise_speed = 200.0
 dash_speed = 1000.0
 dash_end_speed_mult = 0.3
 rise_gravity_mult = 1.1
@@ -81,8 +80,6 @@ script = ExtResource("4_hurtbox")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=688239926]
 shape = SubResource("RectangleShape2D_g4v7s")
-
-[node name="DashThrust" parent="." unique_id=12739242 instance=ExtResource("5_thrust")]
 
 [node name="AfterimageTrail" type="Node2D" parent="." unique_id=432355968]
 script = ExtResource("6_trail")
