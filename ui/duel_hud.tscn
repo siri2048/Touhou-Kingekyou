@@ -19,72 +19,6 @@ process_mode = 3
 layer = 2
 script = ExtResource("1_hud")
 
-[node name="Controls" type="Label" parent="."]
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -232.0
-offset_top = 26.0
-offset_right = -24.0
-theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
-theme_override_font_sizes/font_size = 16
-text = "J 攻击    I 完美女仆"
-
-[node name="LifeStatus" type="Label" parent="."]
-offset_left = 24.0
-offset_top = 146.0
-offset_right = 232.0
-theme_override_colors/font_color = Color(1, 0.66, 0.66, 1)
-theme_override_font_sizes/font_size = 17
-text = "生命  1 / 1"
-
-[node name="ParryStatus" type="Label" parent="."]
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -232.0
-offset_top = 56.0
-offset_right = -24.0
-theme_override_font_sizes/font_size = 15
-text = "弹反就绪"
-
-[node name="RiposteStatus" type="Label" parent="."]
-visible = false
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -232.0
-offset_top = 84.0
-offset_right = -24.0
-theme_override_font_sizes/font_size = 17
-theme_override_colors/font_color = Color(1, 0.83, 0.35, 1)
-text = "J 强化反击"
-
-[node name="TimeArts" type="VBoxContainer" parent="."]
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -232.0
-offset_top = 131.0
-offset_right = -24.0
-mouse_filter = 2
-theme_override_constants/separation = 9
-
-[node name="EnergyLabel" type="Label" parent="TimeArts"]
-theme_override_colors/font_color = Color(0.62, 0.83, 1, 1)
-text = "时能"
-
-[node name="EnergyBar" type="ProgressBar" parent="TimeArts"]
-custom_minimum_size = Vector2(0, 8)
-mouse_filter = 2
-show_percentage = false
-modulate = Color(0.62, 0.83, 1, 1)
-
-[node name="Knife" type="Label" parent="TimeArts"]
-text = "E  离剑之见"
-
-[node name="Step" type="Label" parent="TimeArts"]
-text = "Q  停时瞬步"
-
-[node name="Field" type="Label" parent="TimeArts"]
-text = "F  个人空间"
-
 [node name="Result" type="Control" parent="."]
 visible = false
 anchors_preset = 15
@@ -132,3 +66,6 @@ theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
 theme_override_font_sizes/font_size = 19
 text = "按 R 键重新开始"
 horizontal_alignment = 1
+
+[node name="LifeFlight" type="Control" parent="."]
+mouse_filter = 2
