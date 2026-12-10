@@ -120,6 +120,7 @@ func _kedama_spawn(slot: int, body: CollisionShape2D) -> Variant:
 
 func _on_opponent_died() -> void:
 	_player.time_arts.gain_energy(_player.time_arts.kill_reward)
+	_duel_hud.record_defeat()
 	enemies_remaining -= 1
 	_opponent_defeated = enemies_remaining == 0
 	_queue_result()

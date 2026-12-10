@@ -206,6 +206,29 @@ def parse_args() -> argparse.Namespace:
         default=0.0,
         help="Outward upper-arm abduction offset in degrees applied to the target pose in --blend-to-fbx.",
     )
+    parser.add_argument(
+        "--hide-knives",
+        action="store_true",
+        help="Hide hand-held knife meshes (飞刀*) during rendering without modifying the .blend file.",
+    )
+    parser.add_argument(
+        "--torso-pitch-deg",
+        type=float,
+        default=0.0,
+        help="Forward torso pitch offset in degrees (positive tilts upper body forward) to fix backward lean.",
+    )
+    parser.add_argument(
+        "--blend-from-torso-pitch-deg",
+        type=float,
+        default=0.0,
+        help="Forward torso pitch offset in degrees applied to the source pose in --blend-to-fbx.",
+    )
+    parser.add_argument(
+        "--blend-to-torso-pitch-deg",
+        type=float,
+        default=0.0,
+        help="Forward torso pitch offset in degrees applied to the target pose in --blend-to-fbx.",
+    )
     return parser.parse_args(argv)
 
 
@@ -945,6 +968,23 @@ def apply_arm_abduction(dst_arm: bpy.types.Object, deg_abd: float) -> None:
     bpy.context.view_layer.update()
 
 
+def apply_torso_pitch(dst_arm: bpy.types.Object, deg_fwd: float) -> None:
+    """Tilt upper torso forward around world +X (positive rotates +Z toward -Y forward)."""
+    if abs(deg_fwd) <= 1e-4:
+        return
+    pb = dst_arm.pose.bones.get("上半身")
+    if pb is None:
+        return
+    arm_w = dst_arm.matrix_world.to_3x3().normalized()
+    q_world = Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(deg_fwd)).to_matrix()
+    r_cur_pose = (arm_w @ pb.matrix.to_3x3()).normalized()
+    r_cur_basis = pb.matrix_basis.to_3x3().normalized()
+    r_no_basis = r_cur_pose @ r_cur_basis.inverted()
+    pb.rotation_mode = "QUATERNION"
+    pb.rotation_quaternion = (r_no_basis.inverted() @ (q_world @ r_cur_pose)).to_quaternion()
+    bpy.context.view_layer.update()
+
+
 def apply_retargeted_frame(
     scene: bpy.types.Scene,
     dst_arm: bpy.types.Object,
@@ -952,6 +992,7 @@ def apply_retargeted_frame(
     frame: float,
     max_hip_z: float | None = None,
     arm_abduction_deg: float = 0.0,
+    torso_pitch_deg: float = 0.0,
 ) -> None:
     fbx_arm = retarget_ctx["fbx_arm"]
     groove_name = retarget_ctx["groove_name"]
@@ -995,6 +1036,7 @@ def apply_retargeted_frame(
         dst_pb.rotation_quaternion = (r_no_basis.inverted() @ r_dst_target).to_quaternion()
         bpy.context.view_layer.update()
 
+    apply_torso_pitch(dst_arm, torso_pitch_deg)
     apply_arm_abduction(dst_arm, arm_abduction_deg)
     apply_skirt_bone_follow(dst_arm)
 
@@ -1006,6 +1048,7 @@ def capture_retargeted_pose(
     frame: float,
     max_hip_z: float | None = None,
     arm_abduction_deg: float = 0.0,
+    torso_pitch_deg: float = 0.0,
 ) -> dict:
     """Apply retargeted pose at frame and snapshot pelvis location and mapped bone rotations."""
     apply_retargeted_frame(
@@ -1015,6 +1058,7 @@ def capture_retargeted_pose(
         frame,
         max_hip_z=max_hip_z,
         arm_abduction_deg=arm_abduction_deg,
+        torso_pitch_deg=torso_pitch_deg,
     )
     groove_name = retarget_ctx["groove_name"]
     groove_loc = (
@@ -1155,6 +1199,14 @@ def main() -> None:
     )
 
     dst_arm = find_primary_armature(scene)
+    if args.hide_knives:
+        hidden_knives = 0
+        for obj in scene.objects:
+            if obj.type == "MESH" and ("飞刀" in obj.name or "knife" in obj.name.lower()):
+                obj.hide_render = True
+                obj.hide_viewport = True
+                hidden_knives += 1
+        print(f"HIDDEN KNIFE MESHES: {hidden_knives}")
     if dst_arm is not None and not args.unlock_hair:
         locked_count = lock_hair_constraints(dst_arm)
         print(f"LOCKED HAIR/TIE CONSTRAINTS: {locked_count}")
@@ -1213,6 +1265,7 @@ def main() -> None:
             args.blend_from_frame,
             max_hip_z=args.max_hip_z,
             arm_abduction_deg=args.blend_from_arm_abduction_deg,
+            torso_pitch_deg=args.blend_from_torso_pitch_deg,
         )
         pose_b = capture_retargeted_pose(
             scene,
@@ -1221,6 +1274,7 @@ def main() -> None:
             args.blend_to_frame,
             max_hip_z=args.max_hip_z,
             arm_abduction_deg=args.blend_to_arm_abduction_deg,
+            torso_pitch_deg=args.blend_to_torso_pitch_deg,
         )
         n_blend = max(1, args.blend_frames)
         for bi in range(n_blend):
@@ -1270,6 +1324,7 @@ def main() -> None:
                     frame,
                     max_hip_z=args.max_hip_z,
                     arm_abduction_deg=args.arm_abduction_deg,
+                    torso_pitch_deg=args.torso_pitch_deg,
                 )
                 if not args.unlock_hair:
                     for pb in dst_arm.pose.bones:

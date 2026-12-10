@@ -44,14 +44,17 @@ apex_speed_threshold = 65.0
 position = Vector2(0, -28)
 shape = SubResource("RectangleShape2D_g4v7s")
 
+[node name="LifeHudAnchor" type="Marker2D" parent="."]
+position = Vector2(0, -68)
+
 [node name="Sprite" type="Sprite2D" parent="." unique_id=1141130910]
 texture_filter = 1
 material = SubResource("ShaderMaterial_pixel_outline")
 position = Vector2(0, -45)
-offset = Vector2(0, 14)
+offset = Vector2(0.5, 14)
 texture = ExtResource("1_sakuya_canvas")
 region_enabled = true
-region_rect = Rect2(0, 0, 34, 66)
+region_rect = Rect2(0, 0, 31, 66)
 
 [node name="BloomControl" type="Node" parent="Sprite"]
 script = ExtResource("10_bloom_control")

@@ -10,6 +10,7 @@ const STEP_MIN_HEIGHT := 0.05
 signal dash_started(direction: Vector2)
 signal dash_time_changed(remaining: float, capacity: float)
 signal flight_time_changed(remaining: float, capacity: float)
+signal life_lost
 signal died
 
 @export_group("Defense")
@@ -216,6 +217,7 @@ func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> voi
 	# 只中断普通冲刺和突刺。停时瞬步由 TimeArts 管理，受击时继续完成其施法。
 	_interrupt_dash_on_hit()
 	lives_left = maxi(0, lives_left - 1)
+	life_lost.emit()
 	if lives_left > 0:
 		# 保留短暂受击保护，同一轮重叠攻击只消耗一条测试生命。
 		_damage_protection_left = 0.2

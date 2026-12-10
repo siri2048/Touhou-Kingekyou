@@ -1,32 +1,58 @@
 extends CanvasLayer
 
+const HEART_TEXTURE := preload("res://ui/heart.svg")
+const SCORE_PATH := "user://high_score.cfg"
+const LIFE_FOLLOW_SECONDS := 1.0
+const LIFE_RETURN_SECONDS := 0.45
+
 @onready var _result: Control = $Result
 @onready var _title: Label = $Result/Center/Card/Copy/Title
-@onready var _parry_status: Label = $ParryStatus
-@onready var _riposte_status: Label = $RiposteStatus
-@onready var _life_status: Label = $LifeStatus
+@onready var _life_flight: Control = $LifeFlight
 @onready var _player: CharacterBody2D = get_tree().get_first_node_in_group(&"player")
-@onready var _energy_label: Label = $TimeArts/EnergyLabel
-@onready var _energy_bar: ProgressBar = $TimeArts/EnergyBar
-@onready var _knife_label: Label = $TimeArts/Knife
-@onready var _step_label: Label = $TimeArts/Step
-@onready var _field_label: Label = $TimeArts/Field
+@onready var _keys: VBoxContainer = $"../ScreenLayout/Columns/LeftHUD/Keys"
+@onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
+@onready var _parry_status: Label = _keys.get_node("Combat/ParryStatus")
+@onready var _riposte_status: Label = _keys.get_node("Combat/RiposteStatus")
+@onready var _knife_label: Label = _keys.get_node("Skills/Knife")
+@onready var _step_label: Label = _keys.get_node("Skills/Step")
+@onready var _field_label: Label = _keys.get_node("Skills/Field")
+@onready var _score_label: Label = _stats.get_node("Scores/Score")
+@onready var _high_score_label: Label = _stats.get_node("Scores/HighScore")
+@onready var _life_slot: MarginContainer = _stats.get_node("Life/StatusSlot")
+@onready var _life_status: Label = _life_slot.get_node("LifeStatus")
+@onready var _hearts: HFlowContainer = _stats.get_node("Life/Hearts")
+@onready var _life_anchor: Marker2D = _player.get_node("LifeHudAnchor") if is_instance_valid(_player) else null
+@onready var _energy_label: Label = _stats.get_node("Meters/TimeEnergy/EnergyLabel")
+@onready var _clocks: Control = _stats.get_node("Meters/TimeEnergy/Clocks")
 
+var _score := 0
+var _high_score := 0
+var _score_config := ConfigFile.new()
 var _restart_requested := false
+var _life_flight_elapsed := -1.0
+var _life_return_start := Vector2.ZERO
 
 
-func _process(_delta: float) -> void:
+func _ready() -> void:
+	if is_instance_valid(_player):
+		_player.life_lost.connect(_on_life_lost)
+	if _score_config.load(SCORE_PATH) == OK:
+		_high_score = maxi(int(_score_config.get_value("score", "best", 0)), 0)
+	_high_score_label.text = "最高得分：%d" % _high_score
+
+
+func _process(delta: float) -> void:
+	_advance_life_flight(delta)
 	if not is_instance_valid(_player):
 		return
-	_life_status.text = "生命  %d / %d" % [_player.lives_left, _player.life_count]
+	_update_life(_player.lives_left, _player.life_count)
 	var remaining: float = _player.parry_cooldown_left
 	_parry_status.text = "弹反就绪" if remaining <= 0.0 else "弹反冷却 %.1f s" % remaining
 	_parry_status.modulate = Color(0.6, 0.8, 0.9) if remaining <= 0.0 else Color(0.9, 0.65, 0.4)
 	_riposte_status.visible = _player.riposte_ready and not _player.is_dead
 	var arts = _player.time_arts
 	_energy_label.text = "时能  %d / %d" % [arts.energy, arts.CAPACITY]
-	_energy_bar.max_value = arts.CAPACITY
-	_energy_bar.value = arts.energy
+	_clocks.energy = arts.energy
 	if arts.knife_cast_left > 0.0:
 		_knife_label.text = "E  离剑之见 · 施法中"
 	elif arts.has_active_knives():
@@ -41,6 +67,74 @@ func _process(_delta: float) -> void:
 		_field_label.text = "F  个人空间 · %.1f s" % arts.field_left
 	else:
 		_field_label.text = "F  个人空间 · %d 时能" % arts.field_cost
+
+
+func _update_life(remaining: int, capacity: int) -> void:
+	var label := "生命  %d / %d" % [remaining, capacity]
+	if label == _life_status.text and _hearts.get_child_count() >= capacity:
+		return
+	_life_status.text = label
+	while _hearts.get_child_count() < capacity:
+		var heart := TextureRect.new()
+		heart.texture = HEART_TEXTURE
+		heart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hearts.add_child(heart)
+	for heart in _hearts.get_children():
+		heart.visible = heart.get_index() < remaining
+
+
+func _on_life_lost() -> void:
+	_update_life(_player.lives_left, _player.life_count)
+	if _life_status.get_parent() == _life_slot:
+		_life_slot.custom_minimum_size.y = _life_status.size.y
+		_life_status.reparent(_life_flight, false)
+	_life_status.reset_size()
+	_life_flight_elapsed = 0.0
+	_place_life_above_player()
+
+
+func _advance_life_flight(delta: float) -> void:
+	if _life_flight_elapsed < 0.0:
+		return
+	if not is_instance_valid(_life_anchor):
+		_dock_life_status()
+		return
+	var was_following := _life_flight_elapsed < LIFE_FOLLOW_SECONDS
+	_life_flight_elapsed += delta
+	if was_following:
+		_place_life_above_player()
+		_life_return_start = _life_status.position
+	if _life_flight_elapsed >= LIFE_FOLLOW_SECONDS + LIFE_RETURN_SECONDS:
+		_dock_life_status()
+	elif _life_flight_elapsed >= LIFE_FOLLOW_SECONDS:
+		var weight := smoothstep(0.0, LIFE_RETURN_SECONDS, _life_flight_elapsed - LIFE_FOLLOW_SECONDS)
+		var destination := _life_slot.get_global_transform_with_canvas().origin
+		_life_status.position = _life_return_start.lerp(destination, weight)
+
+
+func _place_life_above_player() -> void:
+	var head := _life_anchor.get_global_transform_with_canvas().origin
+	_life_status.position = head - Vector2(_life_status.size.x * 0.5, _life_status.size.y)
+
+
+func _dock_life_status() -> void:
+	_life_status.reparent(_life_slot, false)
+	_life_status.position = Vector2.ZERO
+	_life_slot.custom_minimum_size.y = 0.0
+	_life_flight_elapsed = -1.0
+
+
+func record_defeat() -> void:
+	_score += 1
+	_score_label.text = "得分：%d" % _score
+	if _score > _high_score:
+		_high_score = _score
+		_high_score_label.text = "最高得分：%d" % _high_score
+		_score_config.set_value("score", "best", _high_score)
+		var error := _score_config.save(SCORE_PATH)
+		if error != OK:
+			push_warning("Could not save high score: %s" % error_string(error))
 
 
 func show_result(title: String) -> void:
