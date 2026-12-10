@@ -14,6 +14,7 @@ const SWEEP_PARTICLES := preload("res://common/sweep_particles.tscn")
 const TIP_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
 const TIP_POINT := preload("res://assets/vfx/meac/light_point.png")
 const TIP_HALO := preload("res://assets/vfx/meac/light_point_soft.png")
+const AttackLightHelper := preload("res://common/attack_light.gd")
 
 var actor: CharacterBody2D
 var combat: Node
@@ -36,6 +37,7 @@ var _trails: Array[MeshInstance2D] = []
 var _distortions: Array[AttackDistortion] = []
 var _blades: Array[Polygon2D] = []
 var _tip_glows: Array[Node2D] = []
+var _blade_lights: Array[PointLight2D] = []
 var _particles: GPUParticles2D
 var _particle_budget: float = 0.0
 var _previous_particle_origin := Vector2.ZERO
@@ -109,6 +111,10 @@ func _ready() -> void:
 		add_child(blade)
 		_blades.append(blade)
 		_tip_glows.append(_create_tip_glow())
+		var light_energy: float = 2.8 * (float(combat.effect_intensity) if is_instance_valid(combat) else 1.0)
+		_blade_lights.append(AttackLightHelper.create(
+			self, Color(0.28, 0.78, 1.0, 1.0), light_energy, 0.95 * (knife_scale / 0.35), 32.0
+		))
 	_create_sweep_particles()
 	_origin = global_position
 	_target = _origin + travel_direction * travel_distance
@@ -226,6 +232,8 @@ func _record_spin() -> void:
 		# 参考 MEAC BloomLight 的轻微脉动；随采样推进，顿帧时保持静止。
 		var pulse := 1.0 + sin(float(_ticks) * 0.11 + i * PI) * 0.05
 		glow.scale = Vector2.ONE * (knife_scale / 0.35) * pulse
+		if i < _blade_lights.size() and is_instance_valid(_blade_lights[i]):
+			_blade_lights[i].position = glow.position
 		var vertices := PackedVector2Array()
 		var warp_vertices := PackedVector2Array()
 		var uvs := PackedVector2Array()

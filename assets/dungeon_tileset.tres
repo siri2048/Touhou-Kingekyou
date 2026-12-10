@@ -2,6 +2,7 @@
 
 [ext_resource type="Texture2D" uid="uid://c5r2k72fuot8n" path="res://assets/dungeon-tileset.png" id="1_xeojp"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="2_48nuj"]
+[ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="3_normal"]
 
 [sub_resource type="TileMapPattern" id="TileMapPattern_48nuj"]
 tile_data = PackedInt32Array(0, 262146, 12, 65536, 196610, 11, 131072, 262146, 13, 1, 65538, 13, 131073, 131074, 10, 2, 327682, 12, 65538, 2, 12, 131074, 327682, 13)
@@ -211,8 +212,13 @@ texture = ExtResource("1_xeojp")
 11:15/0 = 0
 12:15/0 = 0
 
+[sub_resource type="CanvasTexture" id="CanvasTexture_dungeon32"]
+diffuse_texture = ExtResource("2_48nuj")
+normal_texture = ExtResource("3_normal")
+texture_filter = 1
+
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_bu6tx"]
-texture = ExtResource("2_48nuj")
+texture = SubResource("CanvasTexture_dungeon32")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -664,7 +670,6 @@ texture_region_size = Vector2i(32, 32)
 8:13/0 = 0
 9:13/0 = 0
 10:13/0 = 0
-11:13/0 = 0
 12:13/0 = 0
 13:13/0 = 0
 14:13/0 = 0
@@ -697,9 +702,11 @@ texture_region_size = Vector2i(32, 32)
 9:16/0 = 0
 1:17/0 = 0
 2:17/0 = 0
+11:13/0 = 0
 
 [resource]
 tile_size = Vector2i(32, 32)
+occlusion_layer_0/light_mask = 1
 physics_layer_0/collision_layer = 1
 physics_layer_0/collision_mask = 0
 terrain_set_0/mode = 0

@@ -10,6 +10,7 @@ const SPEEDLINE_SHADER := preload("res://assets/shaders/thrust_speedline.gdshade
 const SHAPE := preload("res://assets/vfx/meac/thrust_shape.png")
 const PALETTE := preload("res://assets/vfx/combat_palette.tres")
 const PARTICLES := preload("res://common/sweep_particles.tscn")
+const AttackLightHelper := preload("res://common/attack_light.gd")
 
 const SEGMENTS := 32
 const ROWS := 8
@@ -44,6 +45,7 @@ var _previous_center := Vector2.ZERO
 var _beam: MeshInstance2D
 var _speedlines: MeshInstance2D
 var _particles: GPUParticles2D
+var _light: PointLight2D
 var distortion: AttackDistortion
 
 
@@ -72,6 +74,7 @@ func _ready() -> void:
 	_particles.z_as_relative = false
 	_particles.z_index = 3
 	add_child(_particles)
+	_light = AttackLightHelper.create(self, Color(0.28, 0.78, 1.0, 1.0), 0.0, 1.55 * maxf(0.4, intensity), 34.0)
 
 	_follow()
 	_previous_center = global_position
@@ -251,3 +254,8 @@ func _apply_uniforms() -> void:
 	line_material.set_shader_parameter("opacity", trail_opacity * _opening * intensity)
 
 	distortion.configure(distortion_strength * intensity, Vector2.ZERO, trail_opacity, _time, true)
+	if _light != null:
+		var visible_band := band_span() > 1.0
+		_light.position = Vector2((_span_front - _span_back) * 0.35, 0.0)
+		var base_e := clampf(glow_energy / 3.0, 0.0, 2.0) * 3.4 * intensity
+		_light.energy = base_e * trail_opacity * clampf(_opening / 0.2, 0.0, 1.0) * (1.0 + _hit_flash * 0.5) if visible_band else 0.0

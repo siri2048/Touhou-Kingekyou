@@ -72,13 +72,13 @@ func _run() -> void:
 	await scene_changed
 	_bind_duel()
 	var starting_x := enemy.position.x
-	await _wait_for_windup(0.42)
+	await _wait_for_windup(enemy.windup_time)
 	_check(enemy.position.x > starting_x + 70.0, "enemy moves toward the player before striking")
 	await _wait_for_result("你已倒下")
 	_check(actor.is_dead and is_instance_valid(enemy), "one enemy hit defeats the player")
 	await _restart()
 
-	await _wait_for_windup(0.42)
+	await _wait_for_windup(enemy.windup_time)
 	_key(KEY_J, true)
 	await physics_frame
 	await physics_frame
@@ -120,7 +120,7 @@ func _run() -> void:
 	_check(not actor.is_dead and not actor.riposte_ready, "special attack consumes buff and defeats the enemy")
 	await _restart()
 
-	await _wait_for_windup(0.055)
+	await _wait_for_windup(0.068)
 	_key(KEY_J, true)
 	await physics_frame
 	await physics_frame

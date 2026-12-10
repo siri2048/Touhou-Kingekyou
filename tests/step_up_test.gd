@@ -125,7 +125,8 @@ func _run() -> void:
 	check(climbed_step, "16px exact half-tile step climbs immediately on contact")
 	check(absf(actor.global_position.y - (-16.0)) < 0.1,
 		"logical global_position.y teleports immediately to -16.0 (got %.3f)" % actor.global_position.y)
-	check(absf(actor.hurtbox.global_position.y - (-44.0)) < 0.1,
+	var expected_hurtbox_y: float = -16.0 + actor.hurtbox.position.y
+	check(absf(actor.hurtbox.global_position.y - expected_hurtbox_y) < 0.1,
 		"hurtbox.global_position.y teleports immediately with player (got %.3f)" % actor.hurtbox.global_position.y)
 	check(actor.is_on_floor() and not actor.is_on_wall() and actor.velocity.x > 0.0,
 		"player stays grounded, unblocked, and keeps horizontal velocity after step-up")
@@ -136,8 +137,9 @@ func _run() -> void:
 	var start_offset: float = actor._step_visual_offset_y
 	actor._process(dt)
 	var expected_f1 := lerpf(start_offset, 0.0, clampf(dt / actor.step_up_visual_duration, 0.0, 1.0))
+	var final_sprite_y: float = actor.global_position.y + actor._sprite_offset.y
 	check(absf(actor._step_visual_offset_y - expected_f1) < 0.01
-		and sprite.global_position.y > -64.0 and sprite.global_position.y < pre_step_sprite_y,
+		and sprite.global_position.y > final_sprite_y and sprite.global_position.y < pre_step_sprite_y,
 		"frame 1 interpolates sprite linearly upward")
 
 	actor._process(dt)

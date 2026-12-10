@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "animation": "jump_apex",
+  "fps": 20.0,
+  "loop": false,
+  "facing": "left",
+  "source_size": [
+    96,
+    96
+  ],
+  "char_height": 64,
+  "trim_margin": 2,
+  "sprite_position": [
+    0,
+    -45
+  ],
+  "atlas_size": [
+    175,
+    65
+  ],
+  "diffuse": "sakuya_jump_apex_atlas.png",
+  "normal": "sakuya_jump_apex_atlas_normal.png",
+  "frames": [
+    {
+      "index": 0,
+      "rect": [
+        0,
+        0,
+        45,
+        63
+      ],
+      "trim_box": [
+        21,
+        26,
+        45,
+        63
+      ],
+      "offset": [
+        -4.5,
+        9.5
+      ]
+    },
+    {
+      "index": 1,
+      "rect": [
+        46,
+        0,
+        42,
+        57
+      ],
+      "trim_box": [
+        23,
+        26,
+        42,
+        57
+      ],
+      "offset": [
+        -4.0,
+        6.5
+      ]
+    },
+    {
+      "index": 2,
+      "rect": [
+        89,
+        0,
+        43,
+        63
+      ],
+      "trim_box": [
+        22,
+        26,
+        43,
+        63
+      ],
+      "offset": [
+        -4.5,
+        9.5
+      ]
+    },
+    {
+      "index": 3,
+      "rect": [
+        133,
+        0,
+        42,
+        65
+      ],
+      "trim_box": [
+        23,
+        27,
+        42,
+        65
+      ],
+      "offset": [
+        -4.0,
+        11.5
+      ]
+    }
+  ]
+}

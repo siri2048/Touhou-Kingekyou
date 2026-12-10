@@ -27,11 +27,20 @@ func _process(_delta: float) -> void:
 	_energy_label.text = "时能  %d / %d" % [arts.energy, arts.CAPACITY]
 	_energy_bar.max_value = arts.CAPACITY
 	_energy_bar.value = arts.energy
-	_knife_label.text = "E  放刀 · %.1f s" % arts.knives_left if arts.knives_left > 0.0 \
-		else "E  离剑之见 · %d 时能" % arts.knife_cost
-	_step_label.text = "Q  停时瞬步 · %.1f s 冲刺" % arts.step_dash_cost
-	_field_label.text = "F  个人空间 · %.1f s" % arts.field_left if arts.field_left > 0.0 \
-		else "F  个人空间 · %d 时能" % arts.field_cost
+	if arts.knife_cast_left > 0.0:
+		_knife_label.text = "E  离剑之见 · 施法中"
+	elif arts.has_active_knives():
+		_knife_label.text = "E  离剑之见 · 飞刀在场"
+	else:
+		_knife_label.text = "E  离剑之见 · %d 时能" % arts.knife_cost
+	_step_label.text = "Q  停时瞬步 · 施法中" if arts.step_cast_left > 0.0 \
+		else "Q  停时瞬步 · %.1f s 冲刺" % arts.step_dash_cost
+	if arts.field_cast_left > 0.0:
+		_field_label.text = "F  个人空间 · 施法中"
+	elif arts.field_left > 0.0:
+		_field_label.text = "F  个人空间 · %.1f s" % arts.field_left
+	else:
+		_field_label.text = "F  个人空间 · %d 时能" % arts.field_cost
 
 
 func show_result(title: String) -> void:

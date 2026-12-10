@@ -73,7 +73,7 @@ func _run() -> void:
 	current_scene.add_child(wall)
 	for direction in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		dummy.position = actor.position + direction * 50.0
-		wall.position = actor.position + Vector2(0, -28) + direction * 24.0
+		wall.position = (actor.hurtbox.global_position + dummy.hurtbox.global_position) * 0.5
 		rectangle.size = Vector2(8, 160) if direction.y == 0.0 else Vector2(160, 8)
 		await frames(2)
 		attack._vertical_recovery_left = 0.0

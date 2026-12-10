@@ -1,16 +1,27 @@
 [gd_scene format=3 uid="uid://d32eni4vgc8g"]
 
-[ext_resource type="Texture2D" uid="uid://berpsxqbcrh5k" path="res://assets/characters/player.png" id="1_oul6g"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_idle_canvas.tres" id="1_sakuya_canvas"]
 [ext_resource type="Script" uid="uid://d13rec2t2wiuk" path="res://player/player.gd" id="1_rkbax"]
+[ext_resource type="Shader" path="res://player/pixel_outline.gdshader" id="2_outline_shader"]
 [ext_resource type="PackedScene" uid="uid://p02wx445grno" path="res://player/basic_attack.tscn" id="3_attack"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="4_hurtbox"]
 [ext_resource type="PackedScene" uid="uid://b2kv51gjxh2yd" path="res://player/dash_thrust.tscn" id="5_thrust"]
 [ext_resource type="Script" uid="uid://lp46astk1l0i" path="res://player/afterimage_trail.gd" id="6_trail"]
 [ext_resource type="Script" uid="uid://brhi2o2rthuwc" path="res://player/dash_jet.gd" id="7_jet"]
 [ext_resource type="Script" path="res://player/time_arts.gd" id="8_time"]
+[ext_resource type="AnimationLibrary" path="res://assets/characters/sakuya/sakuya_animations.tres" id="9_sakuya_anims"]
+[ext_resource type="Script" path="res://common/bloom_control.gd" id="10_bloom_control"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g4v7s"]
 size = Vector2(16, 56)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pixel_outline"]
+shader = ExtResource("2_outline_shader")
+shader_parameter/outline_enabled = true
+shader_parameter/outline_color = Color(0.06, 0.055, 0.09, 1)
+shader_parameter/outline_width = 1.0
+shader_parameter/use_8_way = false
+shader_parameter/alpha_threshold = 0.5
 
 [node name="Player" type="CharacterBody2D" unique_id=32043150 groups=["player"]]
 collision_layer = 2
@@ -34,8 +45,23 @@ position = Vector2(0, -28)
 shape = SubResource("RectangleShape2D_g4v7s")
 
 [node name="Sprite" type="Sprite2D" parent="." unique_id=1141130910]
-position = Vector2(0, -48)
-texture = ExtResource("1_oul6g")
+texture_filter = 1
+material = SubResource("ShaderMaterial_pixel_outline")
+position = Vector2(0, -45)
+offset = Vector2(0, 14)
+texture = ExtResource("1_sakuya_canvas")
+region_enabled = true
+region_rect = Rect2(0, 0, 34, 66)
+
+[node name="BloomControl" type="Node" parent="Sprite"]
+script = ExtResource("10_bloom_control")
+bloom_enabled = false
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+autoplay = &"idle"
+libraries = {
+&"": ExtResource("9_sakuya_anims")
+}
 
 [node name="BasicAttack" parent="." unique_id=443594915 instance=ExtResource("3_attack")]
 

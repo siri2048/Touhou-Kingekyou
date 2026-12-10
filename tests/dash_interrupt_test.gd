@@ -56,7 +56,8 @@ func _run() -> void:
 	current_scene.add_child(enemy)
 	enemy.set_physics_process(false)
 	enemy.weapon.set_physics_process(false)
-	enemy.weapon.position.x = 34.0
+	var weapon_half_extent: float = absf(enemy.weapon.position.x)
+	enemy.weapon.position.x = weapon_half_extent
 	enemy.weapon.attack_direction = Vector2.RIGHT
 	await physics_frame
 	await physics_frame
@@ -101,7 +102,7 @@ func _run() -> void:
 
 	# 正面双方同时出刀仍应互相命中，不能因为清掉突刺而吞掉已结算的反击。
 	enemy.position = actor.position + Vector2(40, 0)
-	enemy.weapon.position.x = -34.0
+	enemy.weapon.position.x = -weapon_half_extent
 	enemy.weapon.attack_direction = Vector2.LEFT
 	await physics_frame
 	await physics_frame
@@ -115,6 +116,24 @@ func _run() -> void:
 	check(not actor.is_dashing and not thrust.active and not thrust.hitbox.active,
 		"a simultaneous hit also interrupts the surviving player's dash")
 	enemy.weapon.deactivate()
+
+	# 同样的敌人判定打中瞬步前摇时会扣命，但瞬步在存活时继续执行。
+	actor.hurtbox.is_invincible = false
+	actor._damage_protection_left = 0.0
+	actor.get_node("Sprite").flip_h = true
+	var origin := actor.global_position
+	var arts: Node2D = actor.time_arts
+	arts._start_step_cast()
+	var step_left: float = arts.step_cast_left
+	lives = actor.lives_left
+	enemy.weapon.activate()
+	enemy.weapon._physics_process(0.0)
+	enemy.weapon.deactivate()
+	check(actor.lives_left == lives - 1 and arts.step_cast_left == step_left and step_left > 0.0,
+		"an enemy hit costs a life without canceling Time Step")
+	arts._physics_process(step_left)
+	check(actor.global_position.x > origin.x + 10.0 and arts.step_cast_left == 0.0,
+		"Time Step still displaces the player after a nonfatal hit")
 
 	start_dash(Vector2.RIGHT, true)
 	actor._start_parry()

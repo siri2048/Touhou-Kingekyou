@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "animation": "run_to_idle",
+  "fps": 20.0,
+  "loop": false,
+  "facing": "left",
+  "source_size": [
+    96,
+    96
+  ],
+  "char_height": 64,
+  "trim_margin": 2,
+  "sprite_position": [
+    0,
+    -45
+  ],
+  "atlas_size": [
+    140,
+    66
+  ],
+  "diffuse": "sakuya_run_to_idle_atlas.png",
+  "normal": "sakuya_run_to_idle_atlas_normal.png",
+  "frames": [
+    {
+      "index": 0,
+      "rect": [
+        0,
+        0,
+        36,
+        63
+      ],
+      "trim_box": [
+        29,
+        33,
+        36,
+        63
+      ],
+      "offset": [
+        -1.0,
+        16.5
+      ]
+    },
+    {
+      "index": 1,
+      "rect": [
+        37,
+        0,
+        34,
+        65
+      ],
+      "trim_box": [
+        31,
+        31,
+        34,
+        65
+      ],
+      "offset": [
+        0.0,
+        15.5
+      ]
+    },
+    {
+      "index": 2,
+      "rect": [
+        72,
+        0,
+        34,
+        66
+      ],
+      "trim_box": [
+        31,
+        30,
+        34,
+        66
+      ],
+      "offset": [
+        0.0,
+        15.0
+      ]
+    },
+    {
+      "index": 3,
+      "rect": [
+        107,
+        0,
+        33,
+        66
+      ],
+      "trim_box": [
+        32,
+        29,
+        33,
+        66
+      ],
+      "offset": [
+        0.5,
+        14.0
+      ]
+    }
+  ]
+}

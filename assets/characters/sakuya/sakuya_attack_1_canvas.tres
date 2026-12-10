@@ -1,0 +1,9 @@
+[gd_resource type="CanvasTexture" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_attack_1_atlas.png" id="1_flqu7"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_attack_1_atlas_normal.png" id="2_4hlya"]
+
+[resource]
+diffuse_texture = ExtResource("1_flqu7")
+normal_texture = ExtResource("2_4hlya")
+texture_filter = 1
