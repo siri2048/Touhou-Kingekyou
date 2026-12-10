@@ -55,7 +55,8 @@ func _run() -> void:
 
 	var expected_anims := {
 		&"idle": {"frames": 167, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
-		&"run": {"frames": 14, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
+		&"run": {"frames": 16, "loop": Animation.LOOP_LINEAR, "fps": 22.86},
+		&"walk": {"frames": 24, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
 		&"idle_to_run": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"run_to_idle": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"jump_start": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},

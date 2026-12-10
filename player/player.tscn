@@ -47,10 +47,10 @@ shape = SubResource("RectangleShape2D_g4v7s")
 texture_filter = 1
 material = SubResource("ShaderMaterial_pixel_outline")
 position = Vector2(0, -45)
-offset = Vector2(0, 14)
+offset = Vector2(0.5, 14)
 texture = ExtResource("1_sakuya_canvas")
 region_enabled = true
-region_rect = Rect2(0, 0, 34, 66)
+region_rect = Rect2(0, 0, 31, 66)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = &"idle"
