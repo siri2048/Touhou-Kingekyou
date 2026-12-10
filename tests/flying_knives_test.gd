@@ -21,6 +21,9 @@ func run() -> void:
 	var combat := actor.get_node("BasicAttack") as BasicAttack
 	combat.set_physics_process(false)
 	# 只固定当前测试所需时序，不依赖设计者对场景参数的调整。
+	combat.attack_range_scale = 1.0
+	combat.knife_distance_scale = 0.75
+	combat.knife_scale = 0.55
 	combat.knife_hold_duration = 0.1
 	for node in world.find_children("*", "TileMapLayer", true, false):
 		node.collision_enabled = false
@@ -46,7 +49,8 @@ func run() -> void:
 	check(knife._trails.size() == 2 and knife._blades.size() == 2, "two phase-offset blade visuals")
 	check(knife._distortions.size() == 2, "both knife sweeps have refraction meshes")
 	check(is_equal_approx(knife.hold_duration, 0.1), "default hold time is 0.1 seconds")
-	check(is_equal_approx(knife.travel_distance, 320), "target is half viewport width in world units")
+	check(is_equal_approx(knife.travel_distance, 240), "outbound target is 75 percent of half the playfield width")
+	check(is_equal_approx(knife.knife_scale, 0.55), "the spawned knives use the configured blade and hitbox size")
 	var start := knife.position
 	var angle := knife.spin_angle
 	knife.advance_attack(1.0 / 120.0)
@@ -67,7 +71,7 @@ func run() -> void:
 	check(combat.current_step == 3 and combat.flying_knives == knife, "attack input cannot replace flying knives")
 	knife.advance_attack(0.16)
 	check(knife.state == FlyingKnives.State.HOLD, "knives stop at destination")
-	check(absf(knife.position.x - start.x - 320) < 0.01, "outbound reaches half-screen target exactly")
+	check(absf(knife.position.x - start.x - 240) < 0.01, "outbound reaches the shorter target exactly")
 	knife.advance_attack(0.09)
 	check(knife.state == FlyingKnives.State.HOLD, "hold does not finish early")
 	knife.advance_attack(0.02)

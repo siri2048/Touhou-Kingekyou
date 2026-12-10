@@ -23,6 +23,8 @@ func run() -> void:
 	actor.set_physics_process(false)
 	var attack := actor.get_node("BasicAttack") as BasicAttack
 	attack.set_physics_process(false)
+	attack.attack_windup = 0.0
+	attack.attack_recovery = 0.0
 	attack.vertical_attack_interval = 0.1
 	var starts: Array[Vector2] = []
 	attack.attack_started.connect(func(_step: int): starts.append(attack.attack_direction))
@@ -74,17 +76,17 @@ func run() -> void:
 	attack._start_attack(1, Vector2.UP)
 	attack.advance_combat(attack.frame_duration * 2)
 	attack.request_attack(Vector2.UP)
-	attack.advance_combat(attack.frame_duration * 2)
-	check(starts.size() == 2, "设为零后恢复最后一拍连续衔接")
-	# 水平连段与最后一拍接冲刺不受竖向间隔限制。
+	attack.advance_combat(attack.frame_duration * 3)
+	check(starts.size() == 2, "设为零后可在本刀结束时直接接下一刀")
+	# 水平连段与收刀后的冲刺不受竖向间隔限制。
 	attack.cancel_attack()
 	attack._vertical_recovery_left = 0.1
 	attack._start_attack(1, Vector2.RIGHT)
 	check(attack.is_attacking and attack.attack_direction == Vector2.RIGHT, "水平攻击可在竖向间隔中释放")
 	attack.advance_combat(attack.frame_duration * 2)
 	attack.request_attack(Vector2.RIGHT)
-	attack.advance_combat(attack.frame_duration * 2)
-	check(attack.current_step == 2, "水平仍在原连段帧接第二段")
+	attack.advance_combat(attack.frame_duration * 3)
+	check(attack.current_step == 2, "水平连段在本刀结束时接第二段")
 	attack.cancel_attack()
 	attack._vertical_recovery_left = 0.0
 	attack.vertical_attack_interval = 0.1
@@ -93,7 +95,10 @@ func run() -> void:
 	actor.dash_time_left = actor.dash_capacity
 	actor.dash_buffer_timer = 0.001
 	actor._try_start_dash()
-	check(actor.is_dashing, "竖向攻击最后一拍仍能立即接冲刺")
+	check(not actor.is_dashing and attack.is_attacking, "竖向攻击最后一拍也不能打断")
+	attack.advance_combat(attack.frame_duration)
+	actor._try_start_dash()
+	check(actor.is_dashing, "竖向额外间隔不拦截收刀后的冲刺")
 	print("竖向攻击间隔检查：%d 项，%d 项失败" % [checks, failures])
 	world.queue_free()
 	await process_frame

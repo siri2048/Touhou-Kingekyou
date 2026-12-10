@@ -12,11 +12,19 @@ var is_parrying: bool = false
 var is_invincible: bool = false
 ## 可互杀的近战角色可登记当前武器，用于检测两边同时命中但武器没有相撞的情况。
 var trade_weapon: Area2D
+var accepts_hit: Callable
+var impact_direction := Vector2.ZERO
 
 
-func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2) -> bool:
+func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2, direction := Vector2.ZERO,
+		source: Hitbox = null) -> bool:
 	if is_invincible or data == null or attacker == owner_actor:
 		return false
+	if accepts_hit.is_valid() and not accepts_hit.call(data, attacker, direction):
+		if source != null:
+			source.attack_blocked.emit(self, hit_pos)
+		return false
+	impact_direction = direction
 	if is_parrying and data.is_parryable:
 		# 成功不消耗弹反窗口，余下有效时间内仍可接住其他攻击。
 		parried.emit(data, attacker, hit_pos)

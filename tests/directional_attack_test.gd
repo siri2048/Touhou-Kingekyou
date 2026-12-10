@@ -40,6 +40,8 @@ func run() -> void:
 	attack = actor.get_node("BasicAttack") as BasicAttack
 	attack.set_physics_process(false)
 	attack.attack_buffer = 0.04
+	attack.attack_windup = 0.0
+	attack.attack_recovery = 0.0
 	# 此文件专测方向，限频时序由独立测试覆盖。
 	attack.vertical_attack_interval = 0.0
 	# 普通输入仅使用移动键，水平优先；初次出刀也要记录按键时方向。
@@ -51,7 +53,7 @@ func run() -> void:
 		attack.advance_combat(0.041)
 		check(attack.attack_direction == direction and attack.current_step == 1, "空中竖向输入在缓冲后正确出刀")
 		for i in range(8):
-			attack.advance_combat(attack.frame_duration * 2)
+			attack.advance_combat(attack.frame_duration * 3)
 			Input.action_press("move_up" if direction.y < 0 else "move_down")
 			attack.request_attack()
 			release_movement()
@@ -88,7 +90,8 @@ func run() -> void:
 		check(radii_match and visual.scale.abs() == Vector2.ONE, "四向轨迹保持同样半径与统一尺寸")
 		var box := attack.hitboxes[0]
 		var capsule := box.get_node("CollisionShape2D").shape as CapsuleShape2D
-		check(is_equal_approx(capsule.radius, 11.25 * attack.slash_scale / 1.2), "四向判定使用相同宽度")
+		check(is_equal_approx(capsule.radius, 11.25 * attack.slash_scale * attack.attack_range_scale / 1.2),
+			"四向判定使用相同宽度")
 		check(visual.raw_vector_at(first).is_equal_approx(base_first), "四向起手姿态的局部角度不变")
 		if direction.y != 0.0:
 			check(absf(visual.raw_vector_at(first).angle() + visual.raw_vector_at(end).angle()) < 0.00001,

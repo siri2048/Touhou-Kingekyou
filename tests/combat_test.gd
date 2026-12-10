@@ -30,6 +30,9 @@ func fresh_combat() -> BasicAttack:
 	attack.set_physics_process(false)
 	# 挥砍时序测试仅测动作本身，不包含输入流程，因此关闭出刀前缓冲。
 	attack.attack_buffer = 0.0
+	attack.attack_windup = 0.0
+	attack.attack_recovery = 0.0
+	attack.attack_range_scale = 1.0
 	return attack
 
 
@@ -66,6 +69,9 @@ func _run() -> void:
 	player.set_physics_process(false)
 	combat.set_physics_process(false)
 	combat.attack_buffer = 0.0
+	combat.attack_windup = 0.0
+	combat.attack_recovery = 0.0
+	combat.attack_range_scale = 1.0
 	dummy.hit_received.connect(func(_data: AttackData, _attacker: Node2D): hits += 1)
 	await physics_frame
 	await physics_frame
@@ -118,11 +124,11 @@ func _test_source_trace() -> void:
 			"projectile center matches source evaluation order at tick %d" % tick)
 		check(model.histories[tick].size() == int(row[6]), "source trail count at tick %d" % tick)
 	var attack := fresh_combat()
-	check(is_equal_approx(attack.attack_duration(), 21.0 / 120.0), "default duration excludes source windup")
-	check(is_equal_approx(attack.chain_time(), attack.attack_duration() * 0.8), "next attack begins on fifth timing beat")
+	check(is_equal_approx(attack.attack_duration(), attack.frame_duration * 5), "game swing lasts five tuned beats")
 	attack.request_attack()
 	check(attack.visuals[0].direction == 1.0, "step 1 uses source downward swing")
-	attack.advance_combat(7.0 / 120.0)
+	var sample_time := attack.attack_duration() * 7.0 / SlashVisual.PLAYBACK_TICKS
+	attack.advance_combat(sample_time)
 	var visual := attack.visuals[0]
 	var arrays := visual.mesh.surface_get_arrays(0)
 	var vertices: PackedVector2Array = arrays[Mesh.ARRAY_VERTEX]
@@ -132,16 +138,16 @@ func _test_source_trace() -> void:
 		var row: Array = reference[28 - j]
 		var vector := Vector2(row[1], row[2])
 		var center_row: Array = reference[28]
-		var center := Vector2(center_row[3], center_row[4])
-		check(vertices[j * 2].distance_to(center + vector * 0.15 * 1.2) < 0.002,
+		var center := Vector2(center_row[3], center_row[4]) * visual.slash_scale / SlashVisual.DEFAULT_SLASH_SCALE
+		check(vertices[j * 2].distance_to(center + vector * 0.15 * visual.slash_scale) < 0.002,
 			"source 15 percent inner trail vertex %d" % j)
-		check(vertices[j * 2 + 1].distance_to(center + vector * 1.2) < 0.002,
+		check(vertices[j * 2 + 1].distance_to(center + vector * visual.slash_scale) < 0.002,
 			"source outer trail vertex %d" % j)
 		check(uvs[j * 2].is_equal_approx(Vector2(1.0 - float(j) / 9.0, 1.0)),
 			"source trail UV and age weight %d" % j)
 	attack.current_step = 0
 	attack._start_attack(2)
-	attack.advance_combat(7.0 / 120.0)
+	attack.advance_combat(sample_time)
 	var row: Array = reference[28]
 	check(attack.visuals[1].main_vector.distance_to(Vector2(row[1], -row[2])) < 0.002,
 		"step 2 reverses the same source cut vertically")
@@ -174,8 +180,8 @@ func _test_combo() -> void:
 	attack.advance_combat(buffer_start)
 	attack.request_attack()
 	attack.request_attack()
-	attack.advance_combat(chain - buffer_start)
-	check(attack.current_step == 2, "buffered input continues at fifth timing beat")
+	attack.advance_combat(duration - buffer_start)
+	check(attack.current_step == 2, "buffered input continues after the complete swing")
 	check(attack.visuals[0].visible and attack.visuals[0].released, "outgoing tail independently fades")
 	check(attack.visuals[1].visible and is_zero_approx(attack.visuals[1].phase), "incoming active slash starts immediately")
 	check(not attack.hitboxes[0].active and attack.hitboxes[1].active, "next slash owns immediate damage while old tail is cosmetic")
@@ -183,8 +189,8 @@ func _test_combo() -> void:
 		var previous := attack.current_step
 		attack.advance_combat(buffer_start)
 		attack.request_attack()
-		attack.advance_combat(chain - buffer_start)
-		check(attack.current_step == previous % 3 + 1, "unlimited three-step combo %d" % i)
+		attack.advance_combat(duration - buffer_start)
+		check(attack.current_step == previous % 2 + 1, "unlimited two-step combo %d" % i)
 	attack.get_parent().queue_free()
 
 	attack = fresh_combat()
@@ -203,7 +209,7 @@ func _test_combo() -> void:
 	attack.request_attack()
 	attack.advance_combat(buffer_start)
 	attack.request_attack()
-	attack.advance_combat(chain - buffer_start + 0.013)
+	attack.advance_combat(duration - buffer_start + 0.013)
 	check(attack.current_step == 2 and is_equal_approx(attack.visuals[1].phase, 0.013 / duration), "large delta carries residual time into next slash")
 	attack.get_parent().queue_free()
 
@@ -211,7 +217,9 @@ func _test_combo() -> void:
 	attack.request_attack()
 	attack.advance_combat(chain + 0.001)
 	attack.request_attack()
-	check(attack.current_step == 2, "fresh press in final source tick chains immediately")
+	check(attack.current_step == 1, "fresh press on the last beat preserves the full swing")
+	attack.advance_combat(duration - chain)
+	check(attack.current_step == 2, "late press starts the next swing after the first ends")
 	attack.get_parent().queue_free()
 
 	attack = fresh_combat()
@@ -829,21 +837,20 @@ func _test_dash_claims_strike() -> void:
 	attack.get_parent().queue_free()
 	await process_frame
 
-	# 在允许的起步窗口中按冲刺，应立即结束挥砍并衔接突刺。
+	# 挥砍前可取消为普通冲刺，单独覆盖前摇而非按键缓冲。
 	attack = fresh_combat()
 	actor = attack.get_parent() as CharacterBody2D
 	actor.position = Vector2(-40, 0)
 	actor.get_node("Sprite").flip_h = false
+	attack.attack_windup = 0.1
 	attack.request_attack()
 	attack.advance_combat(0.02)
-	check(attack.is_attacking, "slash is running before the dash")
-	var old := attack.visuals[0]
+	check(attack.is_winding_up(), "the attack is winding up before the dash")
 	start_dash(actor, Vector2.RIGHT)
 	thrust = actor.get_node("DashThrust") as DashThrust
-	check(not attack.is_attacking and attack.current_step == 0, "dash cancels the running slash")
-	check(old.released and old.trail_opacity == 1.0, "cancelled slash releases its visible tail")
-	check(thrust.active, "cancelled slash chains straight into the thrust")
-	check(attack.hitboxes[0].active == false, "cancelled slash no longer owns damage")
+	check(not attack.has_pending_attack() and attack.current_step == 0, "dash cancels the windup")
+	check(attack.visuals[0] == null and not attack.hitboxes[0].active, "cancelled windup never activates the slash")
+	check(actor.is_dashing and not thrust.active, "a cancelled windup starts a plain dash")
 	thrust.finish()
 	await process_frame
 	attack.get_parent().queue_free()
@@ -886,16 +893,15 @@ func _test_dash_windows() -> void:
 	attack.get_parent().queue_free()
 	await process_frame
 
-	# 规则测试三：起步窗口内，冲刺仍可接管挥砍。
+	# 规则测试三：挥砍的首拍已经受保护，冲刺无法接管。
 	attack = fresh_combat()
 	actor = attack.get_parent() as CharacterBody2D
 	thrust = actor.get_node("DashThrust") as DashThrust
 	attack.request_attack()
 	attack.advance_combat(0.01)
-	check(attack.allows_dash(), "dash inside the attack window is allowed")
-	check(start_dash(actor, Vector2.RIGHT), "dash inside the window starts")
-	check(thrust.active, "dash inside the window becomes a thrust")
-	check(not attack.is_attacking, "the opening swing is replaced by the thrust")
+	check(not attack.allows_dash(), "dash is blocked as soon as the swing starts")
+	check(not start_dash(actor, Vector2.RIGHT), "dash waits for the swing to end")
+	check(not thrust.active and attack.is_attacking, "the opening swing continues without thrust")
 	thrust.finish()
 	actor.is_dashing = false
 	attack.get_parent().queue_free()

@@ -45,6 +45,7 @@ func _ready() -> void:
 	hitbox.owner_actor = actor
 	hitbox.set_physics_process(false)
 	hitbox.hit_confirmed.connect(_on_hit_confirmed)
+	hitbox.attack_blocked.connect(func(_defender: Hurtbox, _pos: Vector2): finish())
 	hitbox.clashed.connect(func(_other: Hitbox, _pos: Vector2): finish())
 	hitbox.attack_parried.connect(func(_other: Node2D, _pos: Vector2): finish())
 	if actor.has_signal("dash_started"):

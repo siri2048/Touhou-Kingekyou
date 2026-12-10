@@ -1,0 +1,56 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://enemies/ruin_fighter.gd" id="1"]
+[ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
+[ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
+
+[sub_resource type="RectangleShape2D" id="BodyShape"]
+size = Vector2(26, 39)
+
+[sub_resource type="RectangleShape2D" id="WeaponShape"]
+resource_local_to_scene = true
+size = Vector2(52, 46)
+
+[node name="RuinFighter" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
+collision_layer = 4
+script = ExtResource("1")
+hurtbox = NodePath("Hurtbox")
+hit_flash_sprite = NodePath("Sprite")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -19.5)
+shape = SubResource("BodyShape")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -19.5)
+
+[node name="HeldWeapon" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = 1
+
+[node name="Shield" type="Sprite2D" parent="."]
+visible = false
+texture_filter = 1
+scale = Vector2(2.2, 2.2)
+z_index = 2
+
+[node name="Hurtbox" type="Area2D" parent="."]
+position = Vector2(0, -19.5)
+collision_layer = 64
+collision_mask = 8
+monitoring = false
+script = ExtResource("2")
+check_exposed_edges = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("BodyShape")
+
+[node name="AttackHitbox" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 32
+monitoring = false
+script = ExtResource("3")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox"]
+shape = SubResource("WeaponShape")

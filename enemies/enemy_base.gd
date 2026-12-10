@@ -20,6 +20,8 @@ var current_hp: int
 var target_player: Node2D
 var state: State = State.IDLE
 var stagger_time_left: float = 0.0
+var stomp_collider: CollisionShape2D
+var _stomp_movement_frame := -1
 
 
 func _ready() -> void:
@@ -115,3 +117,25 @@ func flash_hit() -> void:
 	flash_material.set_shader_parameter("flash_amount", 1.0)
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(flash_material, "shader_parameter/flash_amount", 0.0, 0.085)
+
+
+func enable_stomp(collider: CollisionShape2D) -> void:
+	stomp_collider = collider
+	add_to_group(&"stompable")
+
+
+func record_stomp_motion() -> void:
+	_stomp_movement_frame = Engine.get_physics_frames()
+
+
+func stomp_motion() -> Vector2:
+	return get_position_delta() if _stomp_movement_frame == Engine.get_physics_frames() else Vector2.ZERO
+
+
+func can_be_stomped(_player_x: float) -> bool:
+	return state != State.DEAD
+
+
+func on_stomped() -> float:
+	die()
+	return 1.0

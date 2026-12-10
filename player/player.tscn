@@ -1,16 +1,16 @@
 [gd_scene format=3 uid="uid://d32eni4vgc8g"]
 
-[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_idle_canvas.tres" id="1_sakuya_canvas"]
 [ext_resource type="Script" uid="uid://d13rec2t2wiuk" path="res://player/player.gd" id="1_rkbax"]
-[ext_resource type="Shader" path="res://player/pixel_outline.gdshader" id="2_outline_shader"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_idle_canvas.tres" id="1_sakuya_canvas"]
+[ext_resource type="Shader" uid="uid://d1ad0qm2k4eqq" path="res://player/pixel_outline.gdshader" id="2_outline_shader"]
 [ext_resource type="PackedScene" uid="uid://p02wx445grno" path="res://player/basic_attack.tscn" id="3_attack"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="4_hurtbox"]
 [ext_resource type="PackedScene" uid="uid://b2kv51gjxh2yd" path="res://player/dash_thrust.tscn" id="5_thrust"]
 [ext_resource type="Script" uid="uid://lp46astk1l0i" path="res://player/afterimage_trail.gd" id="6_trail"]
 [ext_resource type="Script" uid="uid://brhi2o2rthuwc" path="res://player/dash_jet.gd" id="7_jet"]
-[ext_resource type="Script" path="res://player/time_arts.gd" id="8_time"]
-[ext_resource type="AnimationLibrary" path="res://assets/characters/sakuya/sakuya_animations.tres" id="9_sakuya_anims"]
-[ext_resource type="Script" path="res://common/bloom_control.gd" id="10_bloom_control"]
+[ext_resource type="Script" uid="uid://vavwlestqk5u" path="res://player/time_arts.gd" id="8_time"]
+[ext_resource type="AnimationLibrary" uid="uid://c8wcbddimcmha" path="res://assets/characters/sakuya/sakuya_animations.tres" id="9_sakuya_anims"]
+[ext_resource type="Script" uid="uid://cdnpkv14p4dnp" path="res://common/bloom_control.gd" id="10_bloom_control"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g4v7s"]
 size = Vector2(16, 56)
@@ -28,7 +28,7 @@ collision_layer = 2
 script = ExtResource("1_rkbax")
 parry_window = 0.2
 parry_cooldown = 0.5
-speed = 340.0
+speed = 250.0
 acceleration = 1500.0
 friction = 2000.0
 jump_velocity = -400.0
@@ -44,29 +44,33 @@ apex_speed_threshold = 65.0
 position = Vector2(0, -28)
 shape = SubResource("RectangleShape2D_g4v7s")
 
-[node name="LifeHudAnchor" type="Marker2D" parent="."]
+[node name="LifeHudAnchor" type="Marker2D" parent="." unique_id=301769711]
 position = Vector2(0, -68)
 
 [node name="Sprite" type="Sprite2D" parent="." unique_id=1141130910]
 texture_filter = 1
 material = SubResource("ShaderMaterial_pixel_outline")
 position = Vector2(0, -45)
-offset = Vector2(0.5, 14)
 texture = ExtResource("1_sakuya_canvas")
+offset = Vector2(0.5, 14)
 region_enabled = true
 region_rect = Rect2(0, 0, 31, 66)
 
-[node name="BloomControl" type="Node" parent="Sprite"]
+[node name="BloomControl" type="Node" parent="Sprite" unique_id=487793410]
 script = ExtResource("10_bloom_control")
 bloom_enabled = false
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=2095312351]
+libraries/ = ExtResource("9_sakuya_anims")
 autoplay = &"idle"
-libraries = {
-&"": ExtResource("9_sakuya_anims")
-}
 
 [node name="BasicAttack" parent="." unique_id=443594915 instance=ExtResource("3_attack")]
+frame_duration = 0.035
+slash_scale = 0.9
+vertical_attack_interval = 0.1
+knife_distance_scale = 1.0
+knife_hold_duration = 0.07
+knife_scale = 0.7100000000000001
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=1386906137]
 position = Vector2(0, -28)
@@ -86,5 +90,5 @@ script = ExtResource("6_trail")
 [node name="DashJet" type="Node2D" parent="." unique_id=124465494]
 script = ExtResource("7_jet")
 
-[node name="TimeArts" type="Node2D" parent="."]
+[node name="TimeArts" type="Node2D" parent="." unique_id=567299348]
 script = ExtResource("8_time")
