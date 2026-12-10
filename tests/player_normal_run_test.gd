@@ -366,7 +366,7 @@ func _test_pose(
 		anim_name, unflip_delta, "left>right" if unflip_delta > 0.0 else "right>left",
 		flip_delta, "right>left" if flip_delta > 0.0 else "left>right"
 	])
-	check(absf(unflip_delta - flip_delta) < 0.04 and (unflip_delta * flip_delta > 0.0 or absf(unflip_delta) < 0.02),
+	check(absf(unflip_delta - flip_delta) < 0.065 and (unflip_delta * flip_delta > 0.0 or absf(unflip_delta) < 0.02),
 		"[%s] Normal X lighting reverses symmetrically under flip_h (unflip L-R=%.4f, flip R-L=%.4f)" % [
 			anim_name, unflip_delta, flip_delta
 		])

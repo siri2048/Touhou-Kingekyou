@@ -59,6 +59,8 @@
 | `-BlendFromFrame` | `--blend-from-frame` | `1.0` | 过渡起点动作的 FBX 帧号 |
 | `-BlendToFrame` | `--blend-to-frame` | `1.0` | 过渡终点动作的 FBX 帧号 |
 | `-BlendFrames` | `--blend-frames` | `4` | 3D 骨骼混合生成的过渡帧数（常用 `4` 帧 = `0.2s`） |
+| `-ArmAbductionDeg` | `--arm-abduction-deg` | `24`（待机） | 左右大臂向外展角度（度），避免待机手臂与飞刀穿进蓬松女仆裙摆 |
+| `-BlendFromArmAbductionDeg` / `-BlendToArmAbductionDeg` | `--blend-from-arm-abduction-deg` / `--blend-to-arm-abduction-deg` | `24` / `0` | 过渡起止两端的各自手臂外展角度，确保 `idle <-> run` 平滑衔接 |
 | `-AnimName` | `--anim-name` | `run` / `idle` / `jump_rise` 等 | 写入 JSON 的动画名称，直接对应 `AnimationPlayer` 动画名 |
 | `-AnimFps` | `--anim-fps` | `20` | 写入 JSON 的播放帧率；所有动作保持统一节拍 |
 | `-NoLoop` | `--no-loop` | 开关（循环动作不加） | 标记一次性动作（如攻击、受击、死亡）为不循环 |
@@ -158,13 +160,13 @@ $pack  = "C:\Users\Cyrilly\Desktop\模型\动作\Female Locomotion Pack"
 $out   = "c:\Users\Cyrilly\Documents\Touhou-Kingekyou\assets\characters\sakuya"
 $desk  = "C:\Users\Cyrilly\Desktop\模型"
 
-# 1) 待机（167 帧循环）与跑动（14 帧循环）
-& $ps1 -BlendFile $blend -FbxMotion "$pack\idle.fbx" -Output "$out\sakuya_idle_atlas.png" -NormalOutput "$out\sakuya_idle_atlas_normal.png" -JsonOutput "$out\sakuya_idle_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 1024 -TargetFrames 167 -AnimName idle -AnimFps 20 -GifFps 20 -GifOutput "$desk\sakuya_flp_idle_167f_preview.gif"
+# 1) 待机（167 帧循环，含 24° 手臂外展避让裙摆）与跑动（14 帧循环）
+& $ps1 -BlendFile $blend -FbxMotion "$pack\idle.fbx" -ArmAbductionDeg 24 -Output "$out\sakuya_idle_atlas.png" -NormalOutput "$out\sakuya_idle_atlas_normal.png" -JsonOutput "$out\sakuya_idle_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 1024 -TargetFrames 167 -AnimName idle -AnimFps 20 -GifFps 20 -GifOutput "$desk\sakuya_flp_idle_167f_preview.gif"
 & $ps1 -BlendFile $blend -FbxMotion "$pack\running.fbx" -Output "$out\sakuya_run_atlas.png" -NormalOutput "$out\sakuya_run_atlas_normal.png" -JsonOutput "$out\sakuya_run_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -TargetFrames 14 -AnimName run -AnimFps 20 -GifFps 20 -GifOutput "$desk\sakuya_flp_run_14f_preview.gif"
 
-# 2) 起跑 / 停跑 3D 骨骼混合过渡（各 4 帧，不循环）
-& $ps1 -BlendFile $blend -FbxMotion "$pack\idle.fbx" -BlendToFbx "$pack\running.fbx" -BlendFromFrame 1 -BlendToFrame 1 -BlendFrames 4 -Output "$out\sakuya_idle_to_run_atlas.png" -NormalOutput "$out\sakuya_idle_to_run_atlas_normal.png" -JsonOutput "$out\sakuya_idle_to_run_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName idle_to_run -AnimFps 20 -NoLoop
-& $ps1 -BlendFile $blend -FbxMotion "$pack\running.fbx" -BlendToFbx "$pack\idle.fbx" -BlendFromFrame 11 -BlendToFrame 1 -BlendFrames 4 -Output "$out\sakuya_run_to_idle_atlas.png" -NormalOutput "$out\sakuya_run_to_idle_atlas_normal.png" -JsonOutput "$out\sakuya_run_to_idle_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName run_to_idle -AnimFps 20 -NoLoop
+# 2) 起跑 / 停跑 3D 骨骼混合过渡（各 4 帧，不循环，同步衔接 24° 待机手臂外展）
+& $ps1 -BlendFile $blend -FbxMotion "$pack\idle.fbx" -BlendToFbx "$pack\running.fbx" -BlendFromFrame 1 -BlendToFrame 1 -BlendFrames 4 -BlendFromArmAbductionDeg 24 -BlendToArmAbductionDeg 0 -Output "$out\sakuya_idle_to_run_atlas.png" -NormalOutput "$out\sakuya_idle_to_run_atlas_normal.png" -JsonOutput "$out\sakuya_idle_to_run_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName idle_to_run -AnimFps 20 -NoLoop
+& $ps1 -BlendFile $blend -FbxMotion "$pack\running.fbx" -BlendToFbx "$pack\idle.fbx" -BlendFromFrame 11 -BlendToFrame 1 -BlendFrames 4 -BlendFromArmAbductionDeg 0 -BlendToArmAbductionDeg 24 -Output "$out\sakuya_run_to_idle_atlas.png" -NormalOutput "$out\sakuya_run_to_idle_atlas_normal.png" -JsonOutput "$out\sakuya_run_to_idle_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName run_to_idle -AnimFps 20 -NoLoop
 
 # 3) 跳跃五段拆分（起跳过渡 / 上升独立循环 / 过顶过渡 / 下落独立循环 / 落地缓冲）
 & $ps1 -BlendFile $blend -FbxMotion "$pack\jump.fbx" -FrameList "16.0,17.5,19.0,20.5" -MaxHipZ "0.06" -Output "$out\sakuya_jump_start_atlas.png" -NormalOutput "$out\sakuya_jump_start_atlas_normal.png" -JsonOutput "$out\sakuya_jump_start_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName jump_start -AnimFps 20 -NoLoop

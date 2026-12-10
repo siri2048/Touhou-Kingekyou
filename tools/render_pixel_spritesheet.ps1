@@ -38,6 +38,9 @@ param(
     [double]$BlendFromFrame = 1.0,
     [double]$BlendToFrame = 1.0,
     [int]$BlendFrames = 4,
+    [double]$ArmAbductionDeg = 0.0,
+    [double]$BlendFromArmAbductionDeg = 0.0,
+    [double]$BlendToArmAbductionDeg = 0.0,
     [int]$GifFps = 0,
     [string]$GifOutput = ""
 )
@@ -140,8 +143,13 @@ if ($BlendToFbx -ne "") {
         "--blend-to-fbx", $BlendToFbx,
         "--blend-from-frame", "$BlendFromFrame",
         "--blend-to-frame", "$BlendToFrame",
-        "--blend-frames", "$BlendFrames"
+        "--blend-frames", "$BlendFrames",
+        "--blend-from-arm-abduction-deg", "$BlendFromArmAbductionDeg",
+        "--blend-to-arm-abduction-deg", "$BlendToArmAbductionDeg"
     )
+}
+if ([Math]::Abs($ArmAbductionDeg) -gt 0.0001) {
+    $argsList += @("--arm-abduction-deg", "$ArmAbductionDeg")
 }
 
 & $blender @argsList
