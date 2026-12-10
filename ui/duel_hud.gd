@@ -86,6 +86,9 @@ func _update_life(remaining: int, capacity: int) -> void:
 
 func _on_life_lost() -> void:
 	_update_life(_player.lives_left, _player.life_count)
+	if _player.lives_left == 0:
+		_dock_life_status()
+		return
 	if _life_status.get_parent() == _life_slot:
 		_life_slot.custom_minimum_size.y = _life_status.size.y
 		_life_status.reparent(_life_flight, false)
@@ -119,7 +122,8 @@ func _place_life_above_player() -> void:
 
 
 func _dock_life_status() -> void:
-	_life_status.reparent(_life_slot, false)
+	if _life_status.get_parent() != _life_slot:
+		_life_status.reparent(_life_slot, false)
 	_life_status.position = Vector2.ZERO
 	_life_slot.custom_minimum_size.y = 0.0
 	_life_flight_elapsed = -1.0

@@ -1,6 +1,6 @@
 extends Control
 
-const WORLD_SCENE := "res://ui/main.tscn"
+const LEVEL_SELECT_SCENE := "res://ui/level_select.tscn"
 const TRANSITION_DURATION := 2.0
 const CHARACTER_FOCUS := Vector2(0.5, 0.5)
 const FINAL_ZOOM := Vector2(2.4, 2.4)
@@ -71,9 +71,9 @@ func _start_game() -> void:
 	# Give the fully opaque fade a frame to draw before replacing the scene.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var result := get_tree().change_scene_to_file(WORLD_SCENE)
+	var result := get_tree().change_scene_to_file(LEVEL_SELECT_SCENE)
 	if result != OK:
-		push_error("Could not open the World scene: %s" % error_string(result))
+		push_error("Could not open the level selection scene: %s" % error_string(result))
 		_artwork.scale = Vector2.ONE
 		_fade.color.a = 0.0
 		_fade.hide()
