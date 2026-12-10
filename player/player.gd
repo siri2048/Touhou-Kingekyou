@@ -131,7 +131,8 @@ var can_cut_jump = false      # 只有实际跳跃可被松键截断，冲刺产
 ## 保留冻结期间按下的冲刺，使其在恢复运行后的首个有效时机执行，避免被暂停吞掉。
 var dash_buffer_timer = 0.0
 
-@onready var animated_sprite = $Sprite
+@onready var animated_sprite: Sprite2D = $Sprite
+@onready var animation_player: AnimationPlayer = get_node_or_null("AnimationPlayer") as AnimationPlayer
 @onready var juice: Node = get_node_or_null("/root/Juice")
 @onready var hurtbox: Hurtbox = $Hurtbox
 @onready var time_arts: Node2D = $TimeArts
@@ -142,6 +143,9 @@ var _sprite_offset := Vector2.ZERO
 var _step_visual_offset_y: float = 0.0
 var _step_visual_start_y: float = 0.0
 var _step_visual_elapsed: float = 0.0
+# 动画状态追踪：区分一次性过渡动画与循环态，避免过渡播放被打断或接续丢帧。
+var _anim_transition: StringName = &""
+var _was_rising_airborne: bool = false
 
 
 func _ready():
@@ -154,6 +158,12 @@ func _ready():
 	get_node("/root/InputBuffer").register_actor(self)
 	if juice != null:
 		juice.actions_flushed.connect(_on_actions_flushed)
+	if animation_player != null:
+		animation_player.animation_finished.connect(_on_animation_finished)
+	var basic_attack := get_node_or_null("BasicAttack")
+	if basic_attack != null and basic_attack.has_signal("attack_started"):
+		basic_attack.attack_started.connect(_on_basic_attack_started)
+	_update_animation(true)
 
 
 func _input(event: InputEvent) -> void:
@@ -250,7 +260,7 @@ func _disable_after_death() -> void:
 
 func _draw() -> void:
 	if is_instance_valid(hurtbox) and hurtbox.is_parrying:
-		draw_arc(Vector2(0, -28), 35.0, 0.0, TAU, 40, Color(0.48, 1.2, 1.4, 0.9), 2.0, true)
+		draw_arc(hurtbox.position, 35.0, 0.0, TAU, 40, Color(0.48, 1.2, 1.4, 0.9), 2.0, true)
 
 
 func _process(delta: float) -> void:
@@ -261,7 +271,8 @@ func _process(delta: float) -> void:
 # 绘制精灵对齐美术像素网格，物理角色则保留亚像素位置。
 # 例如角色横坐标为 12.37 时，若直接绘制，像素会偏离场景网格，产生相对背景漂浮的观感。
 func _snap_sprite_to_pixel_grid():
-	var target := global_position + _sprite_offset + Vector2(0.0, _step_visual_offset_y)
+	var mirror_dx: float = -2.0 * animated_sprite.offset.x if animated_sprite.flip_h else 0.0
+	var target := global_position + _sprite_offset + Vector2(mirror_dx, _step_visual_offset_y)
 	if not snap_to_pixel_grid:
 		animated_sprite.global_position = target
 		return
@@ -301,12 +312,12 @@ func _physics_process(delta):
 		_handle_horizontal(delta)
 		_try_start_dash()
 		_apply_flight(delta)
-	_update_animation()
 	var was_on_floor := is_on_floor()
 	var pre_pos := global_position
 	var pre_vel := velocity
 	move_and_slide()
 	_try_step_up(was_on_floor, pre_pos, pre_vel, delta)
+	_update_animation(was_on_floor)
 	if not is_dashing:
 		_set_dash_time(dash_time_left + delta * dash_recovery_rate)
 	if is_on_floor():
@@ -638,20 +649,133 @@ func _tick_step_visual_offset(delta: float) -> void:
 		_step_visual_elapsed = 0.0
 
 
-func _update_animation():
-	return
-	# 若项目配置了冲刺动画，则冲刺期间优先播放。
-	if is_dashing and animated_sprite.sprite_frames.has_animation("dash"):
-		animated_sprite.play("dash")
-	# 贴墙姿态优先，显示贴墙动画。
-	elif is_wall_sliding:
-		animated_sprite.play("wall_jump")
-	elif not is_on_floor():
-		if velocity.y < 0.0:
-			animated_sprite.play("jump")
+func _play_anim(anim_name: StringName, is_transition: bool = false, restart: bool = false) -> bool:
+	if animation_player == null or not animation_player.has_animation(anim_name):
+		return false
+	if restart or animation_player.current_animation != anim_name or not animation_player.is_playing():
+		if restart and animation_player.current_animation == anim_name:
+			animation_player.stop()
+		animation_player.play(anim_name)
+	_anim_transition = anim_name if is_transition else &""
+	return true
+
+
+func _on_basic_attack_started(step: int) -> void:
+	if animation_player == null or is_dead:
+		return
+	var anim_name := StringName("attack_%d" % clampi(step, 1, 3))
+	if animation_player.has_animation(anim_name):
+		_play_anim(anim_name, true, true)
+
+
+func _is_attack_anim(anim_name: StringName) -> bool:
+	return anim_name == &"attack_1" or anim_name == &"attack_2" or anim_name == &"attack_3"
+
+
+func _on_animation_finished(anim_name: StringName) -> void:
+	if anim_name == _anim_transition:
+		_anim_transition = &""
+		_select_steady_animation()
+
+
+func _select_steady_animation() -> void:
+	if animation_player == null:
+		return
+	if not is_on_floor():
+		if velocity.y < -apex_speed_threshold * 0.35:
+			if not _play_anim(&"jump_rise"):
+				_play_anim(&"idle")
 		else:
-			animated_sprite.play("fall")
-	elif abs(velocity.x) > 10.0:
-		animated_sprite.play("run")
+			if not _play_anim(&"jump_fall"):
+				_play_anim(&"idle")
+		return
+	if absf(velocity.x) > 10.0:
+		if not _play_anim(&"run"):
+			_play_anim(&"idle")
 	else:
-		animated_sprite.play("idle")
+		if not _play_anim(&"idle"):
+			_play_anim(&"run")
+
+
+func _update_animation(was_on_floor: bool = true) -> void:
+	if animation_player == null:
+		return
+	if _anim_transition != &"" and not animation_player.is_playing():
+		_anim_transition = &""
+
+	if is_dashing:
+		_anim_transition = &""
+		if not _play_anim(&"run"):
+			_play_anim(&"idle")
+		return
+
+	if _is_attack_anim(_anim_transition):
+		var atk := get_node_or_null("BasicAttack") as BasicAttack
+		if atk != null and atk.is_attacking:
+			return
+		# 第1/2段挥砍结束若无下一段输入，或第3段飞刀回收前保持播完动作本身；
+		# 若玩家已脱离攻击且开始明显移动/落地，则直接切出恢复正常运动态。
+		if not is_on_floor() and not was_on_floor:
+			return
+		if is_on_floor() and absf(velocity.x) <= 10.0:
+			return
+		_anim_transition = &""
+
+	var on_floor := is_on_floor()
+	var moving := absf(velocity.x) > 10.0
+
+	if not on_floor:
+		var rise_thresh := -apex_speed_threshold * 0.35
+		if was_on_floor:
+			if velocity.y < 0.0:
+				_was_rising_airborne = true
+				if not _play_anim(&"jump_start", true):
+					_play_anim(&"jump_rise")
+			else:
+				_was_rising_airborne = false
+				if not _play_anim(&"jump_apex", true):
+					_play_anim(&"jump_fall")
+			return
+
+		if velocity.y < rise_thresh:
+			_was_rising_airborne = true
+			if _anim_transition == &"jump_start":
+				return
+			_play_anim(&"jump_rise")
+		else:
+			if _was_rising_airborne:
+				_was_rising_airborne = false
+				if not _play_anim(&"jump_apex", true):
+					_play_anim(&"jump_fall")
+			elif _anim_transition == &"jump_apex":
+				return
+			else:
+				_play_anim(&"jump_fall")
+		return
+
+	_was_rising_airborne = false
+	if not was_on_floor:
+		if _play_anim(&"jump_land", true):
+			return
+	elif _anim_transition == &"jump_land":
+		if moving and animation_player.current_animation_position >= 0.10:
+			_play_anim(&"run")
+		return
+
+	var cur := animation_player.current_animation
+	if moving:
+		if _anim_transition == &"idle_to_run":
+			return
+		if cur == &"idle" or cur == &"run_to_idle" or cur == &"idle_to_run":
+			if _play_anim(&"idle_to_run", true):
+				return
+		if not _play_anim(&"run"):
+			_play_anim(&"idle")
+	else:
+		if _anim_transition == &"run_to_idle":
+			return
+		if cur == &"run" or cur == &"idle_to_run" or cur == &"run_to_idle":
+			if _play_anim(&"run_to_idle", true):
+				return
+		if not _play_anim(&"idle"):
+			_play_anim(&"run")

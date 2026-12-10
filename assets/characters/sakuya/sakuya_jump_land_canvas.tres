@@ -1,0 +1,9 @@
+[gd_resource type="CanvasTexture" format=3 uid="uid://bpndpltsopm48"]
+
+[ext_resource type="Texture2D" uid="uid://5lsih5heh1fh" path="res://assets/characters/sakuya/sakuya_jump_land_atlas.png" id="1_7vb8m"]
+[ext_resource type="Texture2D" uid="uid://bp3unoej6c78h" path="res://assets/characters/sakuya/sakuya_jump_land_atlas_normal.png" id="2_dsgd5"]
+
+[resource]
+diffuse_texture = ExtResource("1_7vb8m")
+normal_texture = ExtResource("2_dsgd5")
+texture_filter = 1

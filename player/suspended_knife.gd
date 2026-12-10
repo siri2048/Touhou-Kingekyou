@@ -14,6 +14,7 @@ const TIP_HALO := preload("res://assets/vfx/meac/light_point_soft.png")
 const TIP_POINT := preload("res://assets/vfx/meac/light_point.png")
 const TIP_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
 const PALETTE := preload("res://assets/vfx/combat_palette.tres")
+const AttackLightHelper := preload("res://common/attack_light.gd")
 
 var wielder: CharacterBody2D
 var hit_targets: Array[Node]
@@ -25,7 +26,7 @@ var direction := Vector2.RIGHT
 var _elapsed := 0.0
 var _origin := Vector2.ZERO
 var _rest_position := Vector2.ZERO
-var _rest_rotation := 0.0
+var _deploy_end_rotation := 0.0
 var _initial_rotation := 0.0
 var _spin_sign := 1.0
 var _travelled := 0.0
@@ -34,6 +35,7 @@ var _hitbox := Hitbox.new()
 var _shape := RectangleShape2D.new()
 var _collider := CollisionShape2D.new()
 var _tip_glow: Node2D
+var _light: PointLight2D
 
 
 func _ready() -> void:
@@ -42,6 +44,10 @@ func _ready() -> void:
 	_initial_rotation = rear_offset.angle()
 	_spin_sign = -1.0 if randf() < 0.5 else 1.0
 	rotation = _initial_rotation
+	direction = -rear_offset.normalized()
+	var initial_angle := _aim_direction_from(_origin + rear_offset).angle()
+	var base_end := _initial_rotation + _spin_sign * TAU * 1.75
+	_deploy_end_rotation = base_end + angle_difference(base_end, initial_angle)
 	_collider.shape = _shape
 	_collider.name = "CollisionShape2D"
 	_hitbox.collision_layer = 8
@@ -56,6 +62,7 @@ func _ready() -> void:
 	_hitbox.set_physics_process(false)
 	_hitbox.hit_confirmed.connect(_on_hit)
 	_tip_glow = _make_tip_glow()
+	_light = AttackLightHelper.create(self, Color(0.32, 0.80, 1.0, 1.0), 2.2, 0.95, 28.0, Vector2(BLADE_TIP, 0.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -68,34 +75,51 @@ func _physics_process(delta: float) -> void:
 			var progress := minf(_elapsed / DEPLOY_TIME, 1.0)
 			var eased := 1.0 - pow(1.0 - progress, 3.0)
 			var behind: Vector2 = wielder.hurtbox.global_position + rear_offset
+			direction = _aim_direction_from(behind)
+			_deploy_end_rotation += angle_difference(_deploy_end_rotation, direction.angle())
 			global_position = _origin.lerp(behind, eased)
-			global_rotation = _initial_rotation + _spin_sign * TAU * 1.75 * eased
+			global_rotation = lerpf(_initial_rotation, _deploy_end_rotation, eased)
 			if _elapsed >= DEPLOY_TIME - 0.000001:
 				_begin_pullback(behind)
 		Phase.PULLBACK:
+			_update_aim(_rest_position)
 			var progress := clampf(_elapsed / PULLBACK_TIME, 0.0, 1.0)
 			var draw_back := smoothstep(0.0, 1.0, progress)
 			global_position = _rest_position - direction * PULLBACK_DISTANCE * draw_back
-			global_rotation = lerp_angle(_rest_rotation, direction.angle(), smoothstep(0.0, 0.22, progress))
 			if _elapsed >= PULLBACK_TIME - 0.000001:
 				phase = Phase.FLASH
 				_elapsed = 0.0
 		Phase.FLASH:
+			_update_aim(_rest_position)
+			global_position = _rest_position - direction * PULLBACK_DISTANCE
+			if _light != null:
+				_light.energy = 3.6
 			if _elapsed >= FLASH_TIME - 0.000001:
 				_begin_thrust()
 		Phase.THRUST:
+			if _light != null:
+				_light.energy = 2.8
 			_advance_thrust(delta)
 	queue_redraw()
+
+
+func _aim_direction_from(anchor: Vector2) -> Vector2:
+	target_point = resolve_target.call()
+	var aimed := anchor.direction_to(target_point)
+	if aimed.is_zero_approx():
+		return direction if not direction.is_zero_approx() else -rear_offset.normalized()
+	return aimed
+
+
+func _update_aim(anchor: Vector2) -> void:
+	direction = _aim_direction_from(anchor)
+	global_rotation = direction.angle()
 
 
 func _begin_pullback(behind: Vector2) -> void:
 	global_position = behind
 	_rest_position = behind
-	_rest_rotation = global_rotation
-	target_point = resolve_target.call()
-	direction = behind.direction_to(target_point)
-	if direction.is_zero_approx():
-		direction = -rear_offset.normalized()
+	_update_aim(_rest_position)
 	phase = Phase.PULLBACK
 	_elapsed = 0.0
 

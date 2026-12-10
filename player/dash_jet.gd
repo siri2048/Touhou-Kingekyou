@@ -10,6 +10,7 @@ extends Node2D
 const RING_SHADER := preload("res://assets/shaders/dash_ring.gdshader")
 const BAR_SHADER := preload("res://assets/shaders/dash_bar.gdshader")
 const PARTICLES := preload("res://common/sweep_particles.tscn")
+const AttackLightHelper := preload("res://common/attack_light.gd")
 
 const RING_COUNT := 3
 ## 从物理原点到精灵中部的大致局部纵向偏移。
@@ -45,6 +46,7 @@ var _ring_anchors: Array[Vector2] = []
 var _ring_born: Array[bool] = []
 var _bars: MeshInstance2D
 var _particles: GPUParticles2D
+var _light: PointLight2D
 
 var _direction := Vector2.RIGHT
 var _time: float = 0.0
@@ -86,6 +88,7 @@ func fire(direction: Vector2, with_extras: bool = true) -> void:
 	if _with_extras:
 		_build_bars()
 		_build_particles()
+	_light = AttackLightHelper.create(_root, ring_color, 1.8, 1.2, 28.0)
 
 	_life = maxf(ring_duration + ring_delay * (RING_COUNT - 1), bar_lifetime) + 0.2
 	_active = true
@@ -97,6 +100,8 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_animate_rings()
+	if _light != null:
+		_light.energy = 1.8 * maxf(0.0, 1.0 - _time / maxf(ring_duration, 0.01))
 	if _with_extras:
 		if is_instance_valid(_actor) and _actor.is_dashing:
 			_life = maxf(_life, _time + maxf(bar_lifetime, _particles.lifetime))

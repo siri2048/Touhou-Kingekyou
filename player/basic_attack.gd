@@ -472,6 +472,7 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO, riposte: bool =
 	get_tree().current_scene.add_child(effect)
 	if riposte:
 		(effect.material as ShaderMaterial).set_shader_parameter("color_palette", RIPOSTE_PALETTE)
+		effect.light_color = Color(1.0, 0.78, 0.28, 1.0)
 	visuals[i] = effect
 	effect.start(attack_duration(), slash_glow_energy * effect_intensity)
 	if step == 3:

@@ -11,6 +11,7 @@ const STEP_WINDUP_FRAMES := preload("res://assets/vfx/time_arts/step_windup.tres
 const PARRY_WINDUP_FRAMES := preload("res://assets/vfx/time_arts/parry_windup.tres")
 const CAPACITY := 100.0
 const TILE_SIZE := 32.0
+const FALLBACK_AIM_TILES := 1.5
 const KNIFE_COUNT := 3
 const ACTIONS: Array[StringName] = [&"suspend_knives", &"time_step", &"private_square"]
 
@@ -41,7 +42,7 @@ var _field_center := Vector2.ZERO
 var _knives: Array[SuspendedKnife] = []
 var _knife_facing := Vector2.RIGHT
 var _knife_target := Vector2.ZERO
-var _knife_target_resolved := false
+var _knife_target_enemy: EnemyBase = null
 var _step_direction := Vector2.RIGHT
 var _parry_rewarded := false
 var _parry_cue: AnimatedSprite2D
@@ -152,7 +153,7 @@ func _deploy_knives() -> void:
 		return
 	gain_energy(-knife_cost)
 	_knives.clear()
-	_knife_target_resolved = false
+	_knife_target_enemy = null
 	var hit_targets: Array[Node] = []
 	# 每个等宽扇区抽一个角度，沿整个 90° 范围均匀分布。
 	var sector := PI / (2.0 * KNIFE_COUNT)
@@ -168,21 +169,35 @@ func _deploy_knives() -> void:
 		_knives.append(knife)
 
 
-func _resolve_knife_target() -> Vector2:
-	if _knife_target_resolved:
-		return _knife_target
-	_knife_target_resolved = true
-	var center: Vector2 = actor.hurtbox.global_position
-	_knife_target = center + _horizontal_facing() * (5.0 * TILE_SIZE)
+func _is_lockable_enemy(enemy: Variant) -> bool:
+	return is_instance_valid(enemy) and not enemy.is_queued_for_deletion() \
+		and enemy is EnemyBase and enemy.state != EnemyBase.State.DEAD \
+		and is_instance_valid(enemy.hurtbox)
+
+
+func _find_nearest_enemy(center: Vector2) -> EnemyBase:
+	var nearest: EnemyBase = null
 	var nearest_distance := INF
 	for enemy in get_tree().get_nodes_in_group(&"enemies"):
-		if not enemy is EnemyBase or enemy.state == EnemyBase.State.DEAD or enemy.hurtbox == null:
+		if not _is_lockable_enemy(enemy):
 			continue
-		var point: Vector2 = enemy.hurtbox.global_position
+		var candidate := enemy as EnemyBase
+		var point: Vector2 = candidate.hurtbox.global_position
 		var distance := center.distance_squared_to(point)
 		if distance < nearest_distance:
 			nearest_distance = distance
-			_knife_target = point
+			nearest = candidate
+	return nearest
+
+
+func _resolve_knife_target() -> Vector2:
+	var center: Vector2 = actor.hurtbox.global_position
+	if not _is_lockable_enemy(_knife_target_enemy):
+		_knife_target_enemy = _find_nearest_enemy(center)
+	if _knife_target_enemy != null:
+		_knife_target = _knife_target_enemy.hurtbox.global_position
+	else:
+		_knife_target = center + _horizontal_facing() * (FALLBACK_AIM_TILES * TILE_SIZE)
 	return _knife_target
 
 
@@ -300,6 +315,7 @@ func _clear() -> void:
 	for child in get_children():
 		child.queue_free()
 	_knives.clear()
+	_knife_target_enemy = null
 	_buffered.clear()
 	knife_cast_left = 0.0
 	step_cast_left = 0.0

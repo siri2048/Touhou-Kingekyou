@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "animation": "jump_fall",
+  "fps": 20.0,
+  "loop": true,
+  "facing": "left",
+  "source_size": [
+    96,
+    96
+  ],
+  "char_height": 64,
+  "trim_margin": 2,
+  "sprite_position": [
+    0,
+    -45
+  ],
+  "atlas_size": [
+    320,
+    69
+  ],
+  "diffuse": "sakuya_jump_fall_atlas.png",
+  "normal": "sakuya_jump_fall_atlas_normal.png",
+  "frames": [
+    {
+      "index": 0,
+      "rect": [
+        0,
+        0,
+        42,
+        67
+      ],
+      "trim_box": [
+        23,
+        27,
+        42,
+        67
+      ],
+      "offset": [
+        -4.0,
+        12.5
+      ]
+    },
+    {
+      "index": 1,
+      "rect": [
+        43,
+        0,
+        40,
+        68
+      ],
+      "trim_box": [
+        25,
+        27,
+        40,
+        68
+      ],
+      "offset": [
+        -3.0,
+        13.0
+      ]
+    },
+    {
+      "index": 2,
+      "rect": [
+        84,
+        0,
+        37,
+        69
+      ],
+      "trim_box": [
+        28,
+        26,
+        37,
+        69
+      ],
+      "offset": [
+        -1.5,
+        12.5
+      ]
+    },
+    {
+      "index": 3,
+      "rect": [
+        122,
+        0,
+        38,
+        69
+      ],
+      "trim_box": [
+        27,
+        26,
+        38,
+        69
+      ],
+      "offset": [
+        -2.0,
+        12.5
+      ]
+    },
+    {
+      "index": 4,
+      "rect": [
+        161,
+        0,
+        41,
+        68
+      ],
+      "trim_box": [
+        24,
+        27,
+        41,
+        68
+      ],
+      "offset": [
+        -3.5,
+        13.0
+      ]
+    },
+    {
+      "index": 5,
+      "rect": [
+        203,
+        0,
+        38,
+        69
+      ],
+      "trim_box": [
+        27,
+        26,
+        38,
+        69
+      ],
+      "offset": [
+        -2.0,
+        12.5
+      ]
+    },
+    {
+      "index": 6,
+      "rect": [
+        242,
+        0,
+        37,
+        69
+      ],
+      "trim_box": [
+        28,
+        26,
+        37,
+        69
+      ],
+      "offset": [
+        -1.5,
+        12.5
+      ]
+    },
+    {
+      "index": 7,
+      "rect": [
+        280,
+        0,
+        40,
+        68
+      ],
+      "trim_box": [
+        25,
+        27,
+        40,
+        68
+      ],
+      "offset": [
+        -3.0,
+        13.0
+      ]
+    }
+  ]
+}

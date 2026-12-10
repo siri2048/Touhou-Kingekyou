@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "animation": "attack_3",
+  "fps": 20.0,
+  "loop": false,
+  "facing": "left",
+  "source_size": [
+    96,
+    96
+  ],
+  "char_height": 64,
+  "trim_margin": 2,
+  "sprite_position": [
+    0,
+    -45
+  ],
+  "atlas_size": [
+    224,
+    62
+  ],
+  "diffuse": "sakuya_attack_3_atlas.png",
+  "normal": "sakuya_attack_3_atlas_normal.png",
+  "frames": [
+    {
+      "index": 0,
+      "rect": [
+        0,
+        0,
+        38,
+        57
+      ],
+      "trim_box": [
+        25,
+        39,
+        38,
+        57
+      ],
+      "offset": [
+        -4.0,
+        19.5
+      ]
+    },
+    {
+      "index": 1,
+      "rect": [
+        39,
+        0,
+        34,
+        59
+      ],
+      "trim_box": [
+        31,
+        37,
+        34,
+        59
+      ],
+      "offset": [
+        0.0,
+        18.5
+      ]
+    },
+    {
+      "index": 2,
+      "rect": [
+        74,
+        0,
+        44,
+        62
+      ],
+      "trim_box": [
+        20,
+        34,
+        44,
+        62
+      ],
+      "offset": [
+        -6.0,
+        17.0
+      ]
+    },
+    {
+      "index": 3,
+      "rect": [
+        119,
+        0,
+        39,
+        62
+      ],
+      "trim_box": [
+        25,
+        34,
+        39,
+        62
+      ],
+      "offset": [
+        -3.5,
+        17.0
+      ]
+    },
+    {
+      "index": 4,
+      "rect": [
+        159,
+        0,
+        31,
+        61
+      ],
+      "trim_box": [
+        32,
+        35,
+        31,
+        61
+      ],
+      "offset": [
+        -0.5,
+        17.5
+      ]
+    },
+    {
+      "index": 5,
+      "rect": [
+        191,
+        0,
+        33,
+        61
+      ],
+      "trim_box": [
+        31,
+        35,
+        33,
+        61
+      ],
+      "offset": [
+        -0.5,
+        17.5
+      ]
+    }
+  ]
+}

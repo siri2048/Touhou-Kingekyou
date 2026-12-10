@@ -5,6 +5,7 @@ const SLASH_SHADER := preload("res://assets/shaders/slash.gdshader")
 const SHAPE := preload("res://assets/vfx/meac/knife1.png")
 const PALETTE := preload("res://assets/vfx/combat_palette.tres")
 const SWEEP_PARTICLES := preload("res://common/sweep_particles.tscn")
+const AttackLightHelper := preload("res://common/attack_light.gd")
 const PLAYBACK_TICKS := TerraBladeSwing.TICK_COUNT - TerraBladeSwing.FIRST_ACTIVE_TICK
 const DEFAULT_SLASH_SCALE := 1.2
 
@@ -42,6 +43,9 @@ var _history_elapsed: float = 0.0
 var _last_emitted_tick: int = TerraBladeSwing.FIRST_ACTIVE_TICK - 1
 var _tail_history := PackedVector2Array()
 var _particles: GPUParticles2D
+var light_color: Color = Color(0.28, 0.78, 1.0, 1.0)
+var _base_light_energy: float = 0.0
+var _light: PointLight2D
 
 @onready var animation_player: AnimationPlayer = $AnimationPlayer
 
@@ -69,6 +73,7 @@ func _ready() -> void:
 	_particles.visibility_rect = Rect2(_particles.visibility_rect.position * size_ratio,
 		_particles.visibility_rect.size * size_ratio)
 	add_child(_particles)
+	_light = AttackLightHelper.create(self, light_color, 0.0, 1.35 * size_ratio, 34.0)
 	swing = TerraBladeSwing.new()
 	if symmetric_sweep:
 		# 起手位于攻击轴负侧，收刀落在镜像角度；当前轨迹总计少扫约四十二度。
@@ -84,6 +89,10 @@ func _ready() -> void:
 
 func start(duration: float, glow_energy: float) -> void:
 	(material as ShaderMaterial).set_shader_parameter("energy", glow_energy)
+	_base_light_energy = clampf(glow_energy / 3.2, 0.0, 2.0) * 3.4
+	if _light != null:
+		_light.color = light_color
+		_light.energy = _base_light_energy
 	animation_player.speed_scale = 0.25 / duration
 	animation_player.play("slash")
 	animation_player.advance(0.0)
@@ -136,6 +145,7 @@ func advance_tail(delta: float) -> void:
 			_tail_history.resize(_current_history().size())
 	trail_opacity = pow(1.0 - clampf(_fade_elapsed / fade_duration, 0.0, 1.0), 1.6)
 	(material as ShaderMaterial).set_shader_parameter("trail_opacity", trail_opacity)
+	_update_light()
 	_build_history_mesh(_tail_history)
 	# 继续保留节点，直到其世界空间的路径粒子播放完毕。
 	if _fade_elapsed >= maxf(fade_duration, 0.45):
@@ -162,8 +172,17 @@ func _apply_pose() -> void:
 		+ floori(phase * PLAYBACK_TICKS + 0.00001))
 	main_vector = raw_vector_at(source_tick) * Vector2(1.0, direction)
 	center_offset = _center_at(source_tick)
+	_update_light()
 	_build_history_mesh(_current_history())
 	_emit_sweep_particles()
+
+
+func _update_light() -> void:
+	if _light == null:
+		return
+	_light.color = light_color
+	_light.position = (center_offset + main_vector * 0.6) * slash_scale
+	_light.energy = _base_light_energy * trail_opacity * (1.0 + hit_flash * 0.55)
 
 
 func _emit_sweep_particles() -> void:

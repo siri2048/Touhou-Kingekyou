@@ -33,9 +33,9 @@ size = Vector2(640, 32)
 [node name="World" type="Node2D" unique_id=329961337]
 script = ExtResource("7_world")
 opponent_scene = ExtResource("3_melee")
-enemy_count = 5
 enemy_lives = 2
 player_lives = 10
+hide_victory_ui = true
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=165963641 node_paths=PackedStringArray("follow_target")]
 script = ExtResource("10_vertical_camera")
@@ -67,6 +67,7 @@ z_index = 1
 copy_mode = 2
 
 [node name="PixelVfxFilter" type="Node2D" parent="." unique_id=1726384910]
+visible = false
 script = ExtResource("9_pixel_vfx_filter")
 
 [node name="StaticBody2D2" type="StaticBody2D" parent="." unique_id=490526495]

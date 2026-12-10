@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cis2dtv07546a"]
 
-[ext_resource type="Texture2D" path="res://assets/vfx/time_arts/step_windup.png" id="1_atlas"]
+[ext_resource type="Texture2D" uid="uid://bbop8c6x5qj64" path="res://assets/vfx/time_arts/step_windup.png" id="1_atlas"]
 
 [sub_resource type="AtlasTexture" id="Atlas_0"]
 atlas = ExtResource("1_atlas")
@@ -29,14 +29,23 @@ filter_clip = true
 
 [resource]
 animations = [{
-"frames": [
-{"duration": 1.0, "texture": SubResource("Atlas_0")},
-{"duration": 1.0, "texture": SubResource("Atlas_1")},
-{"duration": 1.0, "texture": SubResource("Atlas_2")},
-{"duration": 1.0, "texture": SubResource("Atlas_3")},
-{"duration": 1.0, "texture": SubResource("Atlas_4")},
-],
-"loop": false,
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Atlas_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_4")
+}],
+"loop": 0,
 "name": &"default",
 "speed": 60.0
 }]

@@ -1,0 +1,658 @@
+[gd_resource type="AnimationLibrary" format=3 uid="uid://bynlbutd1lrus"]
+
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_idle_canvas.tres" id="1_kgv4m"]
+[ext_resource type="Texture2D" uid="uid://dqxq1wp47s8qk" path="res://assets/characters/sakuya/sakuya_run_canvas.tres" id="1_skshr"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_attack_1_canvas.tres" id="1_v50hu"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_idle_to_run_canvas.tres" id="2_8gkuj"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_attack_2_canvas.tres" id="2_pntvg"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_apex_canvas.tres" id="3_l5gb8"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_attack_3_canvas.tres" id="3_td1s0"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_fall_canvas.tres" id="4_3i4n5"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_land_canvas.tres" id="5_qb4xk"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_rise_canvas.tres" id="6_dyrn2"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_start_canvas.tres" id="7_11cbw"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_run_to_idle_canvas.tres" id="9_kykfx"]
+
+[sub_resource type="Animation" id="Animation_td1s0"]
+length = 0.17497812773403326
+step = 0.04374453
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("1_v50hu")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 29, 60), Rect2(30, 0, 30, 60), Rect2(61, 0, 32, 62), Rect2(94, 0, 34, 63)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(0.5, 18), Vector2(0, 18), Vector2(-1, 17), Vector2(-1, 16.5)]
+}
+
+[sub_resource type="Animation" id="Animation_w2ox1"]
+length = 0.17497812773403326
+step = 0.04374453
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("2_pntvg")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 38, 58), Rect2(39, 0, 33, 61), Rect2(73, 0, 33, 64), Rect2(107, 0, 35, 64)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(1, 19), Vector2(4.5, 17.5), Vector2(5.5, 16), Vector2(5.5, 16)]
+}
+
+[sub_resource type="Animation" id="Animation_suxmr"]
+length = 0.3
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("3_td1s0")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 38, 57), Rect2(39, 0, 34, 59), Rect2(74, 0, 44, 62), Rect2(119, 0, 39, 62), Rect2(159, 0, 31, 61), Rect2(191, 0, 33, 61)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(-4, 19.5), Vector2(0, 18.5), Vector2(-6, 17), Vector2(-3.5, 17), Vector2(-0.5, 17.5), Vector2(-0.5, 17.5)]
+}
+
+[sub_resource type="Animation" id="Animation_k4d81"]
+length = 8.35
+loop_mode = 1
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("1_kgv4m")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.65, 1.7, 1.75, 1.8, 1.85, 1.9, 1.95, 2, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35, 2.4, 2.45, 2.5, 2.55, 2.6, 2.65, 2.7, 2.75, 2.8, 2.85, 2.9, 2.95, 3, 3.05, 3.1, 3.15, 3.2, 3.25, 3.3, 3.35, 3.4, 3.45, 3.5, 3.55, 3.6, 3.65, 3.7, 3.75, 3.8, 3.85, 3.9, 3.95, 4, 4.05, 4.1, 4.15, 4.2, 4.25, 4.3, 4.35, 4.4, 4.45, 4.5, 4.55, 4.6, 4.65, 4.7, 4.75, 4.8, 4.85, 4.9, 4.95, 5, 5.05, 5.1, 5.15, 5.2, 5.25, 5.3, 5.35, 5.4, 5.45, 5.5, 5.55, 5.6, 5.65, 5.7, 5.75, 5.8, 5.85, 5.9, 5.95, 6, 6.05, 6.1, 6.15, 6.2, 6.25, 6.3, 6.35, 6.4, 6.45, 6.5, 6.55, 6.6, 6.65, 6.7, 6.75, 6.8, 6.85, 6.9, 6.95, 7, 7.05, 7.1, 7.15, 7.2, 7.25, 7.3, 7.35, 7.4, 7.45, 7.5, 7.55, 7.6, 7.65, 7.7, 7.75, 7.8, 7.85, 7.9, 7.95, 8, 8.05, 8.1, 8.15, 8.2, 8.25, 8.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 32, 66), Rect2(33, 0, 32, 66), Rect2(66, 0, 32, 66), Rect2(99, 0, 32, 66), Rect2(132, 0, 32, 66), Rect2(165, 0, 32, 66), Rect2(198, 0, 32, 66), Rect2(231, 0, 32, 66), Rect2(264, 0, 32, 66), Rect2(297, 0, 32, 66), Rect2(330, 0, 32, 66), Rect2(363, 0, 32, 66), Rect2(396, 0, 32, 66), Rect2(429, 0, 32, 66), Rect2(462, 0, 32, 66), Rect2(495, 0, 32, 66), Rect2(528, 0, 32, 66), Rect2(561, 0, 32, 66), Rect2(594, 0, 32, 66), Rect2(627, 0, 32, 66), Rect2(660, 0, 32, 66), Rect2(693, 0, 32, 66), Rect2(726, 0, 32, 66), Rect2(759, 0, 32, 66), Rect2(792, 0, 32, 66), Rect2(825, 0, 32, 66), Rect2(858, 0, 31, 66), Rect2(890, 0, 31, 66), Rect2(922, 0, 31, 66), Rect2(954, 0, 31, 66), Rect2(986, 0, 33, 66), Rect2(0, 67, 33, 66), Rect2(34, 67, 33, 66), Rect2(68, 67, 33, 66), Rect2(102, 67, 33, 66), Rect2(136, 67, 33, 66), Rect2(170, 67, 33, 66), Rect2(204, 67, 33, 66), Rect2(238, 67, 33, 66), Rect2(272, 67, 33, 66), Rect2(306, 67, 33, 66), Rect2(340, 67, 33, 66), Rect2(374, 67, 33, 66), Rect2(408, 67, 33, 66), Rect2(442, 67, 33, 66), Rect2(476, 67, 33, 66), Rect2(510, 67, 33, 66), Rect2(544, 67, 33, 66), Rect2(578, 67, 33, 66), Rect2(612, 67, 33, 66), Rect2(646, 67, 33, 67), Rect2(680, 67, 33, 66), Rect2(714, 67, 33, 66), Rect2(748, 67, 33, 66), Rect2(782, 67, 33, 66), Rect2(816, 67, 33, 66), Rect2(850, 67, 33, 66), Rect2(884, 67, 33, 66), Rect2(918, 67, 31, 66), Rect2(950, 67, 31, 66), Rect2(982, 67, 31, 66), Rect2(0, 135, 31, 66), Rect2(32, 135, 31, 66), Rect2(64, 135, 31, 66), Rect2(96, 135, 31, 66), Rect2(128, 135, 31, 66), Rect2(160, 135, 31, 66), Rect2(192, 135, 31, 66), Rect2(224, 135, 32, 66), Rect2(257, 135, 32, 66), Rect2(290, 135, 32, 66), Rect2(323, 135, 32, 66), Rect2(356, 135, 32, 66), Rect2(389, 135, 32, 66), Rect2(422, 135, 32, 66), Rect2(455, 135, 32, 66), Rect2(488, 135, 32, 66), Rect2(521, 135, 32, 66), Rect2(554, 135, 32, 66), Rect2(587, 135, 32, 66), Rect2(620, 135, 32, 66), Rect2(653, 135, 32, 66), Rect2(686, 135, 32, 66), Rect2(719, 135, 32, 66), Rect2(752, 135, 32, 66), Rect2(785, 135, 32, 66), Rect2(818, 135, 32, 66), Rect2(851, 135, 32, 66), Rect2(884, 135, 32, 66), Rect2(917, 135, 32, 66), Rect2(950, 135, 32, 66), Rect2(983, 135, 32, 66), Rect2(0, 202, 32, 66), Rect2(33, 202, 32, 66), Rect2(66, 202, 32, 66), Rect2(99, 202, 32, 66), Rect2(132, 202, 32, 66), Rect2(165, 202, 32, 66), Rect2(198, 202, 32, 66), Rect2(231, 202, 32, 66), Rect2(264, 202, 32, 66), Rect2(297, 202, 32, 66), Rect2(330, 202, 32, 66), Rect2(363, 202, 32, 66), Rect2(396, 202, 32, 66), Rect2(429, 202, 32, 66), Rect2(462, 202, 33, 66), Rect2(496, 202, 33, 67), Rect2(530, 202, 33, 67), Rect2(564, 202, 33, 66), Rect2(598, 202, 33, 66), Rect2(632, 202, 33, 66), Rect2(666, 202, 33, 66), Rect2(700, 202, 33, 66), Rect2(734, 202, 33, 67), Rect2(768, 202, 33, 67), Rect2(802, 202, 33, 67), Rect2(836, 202, 33, 67), Rect2(870, 202, 33, 67), Rect2(904, 202, 32, 67), Rect2(937, 202, 32, 67), Rect2(970, 202, 32, 67), Rect2(0, 270, 32, 67), Rect2(33, 270, 32, 67), Rect2(66, 270, 32, 67), Rect2(99, 270, 33, 66), Rect2(133, 270, 33, 66), Rect2(167, 270, 33, 66), Rect2(201, 270, 33, 66), Rect2(235, 270, 33, 66), Rect2(269, 270, 33, 66), Rect2(303, 270, 33, 66), Rect2(337, 270, 33, 66), Rect2(371, 270, 33, 66), Rect2(405, 270, 33, 66), Rect2(439, 270, 33, 66), Rect2(473, 270, 33, 66), Rect2(507, 270, 33, 66), Rect2(541, 270, 33, 66), Rect2(575, 270, 32, 66), Rect2(608, 270, 32, 66), Rect2(641, 270, 32, 66), Rect2(674, 270, 32, 66), Rect2(707, 270, 32, 66), Rect2(740, 270, 32, 66), Rect2(773, 270, 32, 66), Rect2(806, 270, 32, 66), Rect2(839, 270, 32, 66), Rect2(872, 270, 32, 66), Rect2(905, 270, 32, 66), Rect2(938, 270, 32, 66), Rect2(971, 270, 32, 66), Rect2(0, 338, 32, 66), Rect2(33, 338, 32, 66), Rect2(66, 338, 32, 66), Rect2(99, 338, 32, 66), Rect2(132, 338, 32, 66), Rect2(165, 338, 32, 66), Rect2(198, 338, 32, 66), Rect2(231, 338, 32, 66), Rect2(264, 338, 32, 66), Rect2(297, 338, 32, 66), Rect2(330, 338, 32, 66), Rect2(363, 338, 32, 66), Rect2(396, 338, 32, 66), Rect2(429, 338, 32, 66), Rect2(462, 338, 32, 66)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6, 1.65, 1.7, 1.75, 1.8, 1.85, 1.9, 1.95, 2, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35, 2.4, 2.45, 2.5, 2.55, 2.6, 2.65, 2.7, 2.75, 2.8, 2.85, 2.9, 2.95, 3, 3.05, 3.1, 3.15, 3.2, 3.25, 3.3, 3.35, 3.4, 3.45, 3.5, 3.55, 3.6, 3.65, 3.7, 3.75, 3.8, 3.85, 3.9, 3.95, 4, 4.05, 4.1, 4.15, 4.2, 4.25, 4.3, 4.35, 4.4, 4.45, 4.5, 4.55, 4.6, 4.65, 4.7, 4.75, 4.8, 4.85, 4.9, 4.95, 5, 5.05, 5.1, 5.15, 5.2, 5.25, 5.3, 5.35, 5.4, 5.45, 5.5, 5.55, 5.6, 5.65, 5.7, 5.75, 5.8, 5.85, 5.9, 5.95, 6, 6.05, 6.1, 6.15, 6.2, 6.25, 6.3, 6.35, 6.4, 6.45, 6.5, 6.55, 6.6, 6.65, 6.7, 6.75, 6.8, 6.85, 6.9, 6.95, 7, 7.05, 7.1, 7.15, 7.2, 7.25, 7.3, 7.35, 7.4, 7.45, 7.5, 7.55, 7.6, 7.65, 7.7, 7.75, 7.8, 7.85, 7.9, 7.95, 8, 8.05, 8.1, 8.15, 8.2, 8.25, 8.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 13.5), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1.5, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(0.5, 14), Vector2(0.5, 13.5), Vector2(0.5, 13.5), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 13.5), Vector2(0.5, 13.5), Vector2(0.5, 13.5), Vector2(0.5, 13.5), Vector2(0.5, 13.5), Vector2(1, 13.5), Vector2(1, 13.5), Vector2(1, 13.5), Vector2(1, 13.5), Vector2(1, 13.5), Vector2(1, 13.5), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(0.5, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14), Vector2(1, 14)]
+}
+
+[sub_resource type="Animation" id="Animation_78261"]
+length = 0.2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("2_8gkuj")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 31, 66), Rect2(32, 0, 32, 65), Rect2(65, 0, 33, 65), Rect2(99, 0, 33, 64)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(1.5, 14), Vector2(1, 14.5), Vector2(0.5, 15.5), Vector2(0.5, 16)]
+}
+
+[sub_resource type="Animation" id="Animation_8baa8"]
+length = 0.2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("3_l5gb8")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 45, 63), Rect2(46, 0, 42, 57), Rect2(89, 0, 43, 63), Rect2(133, 0, 42, 65)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(-4.5, 9.5), Vector2(-4, 6.5), Vector2(-4.5, 9.5), Vector2(-4, 11.5)]
+}
+
+[sub_resource type="Animation" id="Animation_k602k"]
+length = 0.4
+loop_mode = 1
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("4_3i4n5")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 42, 67), Rect2(43, 0, 40, 68), Rect2(84, 0, 37, 69), Rect2(122, 0, 38, 69), Rect2(161, 0, 41, 68), Rect2(203, 0, 38, 69), Rect2(242, 0, 37, 69), Rect2(280, 0, 40, 68)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(-4, 12.5), Vector2(-3, 13), Vector2(-1.5, 12.5), Vector2(-2, 12.5), Vector2(-3.5, 13), Vector2(-2, 12.5), Vector2(-1.5, 12.5), Vector2(-3, 13)]
+}
+
+[sub_resource type="Animation" id="Animation_uwyiw"]
+length = 0.25
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("5_qb4xk")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 39, 67), Rect2(40, 0, 32, 62), Rect2(73, 0, 32, 61), Rect2(106, 0, 31, 65), Rect2(138, 0, 34, 67)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(-2.5, 14.5), Vector2(1, 17), Vector2(1, 17.5), Vector2(1.5, 15.5), Vector2(0, 13.5)]
+}
+
+[sub_resource type="Animation" id="Animation_e7qxv"]
+length = 0.4
+loop_mode = 1
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("6_dyrn2")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 44, 67), Rect2(45, 0, 44, 67), Rect2(90, 0, 44, 67), Rect2(135, 0, 44, 66), Rect2(180, 0, 44, 65), Rect2(225, 0, 44, 66), Rect2(270, 0, 44, 67), Rect2(315, 0, 44, 67)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(-5, 11.5), Vector2(-5, 11.5), Vector2(-5, 11.5), Vector2(-5, 11), Vector2(-5, 10.5), Vector2(-5, 11), Vector2(-5, 11.5), Vector2(-5, 11.5)]
+}
+
+[sub_resource type="Animation" id="Animation_xfupr"]
+length = 0.2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("7_11cbw")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 45, 55), Rect2(46, 0, 46, 60), Rect2(93, 0, 46, 65), Rect2(140, 0, 45, 67)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(-4.5, 20.5), Vector2(-6, 18), Vector2(-5, 15.5), Vector2(-5.5, 11.5)]
+}
+
+[sub_resource type="Animation" id="Animation_ew2ak"]
+length = 0.7
+loop_mode = 1
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("1_skshr")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 34, 63), Rect2(35, 0, 39, 64), Rect2(75, 0, 40, 64), Rect2(116, 0, 41, 63), Rect2(158, 0, 40, 65), Rect2(199, 0, 39, 65), Rect2(239, 0, 35, 63), Rect2(275, 0, 36, 63), Rect2(312, 0, 38, 63), Rect2(351, 0, 38, 64), Rect2(390, 0, 38, 64), Rect2(429, 0, 36, 63), Rect2(466, 0, 35, 64), Rect2(0, 66, 33, 63)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(0, 16.5), Vector2(-2.5, 16), Vector2(-3, 15), Vector2(-3.5, 13.5), Vector2(-3, 14.5), Vector2(-1.5, 15.5), Vector2(-0.5, 16.5), Vector2(-1, 16.5), Vector2(-1, 15.5), Vector2(-1, 14), Vector2(-1, 14), Vector2(-1, 14.5), Vector2(-0.5, 16), Vector2(0.5, 16.5)]
+}
+
+[sub_resource type="Animation" id="Animation_8kfd5"]
+length = 0.2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite:texture")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [ExtResource("9_kykfx")]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Sprite:region_enabled")
+tracks/1/interp = 0
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Sprite:region_rect")
+tracks/2/interp = 0
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Rect2(0, 0, 34, 63), Rect2(35, 0, 33, 65), Rect2(69, 0, 33, 66), Rect2(103, 0, 33, 66)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Sprite:offset")
+tracks/3/interp = 0
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(0, 16.5), Vector2(0.5, 15.5), Vector2(0.5, 15), Vector2(0.5, 14)]
+}
+
+[resource]
+_data = {
+&"attack_1": SubResource("Animation_td1s0"),
+&"attack_2": SubResource("Animation_w2ox1"),
+&"attack_3": SubResource("Animation_suxmr"),
+&"idle": SubResource("Animation_k4d81"),
+&"idle_to_run": SubResource("Animation_78261"),
+&"jump_apex": SubResource("Animation_8baa8"),
+&"jump_fall": SubResource("Animation_k602k"),
+&"jump_land": SubResource("Animation_uwyiw"),
+&"jump_rise": SubResource("Animation_e7qxv"),
+&"jump_start": SubResource("Animation_xfupr"),
+&"run": SubResource("Animation_ew2ak"),
+&"run_to_idle": SubResource("Animation_8kfd5")
+}

@@ -1,0 +1,9 @@
+[gd_resource type="CanvasTexture" format=3 uid="uid://cd5m210uyv31g"]
+
+[ext_resource type="Texture2D" uid="uid://cy63dtrbpj5r5" path="res://assets/characters/sakuya/sakuya_idle_atlas.png" id="1_jx4vq"]
+[ext_resource type="Texture2D" uid="uid://mqce5ngpro6n" path="res://assets/characters/sakuya/sakuya_idle_atlas_normal.png" id="2_umli1"]
+
+[resource]
+diffuse_texture = ExtResource("1_jx4vq")
+normal_texture = ExtResource("2_umli1")
+texture_filter = 1

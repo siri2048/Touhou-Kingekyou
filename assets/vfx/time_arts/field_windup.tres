@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://d13ebuioweerm"]
 
-[ext_resource type="Texture2D" path="res://assets/vfx/time_arts/field_windup.png" id="1_atlas"]
+[ext_resource type="Texture2D" uid="uid://bob1hn013gda7" path="res://assets/vfx/time_arts/field_windup.png" id="1_atlas"]
 
 [sub_resource type="AtlasTexture" id="Atlas_0"]
 atlas = ExtResource("1_atlas")
@@ -69,22 +69,47 @@ filter_clip = true
 
 [resource]
 animations = [{
-"frames": [
-{"duration": 1.0, "texture": SubResource("Atlas_0")},
-{"duration": 1.0, "texture": SubResource("Atlas_1")},
-{"duration": 1.0, "texture": SubResource("Atlas_2")},
-{"duration": 1.0, "texture": SubResource("Atlas_3")},
-{"duration": 1.0, "texture": SubResource("Atlas_4")},
-{"duration": 1.0, "texture": SubResource("Atlas_5")},
-{"duration": 1.0, "texture": SubResource("Atlas_6")},
-{"duration": 1.0, "texture": SubResource("Atlas_7")},
-{"duration": 1.0, "texture": SubResource("Atlas_8")},
-{"duration": 1.0, "texture": SubResource("Atlas_9")},
-{"duration": 1.0, "texture": SubResource("Atlas_10")},
-{"duration": 1.0, "texture": SubResource("Atlas_11")},
-{"duration": 1.0, "texture": SubResource("Atlas_12")},
-],
-"loop": false,
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Atlas_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_7")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_8")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_9")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_10")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_11")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_12")
+}],
+"loop": 0,
 "name": &"default",
 "speed": 15.38461538
 }]

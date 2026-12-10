@@ -3,7 +3,9 @@ extends Node2D
 const LIFETIME := 0.46
 const SpriteFx := preload("res://common/skill_sprite_fx.gd")
 const PARRY_FRAMES := preload("res://assets/vfx/time_arts/perfect_maid_parry.tres")
+const AttackLightHelper := preload("res://common/attack_light.gd")
 var _age := 0.0
+var _light: PointLight2D
 
 
 func _ready() -> void:
@@ -13,6 +15,7 @@ func _ready() -> void:
 	sparks.name = "ParrySparks"
 	add_child(sparks)
 	sparks.play(&"default", 1.35)
+	_light = AttackLightHelper.create(self, Color(1.0, 0.76, 0.26, 1.0), 4.2, 1.9, 36.0)
 
 
 func _process(delta: float) -> void:
@@ -20,6 +23,8 @@ func _process(delta: float) -> void:
 	if _age >= LIFETIME:
 		queue_free()
 		return
+	if _light != null:
+		_light.energy = 4.2 * pow(1.0 - clampf(_age / LIFETIME, 0.0, 1.0), 2.0)
 	queue_redraw()
 
 

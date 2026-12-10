@@ -107,8 +107,9 @@ func _run() -> void:
 	check(await wait_for_knife_phase(first, Knife.Phase.PULLBACK, 25), "the knives aim automatically")
 	for blade in blades:
 		check(blade.global_position.is_equal_approx(center + blade.rear_offset)
-			and blade.target_point.is_equal_approx(dummy.hurtbox.global_position),
-			"the knives reach their offsets and lock the closest enemy")
+			and blade.target_point.is_equal_approx(dummy.hurtbox.global_position)
+			and absf(angle_difference(blade.global_rotation, blade.direction.angle())) < 0.001,
+			"the knives reach their offsets, lock the closest enemy, and stop spinning already facing it")
 	var rest := first.global_position
 	for _frame in range(29):
 		await physics_frame
@@ -141,8 +142,8 @@ func _run() -> void:
 	await key(KEY_E)
 	for _frame in range(36):
 		await physics_frame
-	check(arts._knife_target.is_equal_approx(center + Vector2(160, 0)) and arts.energy == 60.0,
-		"without an enemy the knives aim five tiles ahead")
+	check(arts._knife_target.is_equal_approx(center + Vector2(48, 0)) and arts.energy == 60.0,
+		"without an enemy the knives aim 1.5 tiles ahead")
 	for _frame in range(120):
 		if not arts.has_active_knives():
 			break
@@ -223,5 +224,132 @@ func _run() -> void:
 	player.hurtbox.receive_hit(AttackData.new(), enemy, player.hurtbox.global_position)
 	check(arts.energy == 15.0 and player.riposte_ready and player.parry_cooldown_left == 0.0,
 		"Perfect Maid grants the existing riposte and rewards one active parry window once")
+
+	for leftover in get_nodes_in_group(&"enemies"):
+		leftover.queue_free()
+	await physics_frame
+	await physics_frame
+	arts.energy = 100.0
+	player.get_node("Sprite").flip_h = true
+	var tracked := preload("res://enemies/dummy_enemy.tscn").instantiate() as EnemyBase
+	tracked.position = player.position + Vector2(120, 0)
+	current_scene.add_child(tracked)
+	tracked.set_physics_process(false)
+	await physics_frame
+
+	await key(KEY_E)
+	for _frame in range(15):
+		if arts.has_active_knives():
+			break
+		await physics_frame
+	var tracked_blades: Array[Knife] = arts._knives.duplicate()
+	check(tracked_blades.size() == 3 and await wait_for_knife_phase(tracked_blades[0], Knife.Phase.PULLBACK, 25),
+		"tracked volley deploys and enters pullback")
+	var immediate_aim_ok := true
+	for blade in tracked_blades:
+		if absf(angle_difference(blade.global_rotation, blade.direction.angle())) >= 0.001:
+			immediate_aim_ok = false
+	check(immediate_aim_ok, "tracked knives stop spinning already facing their locked enemy")
+
+	tracked.position += Vector2(24, -48)
+	await physics_frame
+	var pullback_track_ok := true
+	for blade in tracked_blades:
+		var expected_angle := blade._rest_position.direction_to(tracked.hurtbox.global_position).angle()
+		if not blade.target_point.is_equal_approx(tracked.hurtbox.global_position) \
+				or absf(angle_difference(blade.global_rotation, expected_angle)) >= 0.001:
+			pullback_track_ok = false
+	check(pullback_track_ok, "knives keep aiming at the moving enemy during pullback")
+
+	check(await wait_for_knife_phase(tracked_blades[0], Knife.Phase.FLASH, 35), "tracked volley enters flash")
+	tracked.position += Vector2(16, -24)
+	await physics_frame
+	var flash_track_ok := true
+	for blade in tracked_blades:
+		var expected_angle := blade._rest_position.direction_to(tracked.hurtbox.global_position).angle()
+		if not blade.target_point.is_equal_approx(tracked.hurtbox.global_position) \
+				or absf(angle_difference(blade.global_rotation, expected_angle)) >= 0.001:
+			flash_track_ok = false
+	check(flash_track_ok, "knives keep aiming at the moving enemy during flash")
+
+	check(await wait_for_knife_phase(tracked_blades[0], Knife.Phase.THRUST, 6), "tracked volley launches thrust")
+	var launch_dirs: Array[Vector2] = []
+	var launch_rots: Array[float] = []
+	var launch_pos: Array[Vector2] = []
+	for blade in tracked_blades:
+		launch_dirs.append(blade.direction)
+		launch_rots.append(blade.global_rotation)
+		launch_pos.append(blade.global_position)
+	tracked.position += Vector2(0, 140)
+	for _frame in range(3):
+		await physics_frame
+	var straight_thrust_ok := true
+	for index in range(tracked_blades.size()):
+		var blade := tracked_blades[index]
+		if not is_instance_valid(blade):
+			continue
+		var delta_pos := blade.global_position - launch_pos[index]
+		if not blade.direction.is_equal_approx(launch_dirs[index]) \
+				or absf(angle_difference(blade.global_rotation, launch_rots[index])) >= 0.0001 \
+				or delta_pos.length() < 1.0 \
+				or not delta_pos.normalized().is_equal_approx(launch_dirs[index]):
+			straight_thrust_ok = false
+	check(straight_thrust_ok, "after thrust starts, knives fly straight without changing direction")
+	for _frame in range(120):
+		if not arts.has_active_knives():
+			break
+		await physics_frame
+
+	await key(KEY_E)
+	for _frame in range(15):
+		if arts.has_active_knives():
+			break
+		await physics_frame
+	var fallback_blades: Array[Knife] = arts._knives.duplicate()
+	check(fallback_blades.size() == 3 and await wait_for_knife_phase(fallback_blades[0], Knife.Phase.PULLBACK, 25),
+		"fallback volley deploys and enters pullback")
+	tracked.queue_free()
+	await physics_frame
+	await physics_frame
+	var expected_right: Vector2 = player.hurtbox.global_position + Vector2(48, 0)
+	var fallback_right_ok := true
+	for blade in fallback_blades:
+		var expected_angle := blade._rest_position.direction_to(expected_right).angle()
+		if not blade.target_point.is_equal_approx(expected_right) \
+				or absf(angle_difference(blade.global_rotation, expected_angle)) >= 0.001:
+			fallback_right_ok = false
+	check(fallback_right_ok, "when locked enemy is gone, knives fall back to 1.5 tiles ahead")
+
+	player.position += Vector2(-20, -12)
+	player.get_node("Sprite").flip_h = false
+	await physics_frame
+	var expected_left: Vector2 = player.hurtbox.global_position + Vector2(-48, 0)
+	var fallback_left_ok := true
+	for blade in fallback_blades:
+		var expected_angle := blade._rest_position.direction_to(expected_left).angle()
+		if not blade.target_point.is_equal_approx(expected_left) \
+				or absf(angle_difference(blade.global_rotation, expected_angle)) >= 0.001:
+			fallback_left_ok = false
+	check(fallback_left_ok, "fallback aim tracks player movement and facing until thrust")
+
+	check(await wait_for_knife_phase(fallback_blades[0], Knife.Phase.THRUST, 35), "fallback volley enters thrust")
+	var fb_dirs: Array[Vector2] = []
+	var fb_rots: Array[float] = []
+	for blade in fallback_blades:
+		fb_dirs.append(blade.direction)
+		fb_rots.append(blade.global_rotation)
+	player.get_node("Sprite").flip_h = true
+	for _frame in range(2):
+		await physics_frame
+	var fb_straight_ok := true
+	for index in range(fallback_blades.size()):
+		var blade := fallback_blades[index]
+		if not is_instance_valid(blade):
+			continue
+		if not blade.direction.is_equal_approx(fb_dirs[index]) \
+				or absf(angle_difference(blade.global_rotation, fb_rots[index])) >= 0.0001:
+			fb_straight_ok = false
+	check(fb_straight_ok, "fallback thrust ignores player facing changes after launch")
+
 	print("TIME ARTS: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

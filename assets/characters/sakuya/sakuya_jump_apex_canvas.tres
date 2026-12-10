@@ -1,0 +1,9 @@
+[gd_resource type="CanvasTexture" format=3 uid="uid://csgq627mj8y8d"]
+
+[ext_resource type="Texture2D" uid="uid://6kix04orjt4o" path="res://assets/characters/sakuya/sakuya_jump_apex_atlas.png" id="1_5muiu"]
+[ext_resource type="Texture2D" uid="uid://ur7o305xhlp4" path="res://assets/characters/sakuya/sakuya_jump_apex_atlas_normal.png" id="2_ax4nc"]
+
+[resource]
+diffuse_texture = ExtResource("1_5muiu")
+normal_texture = ExtResource("2_ax4nc")
+texture_filter = 1
