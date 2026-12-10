@@ -188,6 +188,24 @@ def parse_args() -> argparse.Namespace:
         default=4,
         help="Number of intermediate transition frames to render when --blend-to-fbx is set.",
     )
+    parser.add_argument(
+        "--arm-abduction-deg",
+        type=float,
+        default=0.0,
+        help="Outward upper-arm abduction offset in degrees to prevent arms/knives clipping wide skirts.",
+    )
+    parser.add_argument(
+        "--blend-from-arm-abduction-deg",
+        type=float,
+        default=0.0,
+        help="Outward upper-arm abduction offset in degrees applied to the source pose in --blend-to-fbx.",
+    )
+    parser.add_argument(
+        "--blend-to-arm-abduction-deg",
+        type=float,
+        default=0.0,
+        help="Outward upper-arm abduction offset in degrees applied to the target pose in --blend-to-fbx.",
+    )
     return parser.parse_args(argv)
 
 
@@ -908,12 +926,32 @@ def prepare_mixamo_retarget(
     }
 
 
+def apply_arm_abduction(dst_arm: bpy.types.Object, deg_abd: float) -> None:
+    """Rotate left/right upper arms outward around world Y to avoid wide-skirt clipping."""
+    if abs(deg_abd) <= 1e-4:
+        return
+    arm_w = dst_arm.matrix_world.to_3x3().normalized()
+    rad = math.radians(deg_abd)
+    for bname, sign in (("腕.L", -1.0), ("左腕", -1.0), ("腕.R", 1.0), ("右腕", 1.0)):
+        pb = dst_arm.pose.bones.get(bname)
+        if pb is None:
+            continue
+        q_world = Quaternion(Vector((0.0, sign, 0.0)), rad).to_matrix()
+        r_cur_pose = (arm_w @ pb.matrix.to_3x3()).normalized()
+        r_cur_basis = pb.matrix_basis.to_3x3().normalized()
+        r_no_basis = r_cur_pose @ r_cur_basis.inverted()
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (r_no_basis.inverted() @ (q_world @ r_cur_pose)).to_quaternion()
+    bpy.context.view_layer.update()
+
+
 def apply_retargeted_frame(
     scene: bpy.types.Scene,
     dst_arm: bpy.types.Object,
     retarget_ctx: dict,
     frame: float,
     max_hip_z: float | None = None,
+    arm_abduction_deg: float = 0.0,
 ) -> None:
     fbx_arm = retarget_ctx["fbx_arm"]
     groove_name = retarget_ctx["groove_name"]
@@ -957,6 +995,7 @@ def apply_retargeted_frame(
         dst_pb.rotation_quaternion = (r_no_basis.inverted() @ r_dst_target).to_quaternion()
         bpy.context.view_layer.update()
 
+    apply_arm_abduction(dst_arm, arm_abduction_deg)
     apply_skirt_bone_follow(dst_arm)
 
 
@@ -966,9 +1005,17 @@ def capture_retargeted_pose(
     retarget_ctx: dict,
     frame: float,
     max_hip_z: float | None = None,
+    arm_abduction_deg: float = 0.0,
 ) -> dict:
     """Apply retargeted pose at frame and snapshot pelvis location and mapped bone rotations."""
-    apply_retargeted_frame(scene, dst_arm, retarget_ctx, frame, max_hip_z=max_hip_z)
+    apply_retargeted_frame(
+        scene,
+        dst_arm,
+        retarget_ctx,
+        frame,
+        max_hip_z=max_hip_z,
+        arm_abduction_deg=arm_abduction_deg,
+    )
     groove_name = retarget_ctx["groove_name"]
     groove_loc = (
         dst_arm.pose.bones[groove_name].location.copy()
@@ -1160,10 +1207,20 @@ def main() -> None:
     blend_poses: list[tuple[dict, dict, float]] = []
     if retarget_ctx is not None and retarget_ctx_b is not None:
         pose_a = capture_retargeted_pose(
-            scene, dst_arm, retarget_ctx, args.blend_from_frame, max_hip_z=args.max_hip_z
+            scene,
+            dst_arm,
+            retarget_ctx,
+            args.blend_from_frame,
+            max_hip_z=args.max_hip_z,
+            arm_abduction_deg=args.blend_from_arm_abduction_deg,
         )
         pose_b = capture_retargeted_pose(
-            scene, dst_arm, retarget_ctx_b, args.blend_to_frame, max_hip_z=args.max_hip_z
+            scene,
+            dst_arm,
+            retarget_ctx_b,
+            args.blend_to_frame,
+            max_hip_z=args.max_hip_z,
+            arm_abduction_deg=args.blend_to_arm_abduction_deg,
         )
         n_blend = max(1, args.blend_frames)
         for bi in range(n_blend):
@@ -1206,7 +1263,14 @@ def main() -> None:
                             pb.rotation_quaternion = Quaternion()
                             pb.location = Vector((0.0, 0.0, 0.0))
             elif retarget_ctx is not None:
-                apply_retargeted_frame(scene, dst_arm, retarget_ctx, frame, max_hip_z=args.max_hip_z)
+                apply_retargeted_frame(
+                    scene,
+                    dst_arm,
+                    retarget_ctx,
+                    frame,
+                    max_hip_z=args.max_hip_z,
+                    arm_abduction_deg=args.arm_abduction_deg,
+                )
                 if not args.unlock_hair:
                     for pb in dst_arm.pose.bones:
                         low = pb.name.lower()

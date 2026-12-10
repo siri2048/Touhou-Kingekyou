@@ -1,7 +1,7 @@
-[gd_resource type="CanvasTexture" format=3 uid="uid://e8bynjo86t6w"]
+[gd_resource type="CanvasTexture" format=3]
 
-[ext_resource type="Texture2D" uid="uid://cbl3ss20rxtdb" path="res://assets/characters/sakuya/sakuya_jump_fall_atlas.png" id="1_tv5w7"]
-[ext_resource type="Texture2D" uid="uid://dk818lp7in2y1" path="res://assets/characters/sakuya/sakuya_jump_fall_atlas_normal.png" id="2_17svk"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_fall_atlas.png" id="1_tv5w7"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_fall_atlas_normal.png" id="2_17svk"]
 
 [resource]
 diffuse_texture = ExtResource("1_tv5w7")
