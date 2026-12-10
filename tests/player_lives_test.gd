@@ -28,17 +28,24 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check(player.life_count == 3 and player.lives_left == 3, "test setting initializes three player lives")
-	check(world.get_node("DuelHUD/LifeStatus").text == "生命  3 / 3", "HUD shows configured lives")
+	var life := world.get_node("ScreenLayout/Columns/RightHUD/Stats/Life")
+	var life_status := life.get_node("StatusSlot/LifeStatus") as Label
+	check(life_status.text == "生命  3 / 3", "HUD shows configured lives")
+	var hearts := life.get_node("Hearts")
+	check(hearts.get_child_count() == 3 and hearts.get_child(2).visible, "HUD shows one heart per life")
 	var data := AttackData.new()
 	data.damage = 1000
 	player.hurtbox.receive_hit(data, enemy, player.position)
 	check(player.lives_left == 2 and not player.is_dead, "one lethal hit consumes exactly one test life")
+	check(life_status.get_parent() == world.get_node("DuelHUD/LifeFlight"), "life text moves into the playfield immediately")
+	check(hearts.get_parent() == life and not hearts.get_child(2).visible, "hearts stay in the sidebar and update immediately")
 	player.hurtbox.receive_hit(data, enemy, player.position)
 	check(player.lives_left == 2, "same contact during protection does not consume extra lives")
 	check(died_count[0] == 0 and not world.get_node("DuelHUD/Result").visible,
 		"remaining lives keep the game running")
 	for _frame in range(16):
 		await physics_frame
+	check(hearts.get_child(1).visible and not hearts.get_child(2).visible, "one point of damage removes one heart")
 	check(not player.hurtbox.is_invincible, "hit protection expires")
 	player._start_parry()
 	player.hurtbox.receive_hit(data, enemy, player.position)
