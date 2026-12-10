@@ -1,0 +1,43 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://enemies/ruin_hazard.gd" id="1"]
+[ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
+[ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
+
+[sub_resource type="RectangleShape2D" id="BodyShape"]
+size = Vector2(28, 20)
+
+[node name="RuinHazard" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
+collision_layer = 4
+script = ExtResource("1")
+hurtbox = NodePath("Hurtbox")
+hit_flash_sprite = NodePath("Sprite")
+
+[node name="Body" type="CollisionShape2D" parent="."]
+position = Vector2(0, -10)
+shape = SubResource("BodyShape")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -10)
+
+[node name="Hurtbox" type="Area2D" parent="."]
+position = Vector2(0, -10)
+collision_layer = 64
+collision_mask = 8
+monitoring = false
+script = ExtResource("2")
+check_exposed_edges = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("BodyShape")
+
+[node name="Contact" type="Area2D" parent="."]
+position = Vector2(0, -10)
+collision_layer = 16
+collision_mask = 32
+monitoring = false
+script = ExtResource("3")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
+shape = SubResource("BodyShape")

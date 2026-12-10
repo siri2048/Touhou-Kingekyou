@@ -2,9 +2,9 @@ class_name DashJet
 extends Node2D
 
 # 冲刺留下的尾流。
-# 所有冲刺均生成三层细空气波环，包括冲刺攻击；波环由小变大并沿冲刺轴向后漂移。
+# 冲刺生成三层细空气波环，波环由小变大并沿冲刺轴向后漂移。
 # 每层延迟到点后，在角色当时的位置生成，形成层次分明的尾流，并以先快后慢的速度运动。
-# 普通冲刺还持续喷出蓝色粒子与垂直短线；冲刺攻击已有刀光覆盖该区域，因此只保留波环。
+# 冲刺期间持续喷出蓝色粒子与垂直短线。
 # 所有特效都生成到世界中，不作为玩家子节点，角色离开后尾流仍停留在生成的位置。
 
 const RING_SHADER := preload("res://assets/shaders/dash_ring.gdshader")
@@ -52,7 +52,6 @@ var _direction := Vector2.RIGHT
 var _time: float = 0.0
 var _life: float = 0.0
 var _active: bool = false
-var _with_extras: bool = true
 var _bar_timer: float = 0.0
 var _bar_rows: Array = []
 var _emission: float = 0.0
@@ -62,8 +61,8 @@ func _ready() -> void:
 	set_process(false)
 
 
-## 在冲刺起手帧调用。冲刺攻击的刀光已覆盖喷气区域，因此将 with_extras 设为 false。
-func fire(direction: Vector2, with_extras: bool = true) -> void:
+## 在冲刺起手帧调用。
+func fire(direction: Vector2) -> void:
 	if not enabled:
 		return
 	_cleanup()
@@ -71,7 +70,6 @@ func fire(direction: Vector2, with_extras: bool = true) -> void:
 	if _actor == null:
 		return
 	_direction = direction.normalized()
-	_with_extras = with_extras
 	_time = 0.0
 	_bar_timer = 0.0
 	_bar_rows.clear()
@@ -85,9 +83,8 @@ func fire(direction: Vector2, with_extras: bool = true) -> void:
 	_root.rotation = _direction.angle()
 
 	_build_rings()
-	if _with_extras:
-		_build_bars()
-		_build_particles()
+	_build_bars()
+	_build_particles()
 	_light = AttackLightHelper.create(_root, ring_color, 1.8, 1.2, 28.0)
 
 	_life = maxf(ring_duration + ring_delay * (RING_COUNT - 1), bar_lifetime) + 0.2
@@ -102,12 +99,11 @@ func _process(delta: float) -> void:
 	_animate_rings()
 	if _light != null:
 		_light.energy = 1.8 * maxf(0.0, 1.0 - _time / maxf(ring_duration, 0.01))
-	if _with_extras:
-		if is_instance_valid(_actor) and _actor.is_dashing:
-			_life = maxf(_life, _time + maxf(bar_lifetime, _particles.lifetime))
-		_emit_jet(delta)
-		_age_bars(delta)
-		_build_bars_mesh()
+	if is_instance_valid(_actor) and _actor.is_dashing:
+		_life = maxf(_life, _time + maxf(bar_lifetime, _particles.lifetime))
+	_emit_jet(delta)
+	_age_bars(delta)
+	_build_bars_mesh()
 	if _time >= _life:
 		_finish()
 

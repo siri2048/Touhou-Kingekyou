@@ -28,9 +28,12 @@ func _run() -> void:
 	actor.set_physics_process(false)
 	actor.position = Vector2(0, -1500)
 	actor.get_node("BasicAttack").set_physics_process(false)
-	actor.get_node("DashThrust").set_physics_process(false)
 	root.get_node("Juice").hitstop_enabled = false
 	var inputs := root.get_node("InputBuffer")
+	var meters := current_scene.get_node("ScreenLayout/Columns/RightHUD/Stats/Meters")
+	var dash_bar := meters.get_node("DashHUD/TimeBar") as ProgressBar
+	check(not meters.has_node("FlightHUD"), "the sidebar only shows the remaining resources")
+	check(is_equal_approx(dash_bar.value, actor.dash_capacity), "the dash meter initializes at full charge")
 	var starts: Array[Vector2] = []
 	actor.dash_started.connect(func(direction: Vector2): starts.append(direction))
 	check(is_equal_approx(actor.dash_min_start_time, 0.3), "minimum dash charge defaults to 0.3 seconds")
@@ -41,6 +44,7 @@ func _run() -> void:
 			"insufficient charge cannot start or consume a dash: %s" % charge)
 
 	actor._set_dash_time(0.3)
+	check(is_equal_approx(dash_bar.value, 0.3), "the dash meter tracks changes to dash charge")
 	request_dash(actor)
 	check(actor.is_dashing and starts.size() == 1, "exactly 0.3 seconds starts a dash")
 	Input.action_press(&"dash")

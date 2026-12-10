@@ -84,17 +84,7 @@ func _run() -> void:
 	wall.position = actor.position + Vector2(25, -28)
 	rectangle.size = Vector2(8, 160)
 	dummy.position = actor.position + Vector2(50, 0)
-	actor.is_dashing = true
-	actor.dash_sequence += 1
-	actor.dash_dir = Vector2.RIGHT
-	actor.dash_timer = actor.dash_duration
-	actor.dash_started.emit(Vector2.RIGHT)
 	await frames(2)
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	thrust.request_attack()
-	check(hits[0] == 0, "thrust cannot damage through terrain")
-	thrust.finish()
-	actor.is_dashing = false
 	actor.get_node("Sprite").flip_h = true
 	attack._start_attack(3, Vector2.RIGHT)
 	var knives := attack.flying_knives

@@ -35,7 +35,6 @@ var _direction := 1.0
 var _jump_cooldown := 0.0
 var _red_leaping := false
 var _red_alerted := false
-var _red_following_detour := false
 var _roll_started := false
 var _roll_flying := false
 var _roll_following_detour := false
@@ -43,7 +42,6 @@ var _roll_takeoff_y := 0.0
 var _turn_left := 0.0
 var _wall_retreat_left := 0.0
 var _animation_time := 0.0
-var _last_moved_frame := -1
 var _air_nav: AirNavigator
 
 
@@ -54,7 +52,7 @@ func _ready() -> void:
 	_patrol_origin = global_position
 	_direction = -1.0 if _patrol_origin.x > 0.0 else 1.0
 	if kind == Kind.WHITE or kind == Kind.ROLLING:
-		add_to_group(&"stompable")
+		enable_stomp($Body)
 	_sprite.texture = BLOBS
 	_flame.texture = FLAME
 	_flame.visible = kind == Kind.RED
@@ -86,7 +84,7 @@ func _physics_process(delta: float) -> void:
 		_fly_patrol()
 	var requested_x := velocity.x
 	_move_at_time_rate(rate)
-	_last_moved_frame = Engine.get_physics_frames()
+	record_stomp_motion()
 	var moved_x := global_position.x - before_x
 	if is_on_wall() and requested_x * get_wall_normal().x < -0.01:
 		_direction = signf(get_wall_normal().x)
@@ -100,10 +98,6 @@ func _physics_process(delta: float) -> void:
 	_update_art(elapsed, moved_x)
 	if kind == Kind.SPIKED:
 		queue_redraw()
-
-
-func stomp_motion() -> Vector2:
-	return get_position_delta() if _last_moved_frame == Engine.get_physics_frames() else Vector2.ZERO
 
 
 func _fly_patrol() -> void:
@@ -125,23 +119,13 @@ func _fly_red(delta: float) -> bool:
 		return false
 	var offset := target_player.global_position - global_position
 	if not _red_alerted:
-		if offset.length() > DETECTION_RANGE or not _contact.has_clear_path_to(target_player.hurtbox.global_position):
+		if offset.length_squared() > DETECTION_RANGE * DETECTION_RANGE:
 			return false
 		_red_alerted = true
 
 	var waypoint = _air_nav.detour_to(_flight_goal(), target_player.hurtbox.global_position, delta)
 	if waypoint != null:
-		_red_following_detour = true
 		_steer_to_waypoint(waypoint, CHASE_FLIGHT_SPEED, delta)
-		return true
-	if offset.length() < 28.0:
-		_red_following_detour = false
-
-	if _red_following_detour or target_player.global_position.y < _patrol_origin.y - 56.0:
-		velocity.x = clampf(offset.x * 4.0, -RED_SPEED, RED_SPEED)
-		velocity.y = clampf(offset.y * 6.0, -CHASE_FLIGHT_SPEED, HOVER_SPEED)
-		if absf(offset.x) > 2.0:
-			_direction = signf(offset.x)
 		return true
 	if _jump_cooldown <= 0.0 and absf(offset.x) >= RED_JUMP_MIN_DISTANCE and absf(offset.y) <= 96.0:
 		_direction = signf(offset.x)
@@ -149,7 +133,8 @@ func _fly_red(delta: float) -> bool:
 		_jump_cooldown = 0.9
 		_red_leaping = true
 		return true
-	return false
+	_steer_to_waypoint(_flight_goal(), RED_SPEED, delta)
+	return true
 
 
 func _choose_roll_speed(delta: float) -> void:
@@ -163,9 +148,10 @@ func _choose_roll_speed(delta: float) -> void:
 		return
 	var offset := target_player.global_position - global_position
 	if not _roll_started:
-		if absf(offset.y) > ROLL_LEVEL_TOLERANCE or absf(offset.x) > DETECTION_RANGE:
+		if offset.length_squared() > DETECTION_RANGE * DETECTION_RANGE:
 			return
-		if not _contact.has_clear_path_to(target_player.hurtbox.global_position):
+		# 视野开阔时按同层规则起滚；附近玩家被挡住时，先找通往目标的路线。
+		if absf(offset.y) > ROLL_LEVEL_TOLERANCE and _contact.has_clear_path_to(target_player.hurtbox.global_position):
 			return
 		_roll_started = true
 		_direction = -1.0 if offset.x < 0.0 else 1.0
@@ -237,6 +223,7 @@ func _player_is_alive() -> bool:
 func take_damage(data: AttackData, attacker: Node2D) -> void:
 	if state == State.DEAD or attacker != target_player or data.damage <= 0:
 		return
+	show_hit_reaction(attacker, true)
 	hit_received.emit(data, attacker)
 	die()
 

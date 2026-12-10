@@ -140,7 +140,7 @@ Mixamo 导出的 `.fbx` 默认为 **30 fps**。为了保证待机、跑动、跳
 3. **长跳跃分段切片 + 3D 骨骼平滑过渡**：
    - 将 `jump.fbx` 拆为 5 段复用同一 `Yaw 40 + FlipX` 与 `-MaxHipZ 0.06`：
      `jump_start`（起跳过渡 4 帧）→ `jump_rise`（上升 ping-pong 独立循环 8 帧）→ `jump_apex`（过顶过渡 4 帧）→ `jump_fall`（下落 ping-pong 独立循环 8 帧）→ `jump_land`（落地缓冲过渡 5 帧）。
-   - 用 `-BlendToFbx` 生成 `idle_to_run`（`idle@1 -> running@1`）与 `run_to_idle`（`running@11 -> idle@1`）各 4 帧骨骼插值过渡。
+   - 用 `-BlendToFbx`（配合 `-BlendToFrameEnd` / `-BlendAlphas` 时间推进混合）生成 `idle_to_run`（`idle@1 -> running@2.5..5.5`，先抬左膝向前迈步、右腿伸直发力离地，再落入 `run@7.19`）与 `run_to_idle`（`running@11 -> idle@1`）各 4 帧骨骼插值过渡。
 
 ---
 
@@ -164,11 +164,11 @@ $desk  = "C:\Users\Cyrilly\Desktop\模型"
 
 # 1) 待机（167 帧循环，含 24° 手臂外展 + 8° 前倾回正 + 隐藏飞刀）、跑动（16 帧标准步态循环）与走路（24 帧标准步态循环）
 & $ps1 -BlendFile $blend -FbxMotion "$pack\idle.fbx" -ArmAbductionDeg 24 -TorsoPitchDeg 8 -HideKnives -Output "$out\sakuya_idle_atlas.png" -NormalOutput "$out\sakuya_idle_atlas_normal.png" -JsonOutput "$out\sakuya_idle_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 1024 -TargetFrames 167 -AnimName idle -AnimFps 20 -GifFps 20 -GifOutput "$desk\sakuya_flp_idle_167f_preview.gif"
-& $ps1 -BlendFile $blend -FbxMotion "$pack\running.fbx" -FrameList "8.50,9.81,11.13,12.44,13.75,15.06,16.38,17.69,19.00,20.31,21.63,1.94,3.25,4.56,5.88,7.19" -HideKnives -Output "$out\sakuya_run_atlas.png" -NormalOutput "$out\sakuya_run_atlas_normal.png" -JsonOutput "$out\sakuya_run_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName run -AnimFps 22.86 -GifFps 22 -GifOutput "$desk\sakuya_flp_run_16f_preview.gif"
+& $ps1 -BlendFile $blend -FbxMotion "$pack\running.fbx" -FrameList "7.19,8.50,9.81,11.13,12.44,13.75,15.06,16.38,17.69,19.00,20.31,21.63,1.94,3.25,4.56,5.88" -HideKnives -Output "$out\sakuya_run_atlas.png" -NormalOutput "$out\sakuya_run_atlas_normal.png" -JsonOutput "$out\sakuya_run_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName run -AnimFps 22.86 -GifFps 22 -GifOutput "$desk\sakuya_flp_run_16f_preview.gif"
 & $ps1 -BlendFile $blend -FbxMotion "$pack\walking.fbx" -FrameList "9.00,10.21,11.42,12.63,13.83,15.04,16.25,17.46,18.67,19.88,21.08,22.29,23.50,24.71,25.92,27.13,28.33,29.54,1.75,2.96,4.17,5.38,6.58,7.79" -HideKnives -Output "$out\sakuya_walk_atlas.png" -NormalOutput "$out\sakuya_walk_atlas_normal.png" -JsonOutput "$out\sakuya_walk_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName walk -AnimFps 24 -GifFps 24 -GifOutput "$desk\sakuya_flp_walk_24f_preview.gif"
 
-# 2) 起跑 / 停跑 3D 骨骼混合过渡（各 4 帧，不循环，同步衔接待机姿态与隐藏飞刀）
-& $ps1 -BlendFile $blend -FbxMotion "$pack\idle.fbx" -BlendToFbx "$pack\running.fbx" -BlendFromFrame 1 -BlendToFrame 8.5 -BlendFrames 4 -BlendFromArmAbductionDeg 24 -BlendToArmAbductionDeg 0 -BlendFromTorsoPitchDeg 8 -BlendToTorsoPitchDeg 0 -HideKnives -Output "$out\sakuya_idle_to_run_atlas.png" -NormalOutput "$out\sakuya_idle_to_run_atlas_normal.png" -JsonOutput "$out\sakuya_idle_to_run_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName idle_to_run -AnimFps 20 -NoLoop
+# 2) 起跑 / 停跑 3D 骨骼混合过渡（各 4 帧，不循环，同步衔接待机姿态与隐藏飞刀；idle_to_run 使用时间推进混合先抬左膝向前迈步、后脚发力离地，最后落入 run@7.19）
+& $ps1 -BlendFile $blend -FbxMotion "$pack\idle.fbx" -BlendToFbx "$pack\running.fbx" -BlendFromFrame 1 -BlendToFrame 2.5 -BlendToFrameEnd 5.5 -BlendFrames 4 -BlendAlphas "0.45,0.70,0.90,1.00" -BlendFromArmAbductionDeg 24 -BlendToArmAbductionDeg 0 -BlendFromTorsoPitchDeg 8 -BlendToTorsoPitchDeg 0 -HideKnives -Output "$out\sakuya_idle_to_run_atlas.png" -NormalOutput "$out\sakuya_idle_to_run_atlas_normal.png" -JsonOutput "$out\sakuya_idle_to_run_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName idle_to_run -AnimFps 20 -NoLoop
 & $ps1 -BlendFile $blend -FbxMotion "$pack\running.fbx" -BlendToFbx "$pack\idle.fbx" -BlendFromFrame 11 -BlendToFrame 1 -BlendFrames 4 -BlendFromArmAbductionDeg 0 -BlendToArmAbductionDeg 24 -BlendFromTorsoPitchDeg 0 -BlendToTorsoPitchDeg 8 -HideKnives -Output "$out\sakuya_run_to_idle_atlas.png" -NormalOutput "$out\sakuya_run_to_idle_atlas_normal.png" -JsonOutput "$out\sakuya_run_to_idle_atlas.json" -Size 96 -CharHeight 64 -BottomMargin 3 -Yaw 40 -FlipX -Outline 0 -NoInnerOutline -Trim -TrimMargin 2 -Padding 1 -AtlasMaxWidth 512 -AnimName run_to_idle -AnimFps 20 -NoLoop
 
 # 3) 跳跃五段拆分（起跳过渡 / 上升独立循环 / 过顶过渡 / 下落独立循环 / 落地缓冲）
@@ -258,12 +258,12 @@ powershell -ExecutionPolicy Bypass -File "c:\Users\Cyrilly\Documents\Touhou-King
 
 ### 3. 在 `player/player.gd` 中的完整动画与过渡状态机
 
-目前 [player/player.gd](file:///c:/Users/Cyrilly/Documents/Touhou-Kingekyou/player/player.gd) 已实现完整 12 动画状态机（包含 4 个独立循环态、5 个移动/跳跃过渡态以及 3 段直出攻击态 `attack_1`、`attack_2`、`attack_3`），通过 `BasicAttack.attack_started` 与 `animation_finished` 无缝接续：
+目前 [player/player.gd](file:///c:/Users/Cyrilly/Documents/Touhou-Kingekyou/player/player.gd) 已实现完整 13 动画状态机（包含 `idle` / `walk` / `run` / `jump_rise` / `jump_fall` 5 个循环态、5 个移动/跳跃过渡态以及攻击态 `attack_1`、`attack_2`、保留供历史飞刀测试用的 `attack_3`），通过 `BasicAttack.attack_started`、`attack_windup_started`、`attack_finished` 与 `animation_finished` 无缝接续：
 
-- 地面移动：`idle` ⇄ `idle_to_run`（过渡）⇄ `run` ⇄ `run_to_idle`（过渡）⇄ `idle`
+- 地面移动：`idle` ⇄ `idle_to_run`（过渡）⇄ `walk` / `run`（按水平速度阈值与速率缩放自动切换防滑步）⇄ `run_to_idle`（过渡）⇄ `idle`
 - 空中跳跃：`jump_start`（起跳过渡）→ `jump_rise`（上升独立循环）→ `jump_apex`（过顶过渡）→ `jump_fall`（下落独立循环）→ `jump_land`（落地缓冲过渡）→ `idle` / `run`（落地时若仍在按方向键，`0.10s` 后自动衔接 `run`）
-- 三段普攻：由 `BasicAttack.attack_started(step)` 直接触发 `attack_1` / `attack_2` / `attack_3`（无需额外过渡），攻击或飞刀投出播完后自动回到对应的地面/空中循环态，冲刺可随时取消衔接 `run`。
-- 空中按住 `Space` 开启飞行再度上升时，会自动从 `jump_fall` 切回 `jump_rise` 循环；水平走下平台悬崖时会自动先播 `jump_apex` 再进 `jump_fall`。
+- 普攻姿态：由 `BasicAttack.attack_started(step)` 直接触发 `attack_1` / `attack_2`（当前普通连段为两段循环，`attack_3` 保留给旧旋转飞刀测试）；前摇定格起手帧、后摇定格收招帧，挥砍按 `attack_duration()` 自动缩放播放速度，前摇或格挡打断时立即切回常态。
+- 在地面按 `Space` 起跳，提前松开会缩短跳跃。水平走下平台时会先播 `jump_apex`，再进 `jump_fall`。
 
 如日后新增 `dash`、`attack` 等自定义动作，可在 `_update_animation()` 最前面或空中分支前插入优先级判断并调用 `_play_anim(&"attack", true)`。
 

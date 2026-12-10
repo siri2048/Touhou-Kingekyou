@@ -5,8 +5,8 @@ const CELL_SIZE := 8.0
 const CELL_OFFSET := Vector2(0.0, -0.5)
 const NEIGHBORS := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
-const MAX_EXPANSIONS := 6500
-const SEARCH_MARGIN := 360.0
+const MAX_EXPANSIONS := 9000
+const SEARCH_MARGIN := 560.0
 const RETRY_TIME := 0.8
 const REPATH_TIME := 0.6
 const TARGET_MOVED := 32.0
@@ -98,6 +98,13 @@ func _begin(start: Vector2, goal: Vector2, goal_contact: Vector2) -> void:
 			var cell := nearest + Vector2i(x, y)
 			if _segment_clear(start, _position(cell)):
 				_offer(cell, start.distance_to(_position(cell)))
+	if _open.is_empty():
+		# 紧贴斜坡或墙角时，3×3 网格内可能被安全边距挡住；扩大一圈找可达起点格。
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				var cell := nearest + Vector2i(x, y)
+				if _free_cell(cell):
+					_offer(cell, start.distance_to(_position(cell)))
 
 
 func _advance() -> void:

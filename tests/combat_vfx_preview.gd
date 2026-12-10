@@ -97,10 +97,9 @@ func _run() -> void:
 	await create_timer(0.85).timeout
 	check(get_nodes_in_group("slash_effects").is_empty(), "all slash instances and sweep emitters clean up")
 	await _capture("effects_cleaned_up")
-	await _capture_thrust()
 	await _capture_afterimages()
 	await _capture_dash_jet()
-	print("VFX PREVIEW: %d render checks, %d failures; mirrored colors, sweep particles, independent fades, the layered thrust and the afterimage trail rendered" % [checks, failures])
+	print("VFX PREVIEW: %d render checks, %d failures; mirrored colors, sweep particles, independent fades and the afterimage trail rendered" % [checks, failures])
 	world.queue_free()
 	await process_frame
 	quit(0 if failures == 0 else 1)
@@ -151,131 +150,6 @@ func _test_mirrored_color() -> void:
 		node.show()
 
 
-func _capture_thrust() -> void:
-	# 沿独立时间线渲染冲刺拖尾，同时移动角色，使条带锚定实际经过的路径。
-	var thrust := player.get_node("DashThrust") as DashThrust
-	var sheet := Image.create(1500, 340, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color(0.02, 0.025, 0.04))
-	var camera := world.get_node("Camera2D") as Camera2D
-	var start := Vector2(50, -60)
-	player.position = start
-	player.get_node("Sprite").flip_h = true
-	camera.position = Vector2(0, -40)
-	camera.force_update_scroll()
-	await physics_frame
-	await physics_frame
-
-	player.is_dashing = true
-	player.dash_dir = Vector2.LEFT
-	player.dash_timer = player.dash_duration
-	player.dash_sequence += 1
-	thrust.request_attack()
-	check(thrust.active, "thrust fires for the render pass")
-	check(is_instance_valid(thrust.visual), "thrust beam exists for the render pass")
-
-	# 条带只覆盖实际冲刺距离，因此首张截图需要稍微推进时间，否则尚无可见内容。
-	var timeline := [0.03, 0.06, 0.10, 0.14]
-	for i in range(timeline.size()):
-		var elapsed: float = timeline[i]
-		player.position = start + Vector2.LEFT * player.dash_speed * elapsed
-		if i > 0:
-			thrust.visual.advance_active(elapsed - timeline[i - 1])
-			await create_timer(elapsed - timeline[i - 1]).timeout
-		var frame := await _capture("thrust_stage_%d" % i)
-		frame.convert(Image.FORMAT_RGBA8)
-		sheet.blit_rect(frame, Rect2i(90, 90, 300, 300), Vector2i(i * 375, 20))
-	# 统计冷色光束像素：调色盘应呈蓝白色，而非绿色。
-	var beam_frame := await _capture("thrust_beam")
-	var blue := 0
-	for y in range(beam_frame.get_height()):
-		for x in range(beam_frame.get_width()):
-			var pixel := beam_frame.get_pixel(x, y)
-			if pixel.b > 0.25 and pixel.b > pixel.r * 1.2 and pixel.b > pixel.g * 1.02:
-				blue += 1
-	check(blue > 400, "thrust beam renders blue-white")
-	sheet.save_png(output_dir.path_join("thrust_progression.png"))
-	await _capture_thrust_intensity(thrust, camera)
-	await _capture_thrust_length(thrust, camera)
-
-	thrust.finish()
-	player.is_dashing = false
-	camera.position = Vector2.ZERO
-	camera.force_update_scroll()
-	await create_timer(0.7).timeout
-	check(get_nodes_in_group("thrust_effects").is_empty(), "thrust beam frees itself after fading")
-
-
-func _capture_thrust_intensity(thrust: DashThrust, camera: Camera2D) -> void:
-	# 每种视觉总强度占一列，便于直接比较，无需为每个参数重新启动游戏。
-	var levels := [0.5, 1.0, 1.5]
-	var sheet := Image.create(levels.size() * 375, 340, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color(0.02, 0.025, 0.04))
-	var start := Vector2(50, -60)
-	for i in range(levels.size()):
-		thrust.effect_intensity = levels[i]
-		player.is_dashing = true
-		player.dash_dir = Vector2.LEFT
-		player.dash_timer = player.dash_duration
-		player.dash_sequence += 1
-		player.position = start
-		thrust.request_attack()
-		thrust.visual.set_physics_process(false)
-		# 推进到冲刺末尾，使每列都显示完整条带。
-		player.position = start + Vector2.LEFT * player.dash_speed * player.dash_duration
-		thrust.visual.advance_active(0.14)
-		var frame := await _capture("thrust_intensity_%d" % roundi(levels[i] * 100.0))
-		frame.convert(Image.FORMAT_RGBA8)
-		sheet.blit_rect(frame, Rect2i(90, 90, 300, 300), Vector2i(i * 375, 20))
-		thrust.finish()
-		# 本轮禁用了特效自身的物理更新，因此需要手动推进淡出，否则释放后的光束不会回收。
-		if is_instance_valid(thrust.visual):
-			thrust.visual.advance_fade(0.6)
-		player.is_dashing = false
-		await process_frame
-	sheet.save_png(output_dir.path_join("thrust_intensity.png"))
-	thrust.effect_intensity = 1.0
-	# 本轮手动推进特效，开始前先清除仍在淡出的残留。
-	for node in get_nodes_in_group("thrust_effects"):
-		node.queue_free()
-	await process_frame
-
-
-func _capture_thrust_length(thrust: DashThrust, camera: Camera2D) -> void:
-	# 此前 length_per_dash 超过 1.0 后没有明显变化，因此保留并排对照，验证增大参数确实让条带越过角色。
-	var levels := [1.0, 1.6]
-	var sheet := Image.create(levels.size() * 375, 340, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color(0.02, 0.025, 0.04))
-	var start := Vector2(50, -60)
-	for i in range(levels.size()):
-		thrust.length_per_dash = levels[i]
-		player.is_dashing = true
-		player.dash_dir = Vector2.LEFT
-		player.dash_timer = player.dash_duration
-		player.dash_sequence += 1
-		player.position = start
-		thrust.request_attack()
-		thrust.visual.set_physics_process(false)
-		# 推进到冲刺末尾，确保两列条带都已完全展开。
-		player.position = start + Vector2.LEFT * player.dash_speed * player.dash_duration
-		thrust.visual.advance_active(0.14)
-		check(is_equal_approx(thrust.visual.band_span(),
-			player.dash_speed * player.dash_duration * levels[i]),
-			"length_per_dash scales the whole band at %.1f" % levels[i])
-		var frame := await _capture("thrust_length_%d" % roundi(levels[i] * 100.0))
-		frame.convert(Image.FORMAT_RGBA8)
-		sheet.blit_rect(frame, Rect2i(90, 90, 300, 300), Vector2i(i * 375, 20))
-		thrust.finish()
-		if is_instance_valid(thrust.visual):
-			thrust.visual.advance_fade(0.6)
-		player.is_dashing = false
-		await process_frame
-	sheet.save_png(output_dir.path_join("thrust_length.png"))
-	thrust.length_per_dash = 1.0
-	for node in get_nodes_in_group("thrust_effects"):
-		node.queue_free()
-	await process_frame
-
-
 func _capture_afterimages() -> void:
 	# 展示四个时刻的冲刺拖尾，便于在实际背景上观察蓝色残影，而不只依赖断言。
 	var trail := player.get_node("AfterimageTrail") as AfterimageTrail
@@ -294,7 +168,6 @@ func _capture_afterimages() -> void:
 	player.is_dashing = true
 	player.dash_dir = Vector2.RIGHT
 	player.dash_timer = player.dash_duration
-	player.dash_sequence += 1
 	player.dash_started.emit(Vector2.RIGHT)
 	var elapsed := 0.0
 	for i in range(4):
@@ -343,7 +216,7 @@ func _capture_dash_jet() -> void:
 
 	player.is_dashing = true
 	player.dash_dir = Vector2.RIGHT
-	jet.fire(Vector2.RIGHT, true)
+	jet.fire(Vector2.RIGHT)
 	jet.set_process(false)
 	var elapsed := 0.0
 	for i in range(4):

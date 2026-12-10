@@ -86,6 +86,7 @@ func _ready() -> void:
 		add_child(blade_hitbox)
 		blade_hitbox.set_physics_process(false)
 		blade_hitbox.hit_confirmed.connect(_on_hit)
+		blade_hitbox.attack_blocked.connect(combat._on_attack_blocked)
 		blade_hitbox.activate(attack_data)
 		blade_hitbox._hit_targets = _shared_hit_targets
 		hitboxes.append(blade_hitbox)
@@ -172,8 +173,16 @@ func advance_attack(delta: float) -> void:
 			if _ticks % 15 == 0:
 				_shared_hit_targets.clear()
 			_update_hitbox()
-			if get_tree().paused:
+			if is_queued_for_deletion() or get_tree().paused:
 				return
+
+
+func abort_attack() -> void:
+	for blade_hitbox in hitboxes:
+		blade_hitbox.deactivate()
+	_release_particles()
+	hide()
+	queue_free()
 
 
 func _move(delta: float) -> void:

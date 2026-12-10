@@ -110,8 +110,12 @@ static func import_from_json(
 		var should_write_idle := true
 		if lib.has_animation(&"idle"):
 			var existing_idle := lib.get_animation(&"idle")
-			if existing_idle != null and existing_idle.get_track_count() >= 3 and existing_idle.track_get_key_count(2) > 1:
-				should_write_idle = false
+			if existing_idle != null and existing_idle.get_track_count() >= 3:
+				# The importer creates fallback idle poses at 1 FPS.
+				should_write_idle = (
+					existing_idle.track_get_key_count(2) <= 1
+					and is_equal_approx(existing_idle.step, 1.0)
+				)
 		if should_write_idle:
 			var idle_anim := _build_animation([frames[0]], 1.0, true, canvas_tex, sprite_node_name)
 			if lib.has_animation(&"idle"):

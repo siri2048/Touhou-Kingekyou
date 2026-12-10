@@ -50,22 +50,6 @@ func _run() -> void:
 			check(hits[1] == 0, "swing rejects rear target %s step %s" % [direction, step])
 	attack.cancel_attack()
 	for direction in [Vector2.RIGHT, Vector2.LEFT]:
-		front.position = actor.position + direction * 40.0
-		behind.position = actor.position - direction * 4.0
-		await physics_frame
-		await physics_frame
-		hits[0] = 0
-		hits[1] = 0
-		actor.is_dashing = true
-		actor.dash_dir = direction
-		actor.dash_sequence += 1
-		actor.dash_timer = actor.dash_duration
-		actor.dash_started.emit(direction)
-		var thrust := actor.get_node(^"DashThrust") as DashThrust
-		thrust.request_attack()
-		check(hits[0] == 1 and hits[1] == 0, "thrust rejects rear target %s" % direction)
-		thrust.finish()
-		actor.is_dashing = false
 		front.position = actor.position + direction * 48.0
 		behind.position = actor.position - direction * 4.0
 		await physics_frame

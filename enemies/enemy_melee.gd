@@ -1,6 +1,7 @@
 extends EnemyBase
 
 const PlatformNavigator := preload("res://enemies/platform_navigator.gd")
+const AttackVfx := preload("res://enemies/enemy_attack_vfx.gd")
 enum AttackPhase { CHASE, WINDUP, SWING, RECOVER }
 
 @export var move_speed: float = 135.0
@@ -39,6 +40,7 @@ var _action_left := 0.0
 var _repath_left := 0.0
 var _route_age := 0.0
 var _route_target := Vector2.ZERO
+var _attack_vfx: Node2D
 
 
 func _ready() -> void:
@@ -49,6 +51,8 @@ func _ready() -> void:
 	hurtbox.trade_weapon = weapon
 	flight_time_left = flight_duration
 	lives_left = life_count
+	_attack_vfx = AttackVfx.new()
+	add_child(_attack_vfx)
 
 
 func _physics_process(delta: float) -> void:
@@ -74,6 +78,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_update_attack(delta)
 	_move_at_time_rate(time_rate)
+	_attack_vfx.advance(phase, _phase_time, _facing)
 	queue_redraw()
 
 
@@ -125,6 +130,9 @@ func _follow_route(delta: float) -> void:
 	# 先完成当前动作，在可落脚处再更新目的地，避免反复规划却始终不移动。
 	if _navigator.searching:
 		velocity.x = 0.0
+		if global_position.distance_to(_navigator.origin) > 20.0:
+			_start_navigation(goal)
+			return
 		_navigator.advance(navigation_nodes_per_frame)
 		if not _navigator.searching:
 			if global_position.distance_to(_navigator.origin) <= 20.0:
@@ -137,14 +145,7 @@ func _follow_route(delta: float) -> void:
 	if _route_index >= _route.size():
 		velocity.x = 0.0
 		if _repath_left <= 0.0:
-			_route_target = goal
-			_route_age = 0.0
-			var search_bounds := navigation_bounds
-			if not navigation_bounds.has_point(global_position) or not navigation_bounds.has_point(goal):
-				var top := minf(search_bounds.position.y, minf(global_position.y, goal.y) - 96.0)
-				var bottom := maxf(search_bounds.end.y, maxf(global_position.y, goal.y) + 96.0)
-				search_bounds = Rect2(navigation_bounds.position.x, top, navigation_bounds.size.x, bottom - top)
-			_navigator.begin(self, goal, search_bounds, navigation_search_limit)
+			_start_navigation(goal)
 		return
 	var action := _route[_route_index]
 	if _action_left <= 0.0:
@@ -185,6 +186,17 @@ func _can_walk_directly(goal: Vector2) -> bool:
 	return true
 
 
+func _start_navigation(goal: Vector2) -> void:
+	_route_target = goal
+	_route_age = 0.0
+	var left := minf(navigation_bounds.position.x, minf(global_position.x, goal.x) - 160.0)
+	var right := maxf(navigation_bounds.end.x, maxf(global_position.x, goal.x) + 160.0)
+	var top := minf(navigation_bounds.position.y, minf(global_position.y, goal.y) - 128.0)
+	var bottom := maxf(navigation_bounds.end.y, maxf(global_position.y, goal.y) + 128.0)
+	var search_bounds := Rect2(left, top, right - left, bottom - top)
+	_navigator.begin(self, goal, search_bounds, navigation_search_limit)
+
+
 func _reset_navigation() -> void:
 	_navigator.searching = false
 	_route.clear()
@@ -209,8 +221,8 @@ func take_damage(data: AttackData, attacker: Node2D) -> void:
 	if state == State.DEAD:
 		return
 	lives_left -= 1
+	show_hit_reaction(attacker, lives_left <= 0)
 	hit_received.emit(data, attacker)
-	flash_hit()
 	if lives_left <= 0:
 		current_hp = 0
 		die()
@@ -244,15 +256,3 @@ func _draw() -> void:
 	if state == State.STAGGERED:
 		draw_arc(Vector2(0, -76), 6.0, 0.0, TAU, 16, Color(1.0, 0.83, 0.3), 2.0)
 		return
-	var angle := 0.0 if _facing > 0.0 else PI
-	var center := Vector2(0, -28)
-	if phase == AttackPhase.WINDUP:
-		var charge := 1.0 - clampf(_phase_time / maxf(windup_time, 0.01), 0.0, 1.0)
-		draw_arc(center, 28.0, angle - 0.7, angle + 0.7, 20,
-			Color(1.0, 0.62, 0.28, 0.5 + charge * 0.5), 2.0 + charge, true)
-	elif phase == AttackPhase.SWING:
-		var swing_radius := _weapon_shape.size.x - 4.0
-		draw_arc(center, swing_radius, angle - 0.44, angle + 0.44, 24,
-			Color(1.5, 0.28, 0.19, 0.75), 8.0, true)
-		draw_arc(center, swing_radius + 1.0, angle - 0.34, angle + 0.34, 24,
-			Color(1.5, 0.78, 0.64, 1), 2.0, true)

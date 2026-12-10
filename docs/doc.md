@@ -1,3 +1,44 @@
+# Touhou-Kingekyou 开发总览与进度快照
+
+> [!NOTE]
+> 本文档后半部分保留了立项初期的 5 天 Game Jam 原始草案。项目在实际迭代中已转向 **Godot 4.7 Forward+（HDR 2D + 2D 法线光照）**、**十六夜咲夜（时能三技 + 两段普攻/四向空战 + 弹反反击）** 以及 **Blender 3D→2D 像素序列帧管线**。具体细则请以各专项文档为准：
+> - 工程约定、物理层与按键映射：`docs/const.md`
+> - 战斗手感、技能、敌人与调试：`docs/combat.md`
+> - 玩家动作集现状：`docs/player-action.md`
+> - 3D→2D 像素序列帧与法线管线：`docs/3d-to-2d-pixel-pipeline.md`
+
+## 0. 当前实际架构与进度（2026-12-10）
+
+### 0.1 现行目录结构
+
+```text
+res://
+├── autoload/               # 全局单例：juice.gd（顿帧/震屏/输入补发）、input_buffer.tscn
+├── common/                 # 通用战斗与表现：attack_data、hitbox、hurtbox、damage_reaction、bloom_control、parry_success、特效组件
+├── player/                 # 主角咲夜：player.tscn/gd、basic_attack、time_arts、suspended_knife、dash_jet、afterimage_trail、pixel_outline.gdshader
+├── enemies/                # 敌人与寻路：enemy_base、dummy_enemy、enemy_melee、kedama（4种）、ruin_fighter/hazard/sword/wave（7种）、platform/air_navigator
+├── ui/                     # 流程与界面：start.tscn、level_select.tscn、main.tscn、screen_layout.tscn、duel_hud.tscn、kedama_debug.tscn、vertical_follow_camera.gd
+├── tools/                  # Blender 导出与 Godot 批量导入工具、法线图生成脚本
+├── tests/                  # 30+ 个无头回归测试与真实渲染预览脚本
+└── assets/                 # sakuya/、kedama/、ruins/、vfx/（meac、time_arts）、shaders/、地图与 UI 美术资源
+```
+
+### 0.2 模块完成状态
+
+| 模块 | 当前状态 | 说明 |
+| --- | --- | --- |
+| **启动与选关流程** | 已打通框架 | `ui/start.tscn`（缩放淡出过渡）→ `ui/level_select.tscn`（间歇泉竖井 / 地底风穴 / 灼热地狱）→ `ui/main.tscn`；设置页与制作人员页目前为空白占位。 |
+| **主角移动与普攻** | 高完成度 | 两段水平普攻 + 空中上挑/下劈 + 空中惯性/减缓下落 + 八向冲刺 + 自动上台阶 + 踩踏 + 双向预输入 + 顿帧/震屏/受击红闪回弹（已移除旧冲刺突刺与玩家常规防御）。 |
+| **弹反与时能技能** | 已实装 | `I` 弹反（重置冷却 + 时能 + 金色强化反击）；`E` 离剑之见、`Q` 停时瞬步、`F` 个人空间（时缓领域）。 |
+| **角色美术与光照** | 高完成度 | 咲夜 64px 序列帧（13 组动作）+ OpenGL 2D 法线贴图 + 实时描边 Shader + 逐节点 Bloom 控制。 |
+| **敌人与导航系统** | 中后期 | 假人、基础近战怪、4 种毛玉、7 种旧都敌人（蜘蛛/鬼火/鬼火泡/持刀骷髅/刀盾骷髅/古剑/旧都妖精），支持地面/空中寻路与 `F3` 刷怪调试面板。 |
+| **正式关卡、机关与 Boss** | 待开发 | 3 个选关入口暂共用 `ui/main.tscn`；尚未拆分独立关卡/流式区块、尖刺/易碎砖/弹簧机关及关底 Boss 战。 |
+| **音频与文案收尾** | 待开发 | 音效/BGM、`Settings`/`Credits` 内容与完整通关文案尚未接入。 |
+
+---
+
+# 附：立项初期 5 天规划草案（历史参考）
+
 本开发文档针对 **Godot 4.x** 制定，围绕“**下坠（Fall）+ 东方风格近战拼刀**”核心体验设计。为避免 4 人在 5 天内因合并场景或美术返工卡死，文档采用**场景独占制**，并将关卡拼接与 AI 美术管线合理分摊至代码量较轻的两位成员。
 
 ---

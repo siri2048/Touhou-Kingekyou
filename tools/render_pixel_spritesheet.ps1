@@ -35,9 +35,12 @@ param(
     [string]$MaxHipZ = "",
     [string]$FrameList = "",
     [string]$BlendToFbx = "",
+    [string]$BlendViaFbx = "",
     [double]$BlendFromFrame = 1.0,
     [double]$BlendToFrame = 1.0,
+    [string]$BlendToFrameEnd = "",
     [int]$BlendFrames = 4,
+    [string]$BlendAlphas = "",
     [double]$ArmAbductionDeg = 0.0,
     [double]$BlendFromArmAbductionDeg = 0.0,
     [double]$BlendToArmAbductionDeg = 0.0,
@@ -153,6 +156,15 @@ if ($BlendToFbx -ne "") {
         "--blend-from-torso-pitch-deg", "$BlendFromTorsoPitchDeg",
         "--blend-to-torso-pitch-deg", "$BlendToTorsoPitchDeg"
     )
+    if ($BlendToFrameEnd -ne "") {
+        $argsList += @("--blend-to-frame-end", $BlendToFrameEnd)
+    }
+    if ($BlendAlphas -ne "") {
+        $argsList += @("--blend-alphas", $BlendAlphas)
+    }
+    if ($BlendViaFbx -ne "") {
+        $argsList += @("--blend-via-fbx", $BlendViaFbx)
+    }
 }
 if ([Math]::Abs($ArmAbductionDeg) -gt 0.0001) {
     $argsList += @("--arm-abduction-deg", "$ArmAbductionDeg")

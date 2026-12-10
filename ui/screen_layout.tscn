@@ -40,9 +40,6 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.25, 0.36, 0.47, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_flight_fill"]
-bg_color = Color(0.38, 0.77, 0.94, 1)
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dash_fill"]
 bg_color = Color(0.96, 0.73, 0.36, 1)
 
@@ -129,7 +126,7 @@ theme_override_constants/separation = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
-text = "J 攻击    I 完美女仆"
+text = "J 攻击    I 弹反"
 autowrap_mode = 3
 
 [node name="ParryStatus" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat"]
@@ -228,46 +225,11 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 13
 
-[node name="FlightHUD" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-script = ExtResource("1_time_meter")
-
-[node name="Header" type="HBoxContainer" parent="Columns/RightHUD/Stats/Meters/FlightHUD"]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Title" type="Label" parent="Columns/RightHUD/Stats/Meters/FlightHUD/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.86, 0.94, 1, 1)
-theme_override_font_sizes/font_size = 17
-text = "飞行"
-
-[node name="TimeLeft" type="Label" parent="Columns/RightHUD/Stats/Meters/FlightHUD/Header"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.83, 0.92, 1)
-theme_override_font_sizes/font_size = 15
-text = "1.2 s"
-
-[node name="TimeBar" type="ProgressBar" parent="Columns/RightHUD/Stats/Meters/FlightHUD"]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-mouse_filter = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_time_track")
-theme_override_styles/fill = SubResource("StyleBoxFlat_flight_fill")
-max_value = 1.2
-step = 0.0
-value = 1.2
-show_percentage = false
-
 [node name="DashHUD" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("1_time_meter")
-shows_dash = true
 
 [node name="Header" type="HBoxContainer" parent="Columns/RightHUD/Stats/Meters/DashHUD"]
 layout_mode = 2

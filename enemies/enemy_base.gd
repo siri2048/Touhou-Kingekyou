@@ -2,6 +2,8 @@ class_name EnemyBase
 extends CharacterBody2D
 
 const HIT_FLASH_SHADER := preload("res://assets/shaders/hit_flash.gdshader")
+const DamageReaction := preload("res://common/damage_reaction.gd")
+const HIT_FLASH_COLOR := Color(1.9, 1.8, 1.65)
 
 signal hit_received(attack_data: AttackData, attacker: Node2D)
 signal died
@@ -12,14 +14,20 @@ enum State { IDLE, STAGGERED, DEAD }
 @export var rage_reward: float = 15.0
 @export_range(0.0, 1.0) var knockback_resistance: float = 1.0
 @export var hurtbox: Hurtbox
-@export var hit_flash_sprite: Sprite2D
 
-var _flash_tween: Tween
+@export_group("Damage Feedback")
+@export var hit_flash_sprite: Sprite2D
+@export_range(0.0, 0.5, 0.01, "suffix:s") var hit_flash_duration: float = 0.14
+@export_range(0.0, 12.0, 0.5, "suffix:px") var hit_visual_recoil: float = 4.0
+
+var _damage_reaction := DamageReaction.new()
 
 var current_hp: int
 var target_player: Node2D
 var state: State = State.IDLE
 var stagger_time_left: float = 0.0
+var stomp_collider: CollisionShape2D
+var _stomp_movement_frame := -1
 
 
 func _ready() -> void:
@@ -77,7 +85,7 @@ func take_damage(attack_data: AttackData, attacker: Node2D) -> void:
 			direction = -1.0
 		velocity = Vector2(absf(attack_data.knockback.x) * direction,
 			attack_data.knockback.y) * knockback_resistance
-	flash_hit()
+	show_hit_reaction(attacker, current_hp <= 0)
 	hit_received.emit(attack_data, attacker)
 	if current_hp <= 0:
 		die()
@@ -106,12 +114,34 @@ func _on_hurtbox_damaged(data: AttackData, attacker: Node2D, _hit_pos: Vector2) 
 	take_damage(data, attacker)
 
 
-func flash_hit() -> void:
-	if hit_flash_sprite == null:
-		return
-	if _flash_tween != null and _flash_tween.is_valid():
-		_flash_tween.kill()
-	var flash_material := hit_flash_sprite.material as ShaderMaterial
-	flash_material.set_shader_parameter("flash_amount", 1.0)
-	_flash_tween = create_tween()
-	_flash_tween.tween_property(flash_material, "shader_parameter/flash_amount", 0.0, 0.085)
+func show_hit_reaction(attacker: Node2D, lethal: bool = false, incoming: Vector2 = Vector2.ZERO) -> void:
+	if incoming.is_zero_approx() and hurtbox != null:
+		incoming = hurtbox.impact_direction
+	var direction := DamageReaction.hit_direction(self, attacker, incoming)
+	if lethal:
+		DamageReaction.defeat_pose(hit_flash_sprite, direction, HIT_FLASH_COLOR, hit_flash_duration)
+	else:
+		_damage_reaction.play(hit_flash_sprite, direction, HIT_FLASH_COLOR, hit_flash_duration, hit_visual_recoil)
+
+
+func enable_stomp(collider: CollisionShape2D) -> void:
+	stomp_collider = collider
+	add_to_group(&"stompable")
+
+
+func record_stomp_motion() -> void:
+	_stomp_movement_frame = Engine.get_physics_frames()
+
+
+func stomp_motion() -> Vector2:
+	return get_position_delta() if _stomp_movement_frame == Engine.get_physics_frames() else Vector2.ZERO
+
+
+func can_be_stomped(_player_x: float) -> bool:
+	return state != State.DEAD
+
+
+func on_stomped() -> float:
+	show_hit_reaction(null, true, Vector2.DOWN)
+	die()
+	return 1.0
