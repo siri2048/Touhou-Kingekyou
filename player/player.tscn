@@ -8,7 +8,7 @@
 [ext_resource type="Script" uid="uid://lp46astk1l0i" path="res://player/afterimage_trail.gd" id="6_trail"]
 [ext_resource type="Script" uid="uid://brhi2o2rthuwc" path="res://player/dash_jet.gd" id="7_jet"]
 [ext_resource type="Script" uid="uid://vavwlestqk5u" path="res://player/time_arts.gd" id="8_time"]
-[ext_resource type="AnimationLibrary" uid="uid://c8wcbddimcmha" path="res://assets/characters/sakuya/sakuya_animations.tres" id="9_sakuya_anims"]
+[ext_resource type="AnimationLibrary" uid="uid://crnuorrqm6uvs" path="res://assets/characters/sakuya/sakuya_animations.tres" id="9_sakuya_anims"]
 [ext_resource type="Script" uid="uid://cdnpkv14p4dnp" path="res://common/bloom_control.gd" id="10_bloom_control"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_g4v7s"]
@@ -51,9 +51,9 @@ texture_filter = 1
 material = SubResource("ShaderMaterial_pixel_outline")
 position = Vector2(0, -45)
 texture = ExtResource("1_sakuya_canvas")
-offset = Vector2(0.5, 14)
+offset = Vector2(0.5, 13)
 region_enabled = true
-region_rect = Rect2(0, 0, 31, 66)
+region_rect = Rect2(0, 0, 27, 68)
 
 [node name="BloomControl" type="Node" parent="Sprite" unique_id=487793410]
 script = ExtResource("10_bloom_control")

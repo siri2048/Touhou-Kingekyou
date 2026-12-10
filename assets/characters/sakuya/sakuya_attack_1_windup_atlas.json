@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "animation": "attack_1_windup",
+  "fps": 60.0,
+  "loop": false,
+  "facing": "left",
+  "source_size": [
+    96,
+    96
+  ],
+  "char_height": 64,
+  "trim_margin": 2,
+  "sprite_position": [
+    0,
+    -45
+  ],
+  "atlas_size": [
+    113,
+    68
+  ],
+  "diffuse": "sakuya_gemini_attack_1_windup.png",
+  "frames": [
+    {
+      "index": 0,
+      "rect": [
+        0,
+        0,
+        33,
+        68
+      ],
+      "trim_box": [
+        30,
+        27,
+        33,
+        68
+      ],
+      "offset": [
+        -1.5,
+        13.0
+      ]
+    },
+    {
+      "index": 1,
+      "rect": [
+        34,
+        0,
+        42,
+        68
+      ],
+      "trim_box": [
+        21,
+        27,
+        42,
+        68
+      ],
+      "offset": [
+        -6.0,
+        13.0
+      ]
+    },
+    {
+      "index": 2,
+      "rect": [
+        77,
+        0,
+        36,
+        68
+      ],
+      "trim_box": [
+        27,
+        27,
+        36,
+        68
+      ],
+      "offset": [
+        -3.0,
+        13.0
+      ]
+    }
+  ]
+}

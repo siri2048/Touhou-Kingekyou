@@ -168,6 +168,7 @@ var _step_visual_elapsed: float = 0.0
 # 动画状态追踪：区分一次性过渡动画与循环态，避免过渡播放被打断或接续丢帧。
 var _anim_transition: StringName = &""
 var _was_rising_airborne: bool = false
+var _walk_settle_window := Vector2.ZERO
 
 
 func _ready():
@@ -184,6 +185,7 @@ func _ready():
 	var basic_attack := get_node_or_null("BasicAttack") as BasicAttack
 	if basic_attack != null:
 		basic_attack.attack_started.connect(_on_basic_attack_started)
+		basic_attack.attack_buffered.connect(_on_basic_attack_buffered)
 		basic_attack.attack_windup_started.connect(_hold_attack_pose)
 		basic_attack.attack_finished.connect(_hold_attack_pose.bind(true))
 		basic_attack.attack_interrupted.connect(_on_basic_attack_interrupted)
@@ -761,6 +763,7 @@ func _play_anim(anim_name: StringName, is_transition: bool = false, restart: boo
 		playback_speed: float = 1.0) -> bool:
 	if animation_player == null or not animation_player.has_animation(anim_name):
 		return false
+	_walk_settle_window = Vector2.ZERO
 	_apply_anim_speed_scale(anim_name)
 	if restart or animation_player.current_animation != anim_name or not animation_player.is_playing():
 		if restart and animation_player.current_animation == anim_name:
@@ -768,6 +771,30 @@ func _play_anim(anim_name: StringName, is_transition: bool = false, restart: boo
 		animation_player.play(anim_name, -1.0, playback_speed)
 	_anim_transition = anim_name if is_transition else &""
 	return true
+
+
+func _finish_walk_stride() -> bool:
+	var position := animation_player.current_animation_position
+	if _walk_settle_window == Vector2.ZERO:
+		var step := animation_player.get_animation(&"walk").step
+		# Both strides already have frames that bring the feet back under the body.
+		for frames in [Vector2i(6, 16), Vector2i(21, 31)]:
+			var window := Vector2(frames) * step
+			if position >= window.x and position < window.y:
+				_walk_settle_window = window
+				animation_player.speed_scale = clampf((window.y - position) / 0.12, 1.35, 3.5)
+				break
+	return position >= _walk_settle_window.x and position < _walk_settle_window.y
+
+
+func _on_basic_attack_buffered(direction: Vector2, duration: float) -> void:
+	if animation_player == null or is_dead or not is_on_floor() or direction.y != 0.0:
+		return
+	if animation_player.current_animation != &"idle" or animated_sprite.flip_h != (direction.x > 0.0):
+		return
+	if _play_anim(&"attack_1_windup", true):
+		var length := animation_player.current_animation_length
+		animation_player.speed_scale = length / maxf(length, duration)
 
 
 func _on_basic_attack_started(step: int) -> void:
@@ -795,7 +822,9 @@ func _hold_attack_pose(step: int, finishing := false) -> void:
 
 
 func _on_basic_attack_interrupted() -> void:
-	if animation_player == null or is_dead or not _is_attack_anim(_anim_transition):
+	if animation_player == null or is_dead:
+		return
+	if not _is_attack_anim(_anim_transition) and _anim_transition != &"attack_1_windup":
 		return
 	animation_player.stop()
 	_anim_transition = &""
@@ -861,6 +890,10 @@ func _update_animation(was_on_floor: bool = true) -> void:
 
 	var on_floor := is_on_floor()
 	var moving := absf(velocity.x) > 10.0
+	if _anim_transition == &"attack_1_windup" and on_floor and not moving:
+		var atk := get_node_or_null("BasicAttack") as BasicAttack
+		if atk != null and atk.has_pending_attack():
+			return
 
 	if not on_floor:
 		var rise_thresh := -apex_speed_threshold * 0.35
@@ -900,7 +933,7 @@ func _update_animation(was_on_floor: bool = true) -> void:
 			_play_anim(&"run")
 		return
 
-	var cur := animation_player.current_animation
+	var cur := &"idle" if _anim_transition == &"attack_1_windup" else animation_player.current_animation
 	if moving:
 		if _anim_transition == &"idle_to_run":
 			_apply_anim_speed_scale(&"idle_to_run")
@@ -915,6 +948,8 @@ func _update_animation(was_on_floor: bool = true) -> void:
 		if not _play_anim(move_anim):
 			_play_anim(&"idle")
 	else:
+		if cur == &"walk" and _finish_walk_stride():
+			return
 		if _anim_transition == &"run_to_idle":
 			_apply_anim_speed_scale(&"run_to_idle")
 			return

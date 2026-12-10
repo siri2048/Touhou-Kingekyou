@@ -7,6 +7,7 @@ const RIPOSTE_PALETTE := preload("res://assets/vfx/riposte_palette.tres")
 
 signal attack_started(step: int)
 signal attack_finished(step: int)
+signal attack_buffered(direction: Vector2, duration: float)
 signal attack_windup_started(step: int)
 signal attack_interrupted
 
@@ -220,6 +221,7 @@ func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
 		elif attack_buffer > 0.0:
 			_pending_attack = attack_buffer
 			_pending_direction = direction
+			attack_buffered.emit(direction, attack_buffer)
 		else:
 			_begin_windup(1, direction)
 	elif _elapsed + 0.000001 >= frame_duration * 2.0:

@@ -1,9 +1,7 @@
 [gd_resource type="CanvasTexture" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_fall_atlas.png" id="1_tv5w7"]
-[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_jump_fall_atlas_normal.png" id="2_17svk"]
+[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_gemini_jump_fall.png" id="1_rvdiq"]
 
 [resource]
-diffuse_texture = ExtResource("1_tv5w7")
-normal_texture = ExtResource("2_17svk")
+diffuse_texture = ExtResource("1_rvdiq")
 texture_filter = 1
