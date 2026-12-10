@@ -117,6 +117,7 @@ var base_gravity: float = ProjectSettings.get_setting("physics/2d/default_gravit
 var jump_buffer_timer: float = 0.0
 var _ground_jump_requested := false
 var flight_time_left: float = 0.0
+var _is_flying := false
 var is_dead: bool = false
 var life_count: int = 1
 var lives_left: int = 1
@@ -312,6 +313,7 @@ func _physics_process(delta):
 	var ground_jump_pressed := _ground_jump_requested
 	_ground_jump_requested = false
 	jump_buffer_timer = maxf(0.0, jump_buffer_timer - delta) if is_on_floor() else 0.0
+	_is_flying = false
 	if is_dashing:
 		if is_on_floor() and ground_jump_pressed:
 			jump_buffer_timer = jump_buffer
@@ -327,11 +329,44 @@ func _physics_process(delta):
 	var pre_vel := velocity
 	move_and_slide()
 	_try_step_up(was_on_floor, pre_pos, pre_vel, delta)
+	_try_stomp(pre_pos)
 	_update_animation(was_on_floor)
 	if not is_dashing:
 		_set_dash_time(dash_time_left + delta * dash_recovery_rate)
 	if is_on_floor():
 		_set_flight_time(flight_time_left + delta * flight_duration / flight_refill_time)
+
+
+func _try_stomp(previous_feet: Vector2) -> void:
+	var descent := global_position.y - previous_feet.y
+	if descent <= 0.0:
+		return
+	var foot_shape := $PhysicsBox.shape as RectangleShape2D
+	var half_width := foot_shape.size.x * 0.5
+	var first: Kedama
+	var first_fraction := INF
+	for enemy: Kedama in get_tree().get_nodes_in_group(&"stompable"):
+		if enemy.state == EnemyBase.State.DEAD:
+			continue
+		var enemy_motion := enemy.stomp_motion()
+		var relative_descent := descent - enemy_motion.y
+		if relative_descent <= 0.0:
+			continue
+		var previous_top := enemy.global_position.y - enemy_motion.y - Kedama.BODY_HEIGHT
+		var fraction := (previous_top - previous_feet.y) / relative_descent
+		if fraction < 0.0 or fraction > 1.0 or fraction >= first_fraction:
+			continue
+		var foot_x := lerpf(previous_feet.x, global_position.x, fraction)
+		var enemy_x := enemy.global_position.x - enemy_motion.x * (1.0 - fraction)
+		if absf(foot_x - enemy_x) < half_width + Kedama.BODY_HALF_WIDTH:
+			first = enemy
+			first_fraction = fraction
+	if first == null:
+		return
+	first.die()
+	_interrupt_dash_on_hit()
+	velocity.y = -235.0
+	can_cut_jump = false
 
 
 func _apply_flight(delta: float) -> void:
@@ -341,6 +376,7 @@ func _apply_flight(delta: float) -> void:
 	if velocity.y >= -flight_rise_speed:
 		velocity.y = -flight_rise_speed
 		can_cut_jump = false
+	_is_flying = not can_cut_jump
 	is_wall_sliding = false
 	_set_flight_time(flight_time_left - delta)
 
@@ -726,7 +762,9 @@ func _select_steady_animation() -> void:
 	if animation_player == null:
 		return
 	if not is_on_floor():
-		if velocity.y < -apex_speed_threshold * 0.35:
+		if _is_flying:
+			_play_anim(&"idle")
+		elif velocity.y < -apex_speed_threshold * 0.35:
 			if not _play_anim(&"jump_rise"):
 				_play_anim(&"idle")
 		else:
@@ -770,6 +808,10 @@ func _update_animation(was_on_floor: bool = true) -> void:
 	var moving := absf(velocity.x) > 10.0
 
 	if not on_floor:
+		if _is_flying:
+			_was_rising_airborne = false
+			_select_steady_animation()
+			return
 		var rise_thresh := -apex_speed_threshold * 0.35
 		if was_on_floor:
 			if velocity.y < 0.0:

@@ -185,6 +185,30 @@ func _combat_overlaps() -> Array[Area2D]:
 			var target_hurtbox: Hurtbox = area._owner_hurtbox()
 			if target_hurtbox != null:
 				target = target_hurtbox.global_position
-		if has_clear_path_to(target):
+		if has_clear_path_to(target) or (area is Hurtbox and area.check_exposed_edges
+				and _can_hit_exposed_edge(area, shape_node)):
 			areas.append(area)
 	return areas
+
+
+func _can_hit_exposed_edge(target: Hurtbox, weapon: CollisionShape2D) -> bool:
+	var collider := target.get_node(^"CollisionShape2D") as CollisionShape2D
+	var rectangle := collider.shape as RectangleShape2D
+	if rectangle == null:
+		return false
+	var extent := rectangle.size * 0.5 - Vector2.ONE
+	var probe := CircleShape2D.new()
+	probe.radius = 0.5
+	var origin := _attack_origin()
+	# 用受击区的边角和边中心。探测点必须在刀的实际判定内，且与出刀位置之间没有墙。
+	for y in [-1.0, 0.0, 1.0]:
+		for x in [-1.0, 0.0, 1.0]:
+			if x == 0.0 and y == 0.0:
+				continue
+			var point := collider.global_transform * (extent * Vector2(x, y))
+			if (point - origin).dot(attack_direction) < 0.0:
+				continue
+			if weapon.shape.collide(weapon.global_transform, probe, Transform2D(0, point)) \
+					and has_clear_path_to(point):
+				return true
+	return false

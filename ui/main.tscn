@@ -32,6 +32,7 @@ size = Vector2(640, 32)
 [node name="World" type="Node2D" unique_id=329961337]
 script = ExtResource("7_world")
 opponent_scene = ExtResource("3_melee")
+kedama_enabled = true
 enemy_lives = 2
 player_lives = 10
 hide_victory_ui = true

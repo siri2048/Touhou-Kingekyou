@@ -193,6 +193,34 @@ func _run() -> void:
 			and jump_seq.has(&"jump_fall") and jump_seq.has(&"jump_land") and jump_seq[-1] == &"idle",
 			"Full jump executes jump_start -> jump_rise -> jump_apex -> jump_fall -> jump_land -> idle (seq=%s)" % [jump_seq])
 
+		# Press Space again during a fall to verify the flight pose and control separately from takeoff.
+		_send_key_action(&"jump", KEY_SPACE, true)
+		await _physics_steps(10)
+		_send_key_action(&"jump", KEY_SPACE, false)
+		for _i in range(60):
+			await physics_frame
+			if not player.is_on_floor() and anim_player.current_animation == &"jump_fall":
+				break
+		check(not player.is_on_floor() and anim_player.current_animation == &"jump_fall",
+			"Re-pressing Space for flight starts from the airborne falling pose")
+		var flight_origin_y := player.global_position.y
+		var fuel_before_flight: float = player.flight_time_left
+		_send_key_action(&"jump", KEY_SPACE, true)
+		var held_flight_pose := true
+		for _i in range(12):
+			await physics_frame
+			held_flight_pose = held_flight_pose and anim_player.current_animation == &"idle"
+		_send_key_action(&"jump", KEY_SPACE, false)
+		check(held_flight_pose and not player.is_on_floor() and player.global_position.y < flight_origin_y
+			and player.flight_time_left < fuel_before_flight,
+			"Airborne Space spends flight time and rises in the idle pose without a jump animation")
+		for _i in range(90):
+			await physics_frame
+			if player.is_on_floor() and anim_player.current_animation == &"idle":
+				break
+		check(player.is_on_floor() and anim_player.current_animation == &"idle",
+			"Releasing flight allows normal landing and returns to idle")
+
 		# Trigger 3-hit basic attack combo (attack_1 -> attack_2 -> attack_3) and verify recovery to idle.
 		var basic_attack := player.get_node_or_null("BasicAttack") as BasicAttack
 		if basic_attack != null:

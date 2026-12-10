@@ -58,6 +58,8 @@ func _run() -> void:
 	for _frame in range(16):
 		await physics_frame
 	player.hurtbox.receive_hit(data, enemy, player.position)
+	check(life_status.get_parent() == life.get_node("StatusSlot") and life_status.text == "生命  0 / 3",
+		"last hit immediately cancels the life animation and shows zero in the sidebar")
 	await process_frame
 	check(player.lives_left == 0 and player.is_dead and died_count[0] == 1,
 		"last life triggers death once")
