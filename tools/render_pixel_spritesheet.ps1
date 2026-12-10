@@ -35,6 +35,7 @@ param(
     [string]$MaxHipZ = "",
     [string]$FrameList = "",
     [string]$BlendToFbx = "",
+    [string]$BlendViaFbx = "",
     [double]$BlendFromFrame = 1.0,
     [double]$BlendToFrame = 1.0,
     [string]$BlendToFrameEnd = "",
@@ -160,6 +161,9 @@ if ($BlendToFbx -ne "") {
     }
     if ($BlendAlphas -ne "") {
         $argsList += @("--blend-alphas", $BlendAlphas)
+    }
+    if ($BlendViaFbx -ne "") {
+        $argsList += @("--blend-via-fbx", $BlendViaFbx)
     }
 }
 if ([Math]::Abs($ArmAbductionDeg) -gt 0.0001) {

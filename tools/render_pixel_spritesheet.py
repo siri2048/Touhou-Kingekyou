@@ -241,6 +241,12 @@ def parse_args() -> argparse.Namespace:
         default="",
         help="Optional comma-separated blend weights (0..1) matching --blend-frames.",
     )
+    parser.add_argument(
+        "--blend-via-fbx",
+        type=str,
+        default="",
+        help="Optional middle FBX (e.g. walking.fbx) for 4-frame idle -> walk -> run crossfade.",
+    )
     return parser.parse_args(argv)
 
 
@@ -1287,7 +1293,25 @@ def main() -> None:
                 raise ValueError(
                     f"--blend-alphas count ({len(custom_alphas)}) must equal --blend-frames ({n_blend})."
                 )
-        if args.blend_to_frame_end is None:
+        if args.blend_via_fbx.strip():
+            retarget_ctx_mid = prepare_mixamo_retarget(
+                scene,
+                dst_arm,
+                args.blend_via_fbx.strip(),
+                lock_xy=not args.no_in_place,
+            )
+            pw7 = capture_retargeted_pose(scene, dst_arm, retarget_ctx_mid, 7.0, max_hip_z=args.max_hip_z)
+            pw85 = capture_retargeted_pose(scene, dst_arm, retarget_ctx_mid, 8.5, max_hip_z=args.max_hip_z)
+            pw10 = capture_retargeted_pose(scene, dst_arm, retarget_ctx_mid, 10.0, max_hip_z=args.max_hip_z)
+            pr4 = capture_retargeted_pose(scene, dst_arm, retarget_ctx_b, 4.0, max_hip_z=args.max_hip_z)
+            pr5 = capture_retargeted_pose(scene, dst_arm, retarget_ctx_b, 5.0, max_hip_z=args.max_hip_z)
+            blend_poses.extend([
+                (pose_a, pw7, 0.55),
+                (pose_a, pw85, 0.90),
+                (pw10, pr4, 0.65),
+                (pr5, pr5, 1.0),
+            ])
+        elif args.blend_to_frame_end is None:
             pose_b = capture_retargeted_pose(
                 scene,
                 dst_arm,

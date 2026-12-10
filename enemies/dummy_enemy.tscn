@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://csbjpacyhh28v" path="res://enemies/dummy_enemy.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://bclnwenfgywib" path="res://assets/characters/dummy-enemy.png" id="2"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="3"]
+[ext_resource type="Script" path="res://common/bloom_control.gd" id="4_bloom"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(20, 42)
@@ -80,3 +81,8 @@ script = ExtResource("3")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=380631857]
 shape = SubResource("Shape_hurt")
+
+[node name="BloomControl" type="Node" parent="." unique_id=1894210011]
+script = ExtResource("4_bloom")
+bloom_enabled = false
+bloom_strength = 0.0

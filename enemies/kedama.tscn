@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://enemies/kedama.gd" id="1"]
 [ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
 [ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
+[ext_resource type="Script" path="res://common/bloom_control.gd" id="4_bloom"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(24, 20)
@@ -53,3 +54,8 @@ script = ExtResource("3")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
 shape = SubResource("Shape_body")
+
+[node name="BloomControl" type="Node" parent="."]
+script = ExtResource("4_bloom")
+bloom_enabled = false
+bloom_strength = 0.0

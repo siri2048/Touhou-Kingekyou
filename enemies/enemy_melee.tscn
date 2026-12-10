@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://common/hurtbox.gd" id="3_hurtbox"]
 [ext_resource type="Script" path="res://common/hitbox.gd" id="4_hitbox"]
 [ext_resource type="Script" path="res://common/attack_data.gd" id="5_attack"]
+[ext_resource type="Script" path="res://common/bloom_control.gd" id="6_bloom"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(16, 56)
@@ -51,3 +52,8 @@ attack_data = SubResource("AttackData_melee")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox"]
 shape = SubResource("Shape_weapon")
+
+[node name="BloomControl" type="Node" parent="."]
+script = ExtResource("6_bloom")
+bloom_enabled = false
+bloom_strength = 0.0
