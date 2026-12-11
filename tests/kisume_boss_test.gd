@@ -87,6 +87,20 @@ func _check_boss_test_scene() -> void:
 	check(world.get_node_or_null(^"DummyEnemy") == null, "boss_test.tscn removes DummyEnemy")
 	check(bosses.size() == 1 and is_instance_of(bosses[0], KisumeScript),
 		"boss_test.tscn spawns Kisume Boss directly on load")
+	if bosses.size() == 1 and bosses[0] is KisumeBoss:
+		var boss := bosses[0] as KisumeBoss
+		await _frames(60)
+		check(boss.boss_state == KisumeScript.BossState.IDLE and boss._sprite.texture == boss.peek_intro_texture
+			and boss._sprite.frame >= 16 and boss._sprite.frame < 23 and boss._outline.frame == boss._sprite.frame
+			and boss._outline.offset == boss._sprite.offset,
+			"Kisume plays the revealed intro frames with an aligned outline")
+		await _wait_until(func(): return boss._sprite.frame == KisumeScript.PEEK_INTRO_FRAMES - 1, 1.5)
+		check(boss._sprite.texture == boss.peek_intro_texture and boss._sprite.frame == KisumeScript.PEEK_INTRO_FRAMES - 1,
+			"Kisume tucks back into the barrel before the first attack")
+		await _wait_until(func(): return boss.boss_state == KisumeScript.BossState.SLAM_RISE, 0.5)
+		check(boss.boss_state == KisumeScript.BossState.SLAM_RISE and boss._sprite.texture == KisumeScript.BARREL_TEX
+			and boss._sprite.offset == Vector2.ZERO and boss._sprite.hframes == 1,
+			"Kisume restores the original barrel for the first slam")
 	root.remove_child(world)
 	world.queue_free()
 	await process_frame

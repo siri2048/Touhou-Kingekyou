@@ -44,6 +44,10 @@ const TIP_HALO_TEX := preload("res://assets/vfx/meac/light_point_soft.png")
 
 const BARREL_VISUAL_OFFSET := Vector2(0.0, -28.0)
 const BARREL_ROLL_FRAMES := 12
+const PEEK_INTRO_FRAMES := 32
+const PEEK_INTRO_FPS := 16.0
+const PEEK_INTRO_DURATION := PEEK_INTRO_FRAMES / PEEK_INTRO_FPS
+const PEEK_INTRO_OFFSET := Vector2(0.0, -8.0)
 const SPIKE_COUNT_PER_RING := 6
 const TERRAIN_MASK := 1
 
@@ -55,6 +59,8 @@ const TERRAIN_MASK := 1
 @export_range(1, 5, 1) var max_consecutive_same_action: int = 2
 @export_range(0.2, 3.0, 0.1, "suffix:s") var stun_duration: float = 1.0
 @export var show_boss_hp_bar: bool = true
+## 32 张横排的 48×64 登场帧，桶底与原木桶贴图对齐。
+@export var peek_intro_texture: Texture2D
 
 @export_group("Tuck-In Reserve")
 ## 预留缩进木桶动画时长；设为 0 时直接跳过动画，仍会经过 TUCK_IN 状态槽位。
@@ -230,7 +236,12 @@ func _ready() -> void:
 	_setup_boss_hp_bar()
 	_refresh_arena_bounds()
 
-	_begin_idle(0.25)
+	_begin_idle(PEEK_INTRO_DURATION if peek_intro_texture != null else 0.25)
+	if peek_intro_texture != null:
+		_sprite.texture = peek_intro_texture
+		_sprite.hframes = PEEK_INTRO_FRAMES
+		_sprite.offset = PEEK_INTRO_OFFSET
+		_sync_outline_visual()
 
 
 func _exit_tree() -> void:
@@ -268,6 +279,9 @@ func _tick_boss_state(elapsed: float, time_rate: float) -> void:
 			_state_time -= elapsed
 			if _state_time <= 0.0:
 				_start_action(_pick_next_action())
+			elif peek_intro_texture != null and _sprite.texture == peek_intro_texture:
+				var intro_elapsed := PEEK_INTRO_DURATION - _state_time
+				_sprite.frame = clampi(int(intro_elapsed * PEEK_INTRO_FPS), 0, PEEK_INTRO_FRAMES - 1)
 
 		BossState.TUCK_IN:
 			_apply_gravity(elapsed)
@@ -510,6 +524,7 @@ func _update_tuck_in_visual(_progress: float) -> void:
 		_sprite.hframes = 1
 		_sprite.vframes = 1
 		_sprite.frame = 0
+		_sprite.offset = Vector2.ZERO
 	else:
 		_use_barrel_idle_sprite()
 
@@ -1138,6 +1153,7 @@ func _sync_outline_visual() -> void:
 	if _outline.vframes != _sprite.vframes:
 		_outline.vframes = _sprite.vframes
 	_outline.frame = _sprite.frame
+	_outline.offset = _sprite.offset
 	_outline.flip_h = _sprite.flip_h
 	_outline.flip_v = _sprite.flip_v
 	_outline_material.set_shader_parameter(&"hframes", maxi(_sprite.hframes, 1))
@@ -1240,6 +1256,7 @@ func _use_barrel_idle_sprite() -> void:
 	_sprite.hframes = 1
 	_sprite.vframes = 1
 	_sprite.frame = 0
+	_sprite.offset = Vector2.ZERO
 	_sprite.flip_h = false
 
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://enemies/kisume_boss.gd" id="1_boss"]
 [ext_resource type="Script" path="res://common/hurtbox.gd" id="2_hurtbox"]
@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" path="res://assets/characters/kisume/barrel.png" id="4_barrel"]
 [ext_resource type="Script" path="res://common/bloom_control.gd" id="5_bloom"]
 [ext_resource type="Script" path="res://enemies/kisume_spawn_entry.gd" id="6_entry"]
+[ext_resource type="Texture2D" path="res://assets/characters/kisume/peek_intro.png" id="7_peek"]
 
 [sub_resource type="Resource" id="Entry_white"]
 script = ExtResource("6_entry")
@@ -47,6 +48,7 @@ collision_mask = 1
 script = ExtResource("1_boss")
 hurtbox = NodePath("Hurtbox")
 hit_flash_sprite = NodePath("Sprite")
+peek_intro_texture = ExtResource("7_peek")
 minion_spawn_table = Array[ExtResource("6_entry")]([SubResource("Entry_white"), SubResource("Entry_rolling"), SubResource("Entry_skeleton"), SubResource("Entry_bubble"), SubResource("Entry_spiked")])
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
