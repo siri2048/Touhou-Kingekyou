@@ -39,6 +39,122 @@ func _send_mouse_motion(relative: Vector2, pos: Vector2 = Vector2(320, 320)) -> 
 	root.push_input(ev, true)
 
 
+func _visible_playfield(world: Node2D) -> Rect2:
+	var frame := world.get_node("ScreenLayout/Columns/Playfield") as Control
+	var rect := root.get_visible_rect()
+	if frame.is_visible_in_tree():
+		rect = rect.intersection(frame.get_global_rect())
+	return root.get_canvas_transform().affine_inverse() * rect
+
+
+func _check_follow_bounds(world: Node2D, camera: Camera2D, player: CharacterBody2D) -> void:
+	player.set_physics_process(false)
+	var right_wall := world.get_node("StaticBody2D2/CollisionShape2D") as CollisionShape2D
+	right_wall.position.x = 640.0
+	var start_y := _visible_playfield(world).get_center().y
+	var half_zone := camera.get_viewport_rect().size.y * 0.1 / camera.zoom.y
+	player.position = Vector2(190.0, start_y - half_zone * 0.75)
+	camera._process(0.15)
+	var center := _visible_playfield(world).get_center()
+	check(is_equal_approx(center.x, player.position.x) and is_equal_approx(center.y, start_y),
+		"camera centers horizontally and holds Y inside the vertical dead zone")
+
+	player.position.y = start_y - half_zone - 100.0
+	camera._process(0.05)
+	var moving_y := _visible_playfield(world).get_center().y
+	check(moving_y < start_y and moving_y > start_y - 100.0, "camera eases upward outside the dead zone")
+	for _frame in range(60):
+		camera._process(1.0 / 60.0)
+	check(is_equal_approx(_visible_playfield(world).get_center().y, start_y - 100.0),
+		"vertical easing settles at the dead zone edge")
+	player.position.y = start_y + half_zone + 100.0
+	camera._process(0.05)
+	moving_y = _visible_playfield(world).get_center().y
+	check(moving_y > start_y - 100.0 and moving_y < start_y + 100.0,
+		"camera eases downward outside the dead zone")
+
+	player.position.x = -300.0
+	camera._process(0.0)
+	check(is_equal_approx(_visible_playfield(world).position.x, -320.0),
+		"left air wall limits the visible edge")
+	player.position.x = 940.0
+	camera._process(0.0)
+	check(is_equal_approx(_visible_playfield(world).end.x, 960.0),
+		"moving the right air wall moves the visible limit")
+	var juice := root.get_node("Juice")
+	paused = true
+	juice.shake(12.0, 0.2, Vector2.RIGHT)
+	juice._tick_shake(0.012)
+	check(camera.offset.x > 0.0 and _visible_playfield(world).end.x <= 960.001,
+		"outward shake keeps the view inside the right wall during hitstop")
+	juice.reset_feedback()
+	paused = false
+
+	right_wall.position.x = -192.0
+	player.position.x = 100.0
+	camera._process(0.0)
+	var screen_layout := world.get_node("ScreenLayout") as CanvasLayer
+	screen_layout.hide()
+	var rect := _visible_playfield(world)
+	check(camera.zoom.x > 1.0 and is_equal_approx(rect.position.x, -320.0)
+		and is_equal_approx(rect.end.x, 128.0), "narrow walls fit the full view with the HUD hidden")
+
+
+func _check_guarded_door() -> void:
+	var world := load("res://level/Level1/main.tscn").instantiate() as Node2D
+	root.add_child(world)
+	current_scene = world
+	await process_frame
+	var camera := world.get_node("Camera2D") as Camera2D
+	var player := world.get_node("Player") as CharacterBody2D
+	player.set_physics_process(false)
+	var shaft_rect := _visible_playfield(world)
+	check(shaft_rect.position.x >= -326.001 and is_equal_approx(shaft_rect.end.x, 325.0),
+		"level one's right wall bounds the initial shaft")
+	world.set("_door_guards_remaining", 0)
+	player.global_position = world.get_node("GuardedDoor").global_position
+	check(world._try_use_door(), "guarded door teleports the player")
+	var arrival_rect := _visible_playfield(world)
+	check(is_equal_approx(arrival_rect.position.x, 3232.0)
+		and is_equal_approx(arrival_rect.get_center().y, player.global_position.y),
+		"teleport immediately applies the arrival room framing")
+	player.position = Vector2(3900.0, 1120.0)
+	camera._process(0.0)
+	check(is_equal_approx(_visible_playfield(world).get_center().x, player.position.x),
+		"camera follows the east passage past the room's wall opening")
+	player.position.x = 4220.0
+	camera._process(0.0)
+	var right_edge := _visible_playfield(world).end.x
+	check(is_equal_approx(right_edge, 4386.0),
+		"the east passage camera stops at StaticBody2D5 (right edge %.1f, expected 4386.0)" % right_edge)
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(4310.0, 1120.0)
+	var collider := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(20.0, 200.0)
+	collider.shape = shape
+	wall.add_child(collider)
+	world.add_child(wall)
+	camera._process(0.0)
+	check(is_equal_approx(_visible_playfield(world).end.x, 4300.0),
+		"a newly added static body becomes the nearest wall automatically")
+	collider.disabled = true
+	camera._process(0.0)
+	check(is_equal_approx(_visible_playfield(world).end.x, 4386.0),
+		"a disabled collision shape releases the camera limit")
+	collider.disabled = false
+	wall.free()
+	camera._process(0.0)
+	check(is_equal_approx(_visible_playfield(world).end.x, 4386.0),
+		"removing the static body restores the original wall limit")
+	player.position = Vector2(3800.0, 350.0)
+	camera._process(0.0)
+	check(is_equal_approx(_visible_playfield(world).end.x, 3875.0),
+		"the higher passage uses its nearer static wall")
+	world.queue_free()
+	await process_frame
+
+
 func _run() -> void:
 	var world := preload("res://ui/main.tscn").instantiate() as Node2D
 	root.add_child(world)
@@ -117,7 +233,9 @@ func _run() -> void:
 		and basic_attack.is_physics_processing() and time_arts.is_physics_processing(),
 		"player controls are restored after exiting free camera")
 
-	print("FREE CAMERA: %d checks, %d failures" % [checks, failures])
+	_check_follow_bounds(world, camera, player)
 	world.queue_free()
 	await process_frame
+	await _check_guarded_door()
+	print("FREE CAMERA: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

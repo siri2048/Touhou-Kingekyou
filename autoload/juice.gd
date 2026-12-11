@@ -186,19 +186,25 @@ func _tick_shake(delta: float) -> void:
 		else:
 			# 只沿指定轴位移，使镜头冲击方向与冲刺方向一致。
 			wave = _shake_axis * sin(_shake_clock * 130.0)
-		_camera.offset = _camera_base_offset + wave * _shake_strength * envelope
-		_camera.force_update_scroll()
+		_set_camera_offset(_camera_base_offset + wave * _shake_strength * envelope)
 	if shake_remaining <= 0.0:
 		_restore_camera()
 
 
 func _restore_camera() -> void:
 	if is_instance_valid(_camera):
-		_camera.offset = _camera_base_offset
-		_camera.force_update_scroll()
+		_set_camera_offset(_camera_base_offset)
 	_camera = null
 	_shake_strength = 0.0
 	_shake_axis = Vector2.ZERO
+
+
+func _set_camera_offset(value: Vector2) -> void:
+	if _camera.has_method(&"set_feedback_offset"):
+		_camera.set_feedback_offset(value)
+	else:
+		_camera.offset = value
+		_camera.force_update_scroll()
 
 
 func _setup_damage_vignette() -> void:

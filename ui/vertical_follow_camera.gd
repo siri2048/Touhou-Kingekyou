@@ -5,6 +5,12 @@ const DEAD_ZONE_HEIGHT_RATIO := 0.2
 @export var follow_target: Node2D
 @export_range(0.1, 30.0, 0.1) var follow_speed := 10.0
 
+@export_group("Follow Boundaries")
+## StaticBody2D 自动参与横向限位。可用 Marker2D 为瓦片墙补充左边界。
+@export var left_limit_markers: Array[Marker2D] = []
+## 可用 Marker2D 为瓦片墙补充右边界。
+@export var right_limit_markers: Array[Marker2D] = []
+
 @export_group("Debug Free Camera")
 @export var free_camera_enabled: bool = true
 @export_range(60.0, 1200.0, 10.0) var free_pan_speed: float = 360.0
@@ -13,18 +19,28 @@ const DEAD_ZONE_HEIGHT_RATIO := 0.2
 @export_range(1.02, 2.0, 0.02) var zoom_step: float = 1.12
 
 var is_free_camera: bool = false
-var _subpixel_y := 0.0
-var _follow_x: float = 0.0
+var _follow_y := 0.0
 var _follow_zoom := Vector2.ONE
+var _playfield: Control
+var _static_wall_shapes: Array[CollisionShape2D] = []
 var _is_dragging: bool = false
 var _saved_target_state: Dictionary = {}
 var _hint_layer: CanvasLayer
 
 
 func _ready() -> void:
-	_follow_x = global_position.x
+	_follow_y = roundf(global_position.y)
 	_follow_zoom = zoom
-	global_position.y = roundf(global_position.y)
+	_playfield = get_tree().get_first_node_in_group(&"playfield_frame") as Control
+	get_viewport().size_changed.connect(_on_playfield_changed)
+	if is_instance_valid(_playfield):
+		_playfield.item_rect_changed.connect(_on_playfield_changed)
+		_playfield.visibility_changed.connect(_on_playfield_changed)
+	for node in get_parent().find_children("*", "CollisionShape2D", true, false):
+		_track_static_wall(node)
+	get_tree().node_added.connect(_track_static_wall)
+	get_tree().node_removed.connect(_untrack_static_wall)
+	_update_follow_view()
 	_build_hint_layer()
 
 
@@ -42,7 +58,6 @@ func set_free_camera(enabled: bool) -> void:
 		return
 	is_free_camera = enabled
 	_is_dragging = false
-	_subpixel_y = 0.0
 	if enabled:
 		_set_target_control_suspended(true)
 		if is_instance_valid(_hint_layer):
@@ -51,10 +66,7 @@ func set_free_camera(enabled: bool) -> void:
 		_set_target_control_suspended(false)
 		_saved_target_state.clear()
 		zoom = _follow_zoom
-		global_position.x = _follow_x
-		if is_instance_valid(follow_target):
-			global_position.y = roundf(follow_target.global_position.y)
-		force_update_scroll()
+		_snap_follow_y()
 		if is_instance_valid(_hint_layer):
 			_hint_layer.visible = false
 
@@ -98,25 +110,119 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if is_free_camera:
 		_process_free_camera(delta)
-		return
+	else:
+		_update_follow_view(delta)
+
+
+func set_feedback_offset(value: Vector2) -> void:
+	offset = value
+	if is_processing() and not is_free_camera:
+		_update_follow_view()
+	else:
+		force_update_scroll()
+
+
+func _on_playfield_changed() -> void:
+	if is_processing() and not is_free_camera:
+		_update_follow_view()
+
+
+func _snap_follow_y() -> void:
+	if is_instance_valid(follow_target):
+		_follow_y = roundf(follow_target.global_position.y)
+	_update_follow_view()
+
+
+func _update_follow_view(delta: float = 0.0) -> void:
 	if not is_instance_valid(follow_target):
 		return
-	var camera_y := global_position.y
-	var half_zone := maxf(0.5, get_viewport_rect().size.y * DEAD_ZONE_HEIGHT_RATIO * 0.5 / zoom.y)
-	var player_y := follow_target.global_position.y
-	# 把目标对齐到死区内最近的整像素，确保小幅越界也能回到边缘。
+	var target := follow_target.global_position
+	var viewport_rect := get_viewport_rect()
+	var playfield_rect := viewport_rect
+	if is_instance_valid(_playfield) and _playfield.is_visible_in_tree():
+		var visible_rect := viewport_rect.intersection(_playfield.get_global_rect())
+		if visible_rect.has_area():
+			playfield_rect = visible_rect
+
+	var limits := _find_horizontal_limits(target)
+	var left := limits.x
+	var right := limits.y
+	# 两堵墙之间放不下完整画面时，等比缩放到刚好放得下。
+	var fit := maxf(1.0, playfield_rect.size.x / (maxf(right - left, 1.0) * _follow_zoom.x))
+	var follow_zoom := _follow_zoom * fit
+	if zoom != follow_zoom:
+		zoom = follow_zoom
+	if delta > 0.0:
+		_advance_follow_y(target.y, viewport_rect.size.y, delta)
+	var half_width := playfield_rect.size.x / (2.0 * zoom.x)
+	var center := Vector2(roundf(target.x), roundf(_follow_y))
+	# Camera2D 会在限位后叠加 offset，因此用加上震屏的坐标来限位。
+	var min_x := left + half_width
+	var max_x := maxf(min_x, right - half_width)
+	center.x = clampf(center.x + offset.x, min_x, max_x) - offset.x
+	global_position = center + (viewport_rect.get_center() - playfield_rect.get_center()) / zoom
+	force_update_scroll()
+
+
+func _advance_follow_y(player_y: float, viewport_height: float, delta: float) -> void:
+	var camera_y := roundf(_follow_y)
+	var half_zone := maxf(0.5, viewport_height * DEAD_ZONE_HEIGHT_RATIO * 0.5 / zoom.y)
+	# 玩家离开死区时，只移动到让玩家回到死区内的最近整像素。
 	var target_y := clampf(camera_y, ceilf(player_y - half_zone), floorf(player_y + half_zone))
 	if target_y == camera_y:
-		_subpixel_y = 0.0
-		return
+		_follow_y = camera_y
+	else:
+		# 保留不足一像素的位移，避免缓动提前停住。
+		_follow_y = lerpf(_follow_y, target_y, 1.0 - exp(-follow_speed * delta))
 
-	# 累积不足一像素的缓动位移，避免镜头在接近目标时提前停住。
-	var smoothed_y := lerpf(camera_y + _subpixel_y, target_y, 1.0 - exp(-follow_speed * delta))
-	var snapped_y := roundf(smoothed_y)
-	_subpixel_y = smoothed_y - snapped_y
-	if snapped_y != camera_y:
-		global_position.y = snapped_y
-		force_update_scroll()
+
+func _track_static_wall(node: Node) -> void:
+	if node is CollisionShape2D and node.get_parent() is StaticBody2D \
+			and is_inside_tree() and get_parent().is_ancestor_of(node):
+		_static_wall_shapes.append(node)
+
+
+func _untrack_static_wall(node: Node) -> void:
+	if node is CollisionShape2D:
+		_static_wall_shapes.erase(node)
+
+
+func _find_horizontal_limits(target: Vector2) -> Vector2:
+	var limits := Vector2(-INF, INF)
+	for marker in left_limit_markers:
+		if is_instance_valid(marker) and marker.global_position.x <= target.x:
+			limits.x = maxf(limits.x, marker.global_position.x)
+	for marker in right_limit_markers:
+		if is_instance_valid(marker) and marker.global_position.x >= target.x:
+			limits.y = minf(limits.y, marker.global_position.x)
+
+	var target_body := follow_target as CollisionObject2D
+	var collision_mask := target_body.collision_mask if target_body != null else 1
+	for collider in _static_wall_shapes:
+		var body := collider.get_parent() as StaticBody2D
+		if collider.disabled or collider.one_way_collision or (body.collision_layer & collision_mask) == 0:
+			continue
+		var shape := collider.shape
+		if shape is RectangleShape2D:
+			var bounds: Rect2 = collider.global_transform * shape.get_rect()
+			# 用玩家所在高度找左右的墙面，开放的通道仍可卷动。
+			if target.y <= bounds.position.y or target.y >= bounds.end.y:
+				continue
+			if bounds.end.x <= target.x:
+				limits.x = maxf(limits.x, bounds.end.x)
+			elif bounds.position.x >= target.x:
+				limits.y = minf(limits.y, bounds.position.x)
+		elif shape is WorldBoundaryShape2D:
+			var tangent := collider.global_transform.basis_xform(shape.normal.orthogonal())
+			if not is_zero_approx(tangent.x):
+				continue
+			var wall_x := collider.to_global(shape.normal * shape.distance).x
+			var inward_x := collider.global_transform.basis_xform(shape.normal).x
+			if inward_x > 0.0 and wall_x <= target.x:
+				limits.x = maxf(limits.x, wall_x)
+			elif inward_x < 0.0 and wall_x >= target.x:
+				limits.y = minf(limits.y, wall_x)
+	return limits
 
 
 func _process_free_camera(delta: float) -> void:
