@@ -40,8 +40,6 @@ texture_filter = 1
 [node name="World" type="Node2D" unique_id=329961337]
 script = ExtResource("7_world")
 opponent_scene = ExtResource("3_melee")
-enemy_count = 8
-enemy_lives = 10
 player_lives = 10
 hide_victory_ui = true
 kedama_enabled = true

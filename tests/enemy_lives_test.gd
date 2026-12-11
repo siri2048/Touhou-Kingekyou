@@ -52,17 +52,14 @@ func _run() -> void:
 		"encounter ends after every enemy loses their final life")
 	world.get_node("DuelHUD/Result").hide()
 	player.position = Vector2(0, -1500)
-	player.riposte_ready = true
+	attack.notify_parry_success()
 	attack.request_attack(Vector2.RIGHT)
-	check(not player.riposte_ready and attack.is_attacking and attack._pending_attack == 0.0,
-		"riposte consumes charge and strikes immediately")
-	check(is_equal_approx(attack.visuals[0].slash_scale,
-		attack.slash_scale * attack.attack_range_scale * attack.riposte_scale_multiplier),
-		"special attack has increased forward reach")
-	check(attack.hitboxes[0].attack_direction == Vector2.RIGHT,
-		"riposte uses the same single-direction rule")
-	attack.cancel_attack()
+	check(is_zero_approx(attack._parry_followup_left) and is_instance_valid(attack.flying_knives) and not attack.is_attacking,
+		"parry followup consumes window and launches FlyingKnives without locking attacks")
+	if is_instance_valid(attack.flying_knives):
+		attack.flying_knives.abort_attack()
+		attack.flying_knives = null
 	attack.request_attack(Vector2.RIGHT)
-	check(attack._pending_attack > 0.0, "next attack returns to normal after riposte is consumed")
+	check(attack._pending_attack > 0.0, "normal attack can still be requested immediately")
 	print("ENEMY LIVES: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

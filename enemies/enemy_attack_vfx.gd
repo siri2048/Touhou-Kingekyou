@@ -31,7 +31,7 @@ func advance(phase: int, remaining: float, facing: float) -> void:
 		direction = Vector2(facing, 0)
 	var shape := enemy.weapon.get_node("CollisionShape2D").shape as RectangleShape2D
 	var color: Color = enemy._strike_color() if enemy.has_method("_strike_color") else Color(1.0, 0.4, 0.13)
-	_charge.visible = phase == 1 and enemy.state == 0
+	_charge.visible = phase == 1 and enemy.state == 0 and enemy.get("custom_windup_glint") != true
 	if _charge.visible:
 		var progress := 1.0 - clampf(remaining / maxf(enemy.windup_time, remaining), 0.0, 1.0)
 		_charge.position = center + Vector2(facing * shape.size.x * 0.55, -8)

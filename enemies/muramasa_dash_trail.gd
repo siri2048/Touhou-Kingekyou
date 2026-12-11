@@ -5,15 +5,18 @@ const TRAIL_SHADER := preload("res://assets/shaders/muramasa_trail.gdshader")
 const TRAIL_SHAPE := preload("res://assets/vfx/meac/thrust_shape.png")
 const PALETTE := preload("res://assets/vfx/combat_palette.tres")
 
+## 复刻 MEAC DashingLightEff1 的长拖尾与尖端几何，前沿对齐到古剑剑尖。
 var follow_node: Node2D
 var follow_offset := Vector2.ZERO
-var half_width: float = 16.0
-var fade_duration: float = 0.16
-var max_points: int = 16
+var initial_direction := Vector2.RIGHT
+var half_width: float = 20.0
+var fade_duration: float = 0.22
+var max_points: int = 36
 var released: bool = false
 var trail_opacity: float = 1.0
 
 var _points := PackedVector2Array()
+var _prev_head := Vector2.ZERO
 var _sample_accum: float = 0.0
 var _effect_time: float = 0.0
 var _fade_elapsed: float = 0.0
@@ -31,9 +34,21 @@ func _ready() -> void:
 	mat.set_shader_parameter(&"energy", 2.8)
 	material = mat
 	if is_instance_valid(follow_node):
-		var start_pos := follow_node.global_position + follow_offset
-		_points.append(start_pos)
-		_points.append(start_pos)
+		var head := _target_point()
+		var back_dir := initial_direction.normalized() if initial_direction.length_squared() > 0.001 else Vector2.RIGHT
+		_points.append(head)
+		_points.append(head - back_dir * 12.0)
+		_points.append(head - back_dir * 28.0)
+		_prev_head = head
+		_rebuild_mesh()
+
+
+func _target_point() -> Vector2:
+	if not is_instance_valid(follow_node):
+		return global_position
+	if follow_node.has_method(&"_blade_tip_position"):
+		return follow_node.call(&"_blade_tip_position")
+	return follow_node.global_position + follow_offset
 
 
 func _physics_process(delta: float) -> void:
@@ -45,15 +60,19 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(follow_node):
 			release()
 		else:
+			var curr_head := _target_point()
 			_sample_accum += delta
 			var step := 1.0 / 120.0
-			while _sample_accum >= step:
-				_sample_accum -= step
-				_push_point(follow_node.global_position + follow_offset)
-			if _points.is_empty():
-				_push_point(follow_node.global_position + follow_offset)
-			else:
-				_points[0] = follow_node.global_position + follow_offset
+			var substeps := floori(_sample_accum / step)
+			if substeps > 0:
+				for s in range(1, substeps + 1):
+					var weight := float(s) / float(substeps)
+					_push_point(_prev_head.lerp(curr_head, weight))
+				_sample_accum -= float(substeps) * step
+			elif _points.is_empty():
+				_push_point(curr_head)
+			_points[0] = curr_head
+			_prev_head = curr_head
 			_rebuild_mesh()
 			return
 	_fade_elapsed += delta
@@ -69,7 +88,7 @@ func release() -> void:
 	if released:
 		return
 	if is_instance_valid(follow_node):
-		_push_point(follow_node.global_position + follow_offset)
+		_push_point(_target_point())
 	follow_node = null
 	released = true
 
@@ -97,7 +116,8 @@ func _rebuild_mesh() -> void:
 	var indices := PackedInt32Array()
 	var denom := float(count - 1)
 	for i in range(count):
-		var u := 1.0 - float(i) / denom
+		var factor := float(i) / denom
+		var u := 1.0 - factor
 		var tangent := Vector2.ZERO
 		if i == 0:
 			tangent = _points[0] - _points[1]
@@ -106,8 +126,10 @@ func _rebuild_mesh() -> void:
 		else:
 			tangent = _points[i - 1] - _points[i + 1]
 		var normal := tangent.normalized().orthogonal() if tangent.length_squared() > 0.0001 else Vector2.UP
-		var taper := u
-		var width := half_width * taper
+		# 前沿在剑尖收成锐利尖端，随后迅速展开再向尾部渐细。
+		var front_point := smoothstep(0.0, 1.0, minf(1.0, factor * 5.0))
+		var tail_taper := pow(1.0 - factor, 1.1)
+		var width := half_width * front_point * tail_taper
 		var p := _points[i] - global_position
 		vertices.append(p - normal * width)
 		vertices.append(p + normal * width)

@@ -8,13 +8,22 @@ const FLASH_VFX := preload("res://enemies/muramasa_flash_vfx.gd")
 const DASH_TRAIL := preload("res://enemies/muramasa_dash_trail.gd")
 const PIXEL_DEATH_VFX := preload("res://enemies/sprite_pixel_death_vfx.gd")
 const OUTLINE_SHADER := preload("res://assets/shaders/cyan_outline_unshaded.gdshader")
+const TIP_GLOW_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
+const TIP_POINT_TEX := preload("res://assets/vfx/meac/light_point.png")
+const TIP_HALO_TEX := preload("res://assets/vfx/meac/light_point_soft.png")
+const TIP_PALETTE := preload("res://assets/vfx/combat_palette.tres")
 # muramasa.png (50x64) 剑柄在左下、剑尖在右上。
 const SPRITE_TIP_ANGLE := atan2(-64.0, 50.0)
+const FLIPPED_SPRITE_TIP_ANGLE := atan2(-64.0, -50.0)
+const BLADE_TIP_DISTANCE := 40.0
+const BLADE_HALF_WIDTH := 8.0
 
 @export_group("Muramasa AI")
-@export var screen_edge_margin: float = 42.0
-@export var align_speed: float = 340.0
-@export var align_hold_duration: float = 0.35
+@export var preferred_attack_distance: float = 250.0
+@export var cornered_horizontal_threshold: float = 140.0
+@export var cornered_above_offset: float = 155.0
+@export var align_speed: float = 680.0
+@export var align_hold_duration: float = 0.28
 @export var charge_duration: float = 0.42
 @export var charge_back_distance: float = 36.0
 @export var dash_speed: float = 1680.0
@@ -26,12 +35,27 @@ const SPRITE_TIP_ANGLE := atan2(-64.0, 50.0)
 @export var reflected_speed: float = 1200.0
 @export var embed_pause_duration: float = 0.85
 
+@export_group("Muramasa Flash")
+@export_range(0.05, 1.0, 0.01) var flash_duration: float = 0.18
+@export var flash_color: Color = Color(1.0, 0.16, 0.14, 1.0)
+@export var flash_core_color: Color = Color(2.2, 0.38, 0.32, 1.0)
+@export_range(1.0, 40.0, 0.5) var flash_circle_radius: float = 8.0
+@export_range(20.0, 400.0, 4.0) var flash_cylinder_length: float = 144.0
+@export_range(0.5, 12.0, 0.1) var flash_cylinder_half_height: float = 1.6
+@export_range(0.2, 3.0, 0.05) var flash_bloom_scale: float = 1.0
+@export_range(0.0, 1.0, 0.02) var flash_bloom_alpha: float = 0.45
+@export_range(0.05, 0.5, 0.01) var flash_rise_ratio: float = 0.18
+@export_range(0.5, 4.0, 0.1) var flash_decay_power: float = 1.8
+
 @export_group("Muramasa VFX")
 @export var afterimage_interval: float = 0.012
 @export var afterimage_lifetime: float = 0.11
 @export_range(0.0, 1.0, 0.05) var afterimage_opacity: float = 0.8
 @export var afterimage_color: Color = Color(0.22, 0.92, 1.0, 1.0)
 @export var outline_color: Color = Color(0.18, 0.96, 1.0, 1.0)
+## 前刺时剑尖的青色高光亮度（MEAC LightStar + BloomLight），中等强度即可。
+@export_range(0.0, 4.0, 0.05) var tip_glow_energy: float = 1.35
+@export_range(0.3, 2.5, 0.05) var tip_glow_scale: float = 1.0
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _strike: Hitbox = $Contact
@@ -58,6 +82,9 @@ var _wobble_sign := 1.0
 var _afterimage_clock := 0.0
 var _normal_z_index := 2
 var _active_trail: MeshInstance2D
+var _outline: Sprite2D
+var _tip_glow: Node2D
+var _tip_glow_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -71,6 +98,7 @@ func _ready() -> void:
 	_facing_angle = randf_range(0.0, TAU)
 	_sprite.texture = ART
 	_setup_outline()
+	_setup_tip_glow()
 	_strike.owner_actor = self
 	_strike.use_owner_origin = false
 	_strike.allows_melee_trade = false
@@ -123,7 +151,37 @@ func _setup_outline() -> void:
 	mat.set_shader_parameter(&"outline_width", 1.0)
 	mat.set_shader_parameter(&"use_8_way", true)
 	outline.material = mat
+	_outline = outline
 	_sprite.add_child(outline)
+
+
+func _setup_tip_glow() -> void:
+	# 复刻 MEAC LightStar 双交叉光条与 BloomLight 柔光。
+	_tip_glow = Node2D.new()
+	_tip_glow.name = "TipGlow"
+	_tip_glow.z_index = 3
+	_tip_glow.visible = false
+	add_child(_tip_glow)
+	_tip_glow_material = ShaderMaterial.new()
+	_tip_glow_material.shader = TIP_GLOW_SHADER
+	_tip_glow_material.set_shader_parameter(&"color_palette", TIP_PALETTE)
+	_tip_glow_material.set_shader_parameter(&"energy", tip_glow_energy)
+	var specs := [
+		[TIP_HALO_TEX, Vector2(36.0, 36.0), 0.42],
+		[TIP_POINT_TEX, Vector2(34.0, 6.0), 0.68],
+		[TIP_POINT_TEX, Vector2(6.0, 22.0), 0.48],
+	]
+	for spec in specs:
+		var tex: Texture2D = spec[0]
+		var dims: Vector2 = spec[1]
+		var alpha: float = spec[2]
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		sp.material = _tip_glow_material
+		sp.scale = dims / tex.get_size()
+		sp.modulate.a = alpha
+		_tip_glow.add_child(sp)
 
 
 func _tick_idle(_delta: float) -> void:
@@ -145,14 +203,27 @@ func _tick_align(delta: float) -> void:
 	if not _player_is_alive():
 		return
 	var rect := _screen_rect()
-	var target_x := rect.position.x + screen_edge_margin if _side < 0.0 else rect.end.x - screen_edge_margin
-	var target_y := _player_aim_pos().y - hurtbox.position.y
-	var target_pos := Vector2(target_x, target_y)
+	var aim := _player_aim_pos()
+	var margins := _screen_keep_margins(0.0)
+	var available_space := (aim.x - (rect.position.x + margins.x)) if _side < 0.0 else ((rect.end.x - margins.x) - aim.x)
+	var cornered := available_space < cornered_horizontal_threshold
+	var target_center: Vector2
+	if cornered:
+		_horizontal_attack = false
+		target_center = _clamp_center_in_screen(Vector2(aim.x, aim.y - cornered_above_offset), _facing_angle)
+		var aim_vec := aim - (global_position + hurtbox.position)
+		_dash_dir = aim_vec.normalized() if aim_vec.length_squared() > 1.0 else Vector2.DOWN
+	else:
+		_horizontal_attack = true
+		var desired_x := aim.x + _side * preferred_attack_distance
+		target_center = _clamp_center_in_screen(Vector2(desired_x, aim.y), 0.0)
+		_dash_dir = Vector2(-_side, 0.0)
+	var target_pos := target_center - hurtbox.position
 	global_position = global_position.move_toward(target_pos, align_speed * delta)
-	_dash_dir = Vector2(-_side, 0.0)
+	global_position = _clamp_center_in_screen(global_position + hurtbox.position, _facing_angle) - hurtbox.position
 	_facing_angle = rotate_toward(_facing_angle, _dash_dir.angle(), 14.0 * delta)
 	var offset := target_pos - global_position
-	if absf(offset.x) <= 8.0 and absf(offset.y) <= 12.0:
+	if absf(offset.x) <= 10.0 and absf(offset.y) <= 12.0:
 		_align_hold += delta
 		if _align_hold >= align_hold_duration:
 			_enter_charge()
@@ -162,7 +233,8 @@ func _tick_align(delta: float) -> void:
 
 func _enter_charge() -> void:
 	phase = Phase.CHARGE
-	_charge_origin = global_position
+	_charge_origin = _clamp_center_in_screen(global_position + hurtbox.position, _facing_angle) - hurtbox.position
+	global_position = _charge_origin
 	_charge_elapsed = 0.0
 	if _horizontal_attack:
 		_dash_dir = Vector2(-_side, 0.0)
@@ -177,19 +249,21 @@ func _tick_charge(delta: float) -> void:
 	_charge_elapsed += delta
 	var t := clampf(_charge_elapsed / maxf(charge_duration, 0.001), 0.0, 1.0)
 	var pull := charge_back_distance * (1.0 - pow(1.0 - t, 3.0))
+	var next_center: Vector2
 	if _horizontal_attack:
 		if _player_is_alive():
 			var desired_y := _player_aim_pos().y - hurtbox.position.y
 			_charge_origin.y = move_toward(_charge_origin.y, desired_y, align_speed * 1.4 * delta)
 		_dash_dir = Vector2(-_side, 0.0)
-		global_position = Vector2(_charge_origin.x - _dash_dir.x * pull, _charge_origin.y)
+		next_center = Vector2(_charge_origin.x - _dash_dir.x * pull, _charge_origin.y) + hurtbox.position
 	else:
 		if _player_is_alive():
 			var aim_vec := _player_aim_pos() - (_charge_origin + hurtbox.position)
 			if aim_vec.length_squared() > 1.0:
 				_dash_dir = aim_vec.normalized()
-		global_position = _charge_origin - _dash_dir * pull
+		next_center = _charge_origin + hurtbox.position - _dash_dir * pull
 	_facing_angle = _dash_dir.angle()
+	global_position = _clamp_center_in_screen(next_center, _facing_angle) - hurtbox.position
 	if t >= 1.0:
 		_enter_flash()
 
@@ -197,14 +271,24 @@ func _tick_charge(delta: float) -> void:
 func _enter_flash() -> void:
 	phase = Phase.FLASH
 	_facing_angle = _dash_dir.angle()
-	var dist := 280.0
+	var dist := 240.0
 	if _player_is_alive():
-		dist = maxf(0.0, (global_position + hurtbox.position).distance_to(_player_aim_pos()) - 22.0)
+		dist = maxf(0.0, _blade_tip_position().distance_to(_player_aim_pos()))
 	_left = clampf(parry_reaction_target - dist / maxf(dash_speed, 1.0), flash_delay_min, flash_delay_max)
 	var parent := get_tree().current_scene
 	if parent != null:
 		var flash := FLASH_VFX.new()
-		flash.global_position = global_position + hurtbox.position
+		flash.duration = flash_duration
+		flash.flash_color = flash_color
+		flash.core_color = flash_core_color
+		flash.peak_circle_radius = flash_circle_radius
+		flash.peak_cylinder_length = flash_cylinder_length
+		flash.peak_cylinder_half_height = flash_cylinder_half_height
+		flash.bloom_scale = flash_bloom_scale
+		flash.bloom_alpha = flash_bloom_alpha
+		flash.rise_ratio = flash_rise_ratio
+		flash.decay_power = flash_decay_power
+		flash.global_position = _blade_tip_position()
 		parent.add_child(flash)
 
 
@@ -243,22 +327,27 @@ func _tick_dash(delta: float) -> void:
 	_update_art()
 	var rect := _screen_rect()
 	var center := global_position + hurtbox.position
-	if attack_index == 0:
-		var crossed_left := _side > 0.0 and center.x <= rect.position.x + screen_edge_margin
-		var crossed_right := _side < 0.0 and center.x >= rect.end.x - screen_edge_margin
-		if crossed_left or crossed_right or _left <= 0.0:
-			_strike.deactivate()
-			_release_trail()
-			attack_index = 1
-			_side = -_side
-			_horizontal_attack = true
-			_align_hold = 0.0
-			phase = Phase.ALIGN
-	else:
-		if not rect.grow(96.0).has_point(center) or _left <= 0.0:
-			_strike.deactivate()
-			_release_trail()
-			queue_free()
+	var margins := _screen_keep_margins(_facing_angle)
+	var reached_left := _dash_dir.x < 0.0 and center.x <= rect.position.x + margins.x
+	var reached_right := _dash_dir.x > 0.0 and center.x >= rect.end.x - margins.x
+	var reached_top := _dash_dir.y < 0.0 and center.y <= rect.position.y + margins.y
+	var reached_bottom := _dash_dir.y > 0.0 and center.y >= rect.end.y - margins.y
+	if reached_left or reached_right or reached_top or reached_bottom or _left <= 0.0:
+		global_position = _clamp_center_in_screen(center, _facing_angle) - hurtbox.position
+		_update_art()
+		_strike.deactivate()
+		_release_trail()
+		attack_index += 1
+		if reached_right:
+			_side = 1.0
+		elif reached_left:
+			_side = -1.0
+		else:
+			var aim := _player_aim_pos()
+			_side = 1.0 if (rect.end.x - aim.x) >= (aim.x - rect.position.x) else -1.0
+		_horizontal_attack = true
+		_align_hold = 0.0
+		phase = Phase.ALIGN
 
 
 func on_parried(parrier: Node2D) -> void:
@@ -267,8 +356,8 @@ func on_parried(parrier: Node2D) -> void:
 	_strike.deactivate()
 	_release_trail()
 	parries += 1
-	if attack_index == 0:
-		attack_index = 1
+	if parries == 1:
+		attack_index += 1
 		_horizontal_attack = false
 		_recoil_start = global_position
 		_recoil_elapsed = 0.0
@@ -317,6 +406,7 @@ func _tick_parry_recoil(delta: float) -> void:
 		var s := 1.0 - pow(1.0 - u, 2.5)
 		wobble = lerpf(-max_wobble * 0.5, 0.0, s)
 	_facing_angle = base_angle + wobble
+	global_position = _clamp_center_in_screen(global_position + hurtbox.position, _facing_angle) - hurtbox.position
 	_update_art()
 
 	if t >= 1.0:
@@ -337,10 +427,7 @@ func _recoil_target_position() -> Vector2:
 			if space.intersect_ray(q2).is_empty():
 				_recoil_angle = -_recoil_angle
 				center = alt_center
-	var rect := _screen_rect()
-	if rect.size.x > 64.0 and rect.size.y > 64.0:
-		center.x = clampf(center.x, rect.position.x + 28.0, rect.end.x - 28.0)
-		center.y = clampf(center.y, rect.position.y + 28.0, rect.end.y - 28.0)
+	center = _clamp_center_in_screen(center, _facing_angle)
 	return center - hurtbox.position
 
 
@@ -411,6 +498,41 @@ func _screen_rect() -> Rect2:
 	return Rect2(fallback_center - fallback_size * 0.5, fallback_size)
 
 
+func _blade_tip_position() -> Vector2:
+	var scale_factor := maxf(absf(_sprite.scale.x), absf(_sprite.scale.y)) if _sprite != null else 1.0
+	return global_position + hurtbox.position + Vector2.from_angle(_facing_angle) * (BLADE_TIP_DISTANCE * scale_factor)
+
+
+func _screen_keep_margins(angle: float) -> Vector2:
+	var dir := Vector2.from_angle(angle)
+	var half_x := absf(dir.x) * BLADE_TIP_DISTANCE + absf(dir.y) * BLADE_HALF_WIDTH
+	var half_y := absf(dir.y) * BLADE_TIP_DISTANCE + absf(dir.x) * BLADE_HALF_WIDTH
+	return Vector2(maxf(20.0, half_x * 0.52), maxf(20.0, half_y * 0.52))
+
+
+func _clamp_center_in_screen(center: Vector2, angle: float) -> Vector2:
+	var rect := _screen_rect()
+	var margins := _screen_keep_margins(angle)
+	if rect.size.x > margins.x * 2.0:
+		center.x = clampf(center.x, rect.position.x + margins.x, rect.end.x - margins.x)
+	if rect.size.y > margins.y * 2.0:
+		center.y = clampf(center.y, rect.position.y + margins.y, rect.end.y - margins.y)
+	return center
+
+
+func in_screen_fraction() -> float:
+	var rect := _screen_rect()
+	var center := global_position + hurtbox.position
+	var axis := Vector2.from_angle(_facing_angle)
+	var inside := 0
+	const SAMPLES := 21
+	for i in range(SAMPLES):
+		var u := lerpf(-BLADE_TIP_DISTANCE, BLADE_TIP_DISTANCE, float(i) / float(SAMPLES - 1))
+		if rect.has_point(center + axis * u):
+			inside += 1
+	return float(inside) / float(SAMPLES)
+
+
 func _player_aim_pos() -> Vector2:
 	if is_instance_valid(target_player):
 		var target_hurt := target_player.get_node_or_null(^"Hurtbox") as Node2D
@@ -432,7 +554,8 @@ func _spawn_trail() -> void:
 	var trail := DASH_TRAIL.new()
 	trail.follow_node = self
 	trail.follow_offset = hurtbox.position
-	trail.global_position = global_position + hurtbox.position
+	trail.initial_direction = _dash_dir
+	trail.global_position = _blade_tip_position()
 	parent.add_child(trail)
 	_active_trail = trail
 
@@ -478,7 +601,21 @@ func _update_art() -> void:
 		if remain_shake > 0.0:
 			var amp := (remain_shake / 0.12) * 2.5
 			_sprite.position += _dash_dir.orthogonal() * sin(_age * 95.0) * amp
-	_sprite.rotation = _facing_angle - SPRITE_TIP_ANGLE
+	var flipped := cos(_facing_angle) < -0.001
+	_sprite.flip_h = flipped
+	if _outline != null:
+		_outline.flip_h = flipped
+	_sprite.rotation = _facing_angle - (FLIPPED_SPRITE_TIP_ANGLE if flipped else SPRITE_TIP_ANGLE)
+	if _tip_glow != null:
+		var thrusting := (phase == Phase.DASH or phase == Phase.REFLECTED) and tip_glow_energy > 0.0
+		_tip_glow.visible = thrusting
+		if thrusting:
+			_tip_glow.position = _blade_tip_position() - global_position
+			_tip_glow.rotation = _facing_angle
+			var pulse := 1.0 + sin(_age * 36.0) * 0.05
+			_tip_glow.scale = Vector2.ONE * tip_glow_scale * pulse
+			if _tip_glow_material != null:
+				_tip_glow_material.set_shader_parameter(&"energy", tip_glow_energy)
 	queue_redraw()
 
 

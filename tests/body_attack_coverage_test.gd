@@ -51,27 +51,26 @@ func _run() -> void:
 	var rear := point_target(64, hits, 1)
 	for direction in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		for step in [1, 2]:
-			for riposte in [false, true]:
-				attack.cancel_attack()
-				attack._vertical_recovery_left = 0.0
-				front.position = actor.position + direction * 0.5
-				rear.position = actor.position - direction * 0.5
-				await physics_frame
-				await physics_frame
-				hits[0] = 0
-				hits[1] = 0
-				attack._start_attack(step, direction, riposte)
-				var covered_every_pose := true
-				var active_poses := 0
-				for _sample in range(23):
-					var box := attack.hitboxes[attack.current_step - 1]
-					if box.active:
-						active_poses += 1
-						covered_every_pose = covered_every_pose and box._combat_overlaps().has(front.get_node("Hurtbox"))
-					attack.advance_combat(1.0 / 120.0)
-				check(active_poses > 0 and covered_every_pose and hits[0] == 1,
-					"every active slash pose reaches the body: %s step=%d riposte=%s" % [direction, step, riposte])
-				check(hits[1] == 0, "body coverage never hits behind the attack direction")
+			attack.cancel_attack()
+			attack._vertical_recovery_left = 0.0
+			front.position = actor.position + direction * 0.5
+			rear.position = actor.position - direction * 0.5
+			await physics_frame
+			await physics_frame
+			hits[0] = 0
+			hits[1] = 0
+			attack._start_attack(step, direction)
+			var covered_every_pose := true
+			var active_poses := 0
+			for _sample in range(23):
+				var box := attack.hitboxes[attack.current_step - 1]
+				if box.active:
+					active_poses += 1
+					covered_every_pose = covered_every_pose and box._combat_overlaps().has(front.get_node("Hurtbox"))
+				attack.advance_combat(1.0 / 120.0)
+			check(active_poses > 0 and covered_every_pose and hits[0] == 1,
+				"every active slash pose reaches the body: %s step=%d" % [direction, step])
+			check(hits[1] == 0, "body coverage never hits behind the attack direction")
 	attack.cancel_attack()
 	front.queue_free()
 	rear.queue_free()

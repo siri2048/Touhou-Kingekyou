@@ -246,13 +246,15 @@ func _verify_attack_lights(test_world: Node2D, camera: Camera2D, fixed_torches: 
 	await _capture("attack_slash_light")
 	slash.queue_free()
 
-	# 弹反反击（金色）
-	combat._start_attack(1, Vector2.RIGHT, true)
-	var riposte := combat.visuals[0]
-	var riposte_light := riposte.get_node_or_null("AttackPointLight") as PointLight2D if riposte != null else null
-	check(riposte_light != null and riposte_light.color.r > riposte_light.color.b,
-		"Riposte SlashVisual attaches golden PointLight2D")
-	riposte.queue_free()
+	# 弹反飞刀派生（金色）
+	combat._start_attack(3, Vector2.RIGHT)
+	var knives := combat.flying_knives
+	var knife_light := knives._blade_lights[0] if knives != null and not knives._blade_lights.is_empty() else null
+	check(knife_light != null and knife_light.color.r > knife_light.color.b,
+		"FlyingKnives attaches golden PointLight2D")
+	if knives != null:
+		knives.abort_attack()
+		combat.flying_knives = null
 
 	# 受击爆发 & 完美弹反爆发
 	var impact := load("res://common/attack_impact.tscn").instantiate() as Node2D

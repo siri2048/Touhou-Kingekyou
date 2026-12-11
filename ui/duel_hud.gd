@@ -57,7 +57,8 @@ func _process(delta: float) -> void:
 	var remaining: float = _player.parry_cooldown_left
 	_parry_status.text = "弹反就绪" if remaining <= 0.0 else "弹反冷却 %.1f s" % remaining
 	_parry_status.modulate = Color(0.6, 0.8, 0.9) if remaining <= 0.0 else Color(0.9, 0.65, 0.4)
-	_riposte_status.visible = _player.riposte_ready and not _player.is_dead
+	var basic_attack := _player.get_node_or_null("BasicAttack") as BasicAttack
+	_riposte_status.visible = basic_attack != null and basic_attack._parry_followup_left > 0.0 and not _player.is_dead
 	var arts = _player.time_arts
 	_energy_label.text = "时能  %d / %d" % [arts.energy, arts.CAPACITY]
 	_clocks.energy = arts.energy

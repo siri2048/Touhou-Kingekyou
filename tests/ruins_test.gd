@@ -133,24 +133,53 @@ func _check_hazards() -> void:
 func _check_skeletons() -> void:
 	_place_player(Vector2(0, 0))
 	var skeleton := _spawn_fighter(0, Vector2(-90, -0.1))
+	check(skeleton.hit_flash_sprite.texture == load("res://assets/characters/sword-skeleton/idle.png")
+		and skeleton.hit_flash_sprite.hframes == 4
+		and not skeleton._held_weapon.visible and not skeleton._shield.visible,
+		"the sword skeleton uses the new idle sprite sheet")
+	check(skeleton.hit_flash_sprite.material is ShaderMaterial
+		and (skeleton.hit_flash_sprite.material as ShaderMaterial).shader == load("res://assets/shaders/pixel_outline_flash.gdshader"),
+		"the sword skeleton uses the outline flash shader")
 	await _frames(5)
+	var tip_offset: Vector2 = skeleton.SKELETON_ATTACK_TIP_OFFSETS[skeleton.hit_flash_sprite.frame]
 	check(skeleton.phase == skeleton.AttackPhase.WINDUP and skeleton._windup_total >= 0.7
-		and skeleton._held_weapon.position.y < skeleton.hurtbox.position.y,
+		and skeleton.hit_flash_sprite.texture == load("res://assets/characters/sword-skeleton/attack.png")
+		and skeleton.hit_flash_sprite.hframes == 8 and skeleton.hit_flash_sprite.frame <= 5,
 		"the skeleton raises its weapon for a long windup before lunging")
+	check(skeleton._tip_glow != null and skeleton._tip_glow.visible
+		and skeleton._tip_glow.position.is_equal_approx(Vector2(skeleton._facing * tip_offset.x, tip_offset.y))
+		and not skeleton._attack_vfx._charge.visible,
+		"the sword skeleton displays the white MEAC LightStar glint at its blade tip during windup")
 	for _frame in range(65):
 		await physics_frame
 		if skeleton.weapon.active:
 			break
-	check(skeleton.weapon.active and skeleton.velocity.x > 260.0, "the skeleton lunges quickly and swings")
+	check(skeleton.weapon.active and skeleton.velocity.x > 260.0
+		and skeleton.hit_flash_sprite.texture == load("res://assets/characters/sword-skeleton/attack.png")
+		and skeleton.hit_flash_sprite.frame >= 6
+		and not skeleton._tip_glow.visible,
+		"the skeleton lunges quickly and swings")
 	_key(KEY_I)
 	for _frame in range(20):
 		await physics_frame
 		if skeleton.state == EnemyBase.State.STAGGERED:
 			break
 	check(skeleton.state == EnemyBase.State.STAGGERED and not skeleton.weapon.active
-		and not skeleton._held_weapon.visible, "a parried skeleton drops its weapon and becomes stunned")
+		and not skeleton._held_weapon.visible, "a parried skeleton becomes stunned")
 	skeleton.hurtbox.receive_hit(AttackData.new(), player, skeleton.hurtbox.global_position)
-	check(skeleton.state == EnemyBase.State.DEAD, "one follow-up hit kills the parried skeleton")
+	check(skeleton.state == EnemyBase.State.DEAD
+		and skeleton.hit_flash_sprite.texture == load("res://assets/characters/sword-skeleton/death.png")
+		and is_equal_approx(skeleton.hit_flash_sprite.modulate.a, 1.0),
+		"one follow-up hit kills the parried skeleton and plays death.png")
+	for _frame in range(32):
+		if not is_instance_valid(skeleton):
+			break
+		await physics_frame
+	var sword_death_fx := get_nodes_in_group(&"pixel_death_effects")
+	check(not is_instance_valid(skeleton) and sword_death_fx.size() >= 1,
+		"sword skeleton converts into pixel death particles on finish")
+	for fx in sword_death_fx:
+		fx.queue_free()
 	await process_frame
 
 	_place_player(Vector2(57, 0))
@@ -282,15 +311,21 @@ func _check_sword() -> void:
 	sword.position = Vector2(-136, 0)
 	arena.add_child(sword)
 	await _frames(3)
-	check(sword.phase == sword.Phase.ALIGN and sword._side == -1.0,
-		"entering the screen triggers alignment on the closer left side")
+	var tip_glow := sword.get_node_or_null("TipGlow") as Node2D
+	check(sword.phase == sword.Phase.ALIGN and sword._side == -1.0 and sword.align_speed >= 600.0
+		and sword.flash_duration <= 0.22 and sword.flash_circle_radius > 0.0
+		and sword.flash_cylinder_length > 0.0 and sword.flash_color.r > sword.flash_color.b * 4.0
+		and tip_glow != null and not tip_glow.visible,
+		"entering the screen triggers fast alignment, exposes flash parameters, and hides TipGlow")
 
+	var min_screen_fraction := 1.0
 	var saw_charge := false
 	var saw_flash := false
 	var charge_start_x := 0.0
 	var max_pull_x := 0.0
 	for _frame in range(95):
 		await physics_frame
+		min_screen_fraction = minf(min_screen_fraction, sword.in_screen_fraction())
 		if sword.phase == sword.Phase.CHARGE:
 			if not saw_charge:
 				saw_charge = true
@@ -308,22 +343,41 @@ func _check_sword() -> void:
 	if not get_nodes_in_group(&"muramasa_flash_effects").is_empty():
 		flash_fx = get_nodes_in_group(&"muramasa_flash_effects").back()
 		flash_spawn_pos = flash_fx.global_position
-	check(saw_flash and flash_fx != null and flash_fx.circle_radius > 0.0
-		and flash_fx.cylinder_length > flash_fx.circle_radius * 8.0,
-		"charge finishes with the MEAC LightEff1 flash VFX (solid circle + ultra-long horizontal cylinder)")
+	check(saw_flash and flash_fx != null and flash_fx.duration <= 0.22
+		and flash_fx.circle_radius > 0.0 and flash_fx.circle_radius <= 10.0
+		and flash_fx.cylinder_length <= 180.0 and flash_fx.cylinder_length > flash_fx.circle_radius * 8.0
+		and flash_fx._circle_bloom.modulate.r > flash_fx._circle_bloom.modulate.b * 4.0
+		and flash_spawn_pos.distance_to(sword._blade_tip_position()) <= 1.5,
+		"charge finishes with a compact single red flash VFX at the sword tip")
 
 	for _frame in range(25):
 		await physics_frame
+		min_screen_fraction = minf(min_screen_fraction, sword.in_screen_fraction())
 		if sword.phase == sword.Phase.DASH:
 			break
-	check(sword.phase == sword.Phase.DASH and sword.dash_speed >= 1500.0,
-		"the sword launches an even faster high-speed dash")
+	check(sword.phase == sword.Phase.DASH and sword.dash_speed >= 1500.0
+		and not sword._sprite.flip_h and not sword._outline.flip_h,
+		"the sword launches an even faster high-speed dash unflipped when facing right")
 	await _frames(2)
 	check((not is_instance_valid(flash_fx) or flash_fx.global_position.is_equal_approx(flash_spawn_pos)),
 		"the flash VFX flashes in place without moving with the dashing sword")
-	check(get_nodes_in_group(&"muramasa_dash_trails").size() >= 1
-		and get_nodes_in_group(&"afterimages").size() >= 2,
-		"dashing produces dense cyan Sprite2D afterimages and a MEAC dash trail")
+	var dash_trails := get_nodes_in_group(&"muramasa_dash_trails")
+	var active_trail: MeshInstance2D = dash_trails.back() if not dash_trails.is_empty() else null
+	var trail_tip_ok := false
+	var trail_pointed_ok := false
+	if active_trail != null and active_trail.mesh != null and not active_trail._points.is_empty():
+		trail_tip_ok = active_trail._points[0].distance_to(sword._blade_tip_position()) <= 2.0
+		var verts: PackedVector2Array = active_trail.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		if verts.size() >= 6:
+			var tip_w := verts[0].distance_to(verts[1])
+			var mid_idx := (verts.size() / 4) * 2
+			var body_w := verts[mid_idx].distance_to(verts[mid_idx + 1])
+			trail_pointed_ok = tip_w <= 1.0 and body_w > 8.0
+	check(active_trail != null and active_trail.max_points >= 32 and trail_tip_ok and trail_pointed_ok
+		and get_nodes_in_group(&"afterimages").size() >= 2
+		and tip_glow.visible and tip_glow.global_position.distance_to(sword._blade_tip_position()) <= 2.0
+		and sword.tip_glow_energy <= 1.8,
+		"dashing produces a longer pointed trail reaching the blade tip, moderate cyan TipGlow, and afterimages")
 
 	for _frame in range(30):
 		if sword.position.x > -140.0:
@@ -341,14 +395,16 @@ func _check_sword() -> void:
 	var wobble_ok := true
 	for _frame in range(60):
 		await physics_frame
+		min_screen_fraction = minf(min_screen_fraction, sword.in_screen_fraction())
 		if sword.phase == sword.Phase.PARRY_RECOIL:
 			var axis: float = (sword._player_aim_pos() - (sword.global_position + sword.hurtbox.position)).angle()
 			if absf(angle_difference(sword._facing_angle, axis)) > deg_to_rad(20.5):
 				wobble_ok = false
 		if sword.phase == sword.Phase.CHARGE:
 			break
-	check(wobble_ok and sword.phase == sword.Phase.CHARGE and sword.position.x < player.position.x,
-		"recoil wobbles within +/-20 deg around player direction and returns to the same side")
+	check(wobble_ok and sword.phase == sword.Phase.CHARGE and sword.position.x < player.position.x
+		and min_screen_fraction >= 0.7,
+		"recoil wobbles within +/-20 deg, returns to the same side, and keeps >=70%% in screen")
 
 	for _frame in range(70):
 		await physics_frame
@@ -399,7 +455,7 @@ func _check_sword() -> void:
 		node.queue_free()
 	await process_frame
 
-	# 未弹反分支：第一次飞到屏幕另一侧并保持水平进行第二次冲刺，第二次未弹反则飞出屏幕后释放。
+	# 强制两次弹反分支：若玩家没有弹反，古剑持续从左右两侧交替冲刺，不会离开。
 	_place_player(Vector2(4, 0))
 	player.hurtbox.is_invincible = true
 	var unparried: EnemyBase = SWORD.instantiate()
@@ -411,14 +467,51 @@ func _check_sword() -> void:
 		if is_instance_valid(unparried) and unparried.attack_index == 1 and unparried.phase == unparried.Phase.ALIGN:
 			reached_opposite_align = true
 			break
-	check(reached_opposite_align and unparried._side == 1.0,
-		"an unparried first dash crosses to the opposite edge and aligns horizontally")
+	var left_charge := false
+	for _frame in range(60):
+		await physics_frame
+		if is_instance_valid(unparried) and unparried.attack_index == 1 and unparried.phase == unparried.Phase.CHARGE:
+			left_charge = true
+			break
+	check(reached_opposite_align and unparried._side == 1.0 and left_charge
+		and unparried._sprite.flip_h and unparried._outline.flip_h,
+		"a sword attacking from the right flips horizontally right-side up when facing left")
+	var looped_back_left := false
+	var unparried_min_fraction := 1.0
 	for _frame in range(220):
 		await physics_frame
-		if not is_instance_valid(unparried):
+		if is_instance_valid(unparried):
+			unparried_min_fraction = minf(unparried_min_fraction, unparried.in_screen_fraction())
+		if is_instance_valid(unparried) and unparried.attack_index == 2 and unparried.phase == unparried.Phase.ALIGN:
+			looped_back_left = true
 			break
-	check(not is_instance_valid(unparried) and get_nodes_in_group(&"pixel_death_effects").is_empty(),
-		"an unparried second dash flies off-screen and frees itself cleanly")
+	check(is_instance_valid(unparried) and looped_back_left and unparried._side == -1.0
+		and unparried_min_fraction >= 0.7,
+		"without two parries, the sword loops side-to-side while staying >=70%% inside screen")
+	if is_instance_valid(unparried):
+		unparried.queue_free()
+	await process_frame
+
+	# 边缘逼近分支：当玩家压向屏幕边缘导致古剑后方空间不足时，古剑悬停到玩家上方一点并保持 >=70% 在屏内。
+	var edge_cam := Camera2D.new()
+	edge_cam.position = Vector2(0, -28)
+	arena.add_child(edge_cam)
+	edge_cam.make_current()
+	var left_edge: float = -root.get_visible_rect().size.x * 0.5
+	_place_player(Vector2(left_edge + 75.0, 0))
+	var corner_sword: EnemyBase = SWORD.instantiate()
+	corner_sword.position = Vector2(left_edge + 110.0, -20)
+	arena.add_child(corner_sword)
+	for _frame in range(45):
+		await physics_frame
+		if corner_sword.phase == corner_sword.Phase.CHARGE:
+			break
+	check(corner_sword.global_position.y < player.global_position.y - 60.0
+		and not corner_sword._horizontal_attack and corner_sword.in_screen_fraction() >= 0.7,
+		"when player corners the sword at screen edge, it hovers above the player while staying >=70%% in screen")
+	corner_sword.queue_free()
+	edge_cam.queue_free()
+	await process_frame
 	player.hurtbox.is_invincible = false
 
 
@@ -446,7 +539,7 @@ func _check_fairy() -> void:
 	var waves := fairy.get_children().filter(func(node: Node): return node.get_script() == load("res://enemies/ruin_wave.gd"))
 	var wave: Node = waves.back()
 	wave._strike.parry_by(player.hurtbox)
-	check(player.lives_left == lives and not wave._strike.active and player.riposte_ready,
+	check(player.lives_left == lives and not wave._strike.active and player.get_node("BasicAttack")._parry_followup_left > 0.0,
 		"原本只能防御的白色剑波现在可被现有弹反窗口弹反")
 	player.hurtbox.is_parrying = false
 	fairy._begin_swing()

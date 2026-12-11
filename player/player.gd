@@ -138,7 +138,6 @@ var _damage_protection_left: float = 0.0
 var _damage_reaction := DamageReaction.new()
 var _parry_time: float = 0.0
 var parry_cooldown_left: float = 0.0
-var riposte_ready: bool = false
 
 # 冲刺与贴墙状态。
 ## 仅在发出缓存冲刺的 dash_started 信号期间设为真，用于保留此前挥砍的连段位置。
@@ -230,7 +229,9 @@ func _start_parry() -> void:
 func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void:
 	time_arts.reward_parry()
 	parry_cooldown_left = 0.0
-	riposte_ready = true
+	var basic_attack := get_node_or_null("BasicAttack") as BasicAttack
+	if basic_attack != null:
+		basic_attack.notify_parry_success()
 	var effect := Node2D.new()
 	effect.set_script(PARRY_SUCCESS)
 	effect.position = hit_pos

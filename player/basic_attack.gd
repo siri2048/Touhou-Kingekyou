@@ -4,7 +4,6 @@ extends Node2D
 const IMPACT_SCENE := preload("res://common/attack_impact.tscn")
 const SLASH_SCENE := preload("res://player/slash_effect.tscn")
 const DIVE_SLAM_VFX := preload("res://player/dive_slam_vfx.gd")
-const RIPOSTE_PALETTE := preload("res://assets/vfx/riposte_palette.tres")
 
 signal attack_started(step: int)
 signal attack_finished(step: int)
@@ -33,7 +32,8 @@ var dash_end_attack_buffer_window: float:
 	set(value): get_node("/root/InputBuffer").preinput_window = value
 @export var attack_data: AttackData
 @export_group("Parry Riposte")
-@export_range(1.0, 2.5, 0.1) var riposte_scale_multiplier: float = 1.6
+## 弹反成功后按下攻击键可触发双飞刀派生的时间窗口（秒）。
+@export_range(0.0, 2.0, 0.05, "suffix:s") var parry_followup_window: float = 1.2
 
 @export_group("Air Attack")
 ## 空中前摇和收招时长相对地面普攻的倍率。
@@ -104,6 +104,7 @@ var _recovery_left := 0.0
 var _vertical_recovery_left: float = 0.0
 var _vertical_pending: bool = false
 var _vertical_pending_direction := Vector2.UP
+var _parry_followup_left: float = 0.0
 var _slam_window_left: float = 0.0
 var _slam_hitbox_left: float = 0.0
 var _slam_hitbox: Hitbox
@@ -192,7 +193,7 @@ func _next_step(direction: Vector2, offset: int) -> int:
 
 
 func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
-	if actor.is_dead or knives_in_flight:
+	if actor.is_dead:
 		return
 	if _dash_end_attack_queued:
 		return
@@ -214,7 +215,7 @@ func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
 		if arm_slam:
 			_slam_window_left = slam_preland_window
 		return
-	if _try_riposte(direction) or _pending_attack > 0.0 or is_winding_up():
+	if _try_parry_followup(direction) or _pending_attack > 0.0 or is_winding_up():
 		return
 	if is_recovering():
 		if not _queued:
@@ -284,19 +285,20 @@ func _on_actor_dash_started(_direction: Vector2) -> void:
 		combo_offset() if _followup_left > 0.0 else 0)
 
 
-func _try_riposte(direction: Vector2) -> bool:
-	if not actor.riposte_ready or is_attacking or is_winding_up() or is_recovering():
+func notify_parry_success() -> void:
+	_parry_followup_left = parry_followup_window
+
+
+func _try_parry_followup(direction: Vector2) -> bool:
+	if _parry_followup_left <= 0.0 or is_attacking or is_winding_up() or is_recovering():
 		return false
-	cancel_attack()
-	actor.riposte_ready = false
+	_parry_followup_left = 0.0
 	_vertical_recovery_left = 0.0
-	_start_attack(1, direction, true)
+	_launch_knives(direction)
 	return true
 
 
 func cancel_attack() -> void:
-	if knives_in_flight:
-		return
 	var was_in_action := locks_movement()
 	_release_current_visuals()
 	cross_hitbox.deactivate()
@@ -402,13 +404,14 @@ func notify_landed() -> void:
 
 
 func advance_combat(delta: float) -> void:
+	_parry_followup_left = maxf(0.0, _parry_followup_left - delta)
 	_slam_window_left = maxf(0.0, _slam_window_left - delta)
 	if _slam_hitbox_left > 0.0 and is_instance_valid(_slam_hitbox):
 		_slam_hitbox._physics_process(0.0)
 		_slam_hitbox_left = maxf(0.0, _slam_hitbox_left - delta)
 		if _slam_hitbox_left <= 0.0:
 			_slam_hitbox.deactivate()
-	if knives_in_flight or actor.is_dashing:
+	if actor.is_dashing:
 		# 冲刺全程保留连段位置，包括末尾预输入窗口。
 		_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - delta)
 		return
@@ -418,7 +421,7 @@ func advance_combat(delta: float) -> void:
 		var offset: int = int(buffered.payload.get("combo_offset", 0))
 		var direction: Vector2 = buffered.payload.get("direction", actor.dash_dir)
 		var next_offset := offset if offset > 0 else (current_step if _followup_left > 0.0 else 0)
-		if _try_riposte(direction):
+		if _try_parry_followup(direction):
 			return
 		_begin_windup(_next_step(direction, next_offset), direction)
 	var remaining := delta
@@ -515,9 +518,7 @@ func _begin_windup(step: int, direction: Vector2) -> void:
 	attack_windup_started.emit(step)
 
 
-func _start_attack(step: int, direction: Vector2 = Vector2.ZERO, riposte: bool = false) -> void:
-	if knives_in_flight:
-		return
+func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
 	if direction == Vector2.ZERO:
 		direction = Vector2.RIGHT if body_sprite.flip_h else Vector2.LEFT
 	if direction.y != 0.0 and _vertical_recovery_left > 0.000001:
@@ -534,7 +535,7 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO, riposte: bool =
 		body_sprite.flip_h = direction.x > 0.0
 	attack_direction = direction
 	if step == 3:
-		_launch_knives()
+		_launch_knives(direction)
 		return
 	_release_current_visuals()
 	cross_hitbox.deactivate()
@@ -558,16 +559,13 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO, riposte: bool =
 	effect.symmetric_sweep = direction.y != 0.0
 	if step == 3:
 		_setup_cross_visual(effect, -1.0)
-	effect.slash_scale = slash_scale * attack_range_scale * (riposte_scale_multiplier if riposte else 1.0)
+	effect.slash_scale = slash_scale * attack_range_scale
 	effect.fade_duration = trail_fade_duration
 	effect.distortion_strength = distortion_strength * effect_intensity
 	effect.sweep_particle_count = roundi(sweep_particle_count * effect_intensity)
 	effect.rotation = slashes[i].rotation
 	effect.scale = slashes[i].scale
 	get_tree().current_scene.add_child(effect)
-	if riposte:
-		(effect.material as ShaderMaterial).set_shader_parameter("color_palette", RIPOSTE_PALETTE)
-		effect.light_color = Color(1.0, 0.78, 0.28, 1.0)
 	visuals[i] = effect
 	effect.start(attack_duration(), slash_glow_energy * effect_intensity)
 	if step == 3:
@@ -667,45 +665,35 @@ func _release_current_visuals() -> void:
 		cross_visual.release()
 
 
-func _launch_knives() -> void:
-	_release_current_visuals()
-	for box in hitboxes:
-		box.deactivate()
-	cross_hitbox.deactivate()
-	current_step = 3
-	is_attacking = true
-	knives_in_flight = true
-	_queued = false
-	_pending_attack = 0.0
-	_followup_left = 0.0
-	flying_knives = FlyingKnives.new()
-	flying_knives.actor = actor
-	flying_knives.combat = self
-	flying_knives.travel_direction = Vector2.RIGHT if body_sprite.flip_h else Vector2.LEFT
+func _launch_knives(direction: Vector2 = Vector2.ZERO) -> void:
+	if direction.x != 0.0:
+		body_sprite.flip_h = direction.x > 0.0
+	var knives := FlyingKnives.new()
+	knives.actor = actor
+	knives.combat = self
+	knives.travel_direction = Vector2.RIGHT if body_sprite.flip_h else Vector2.LEFT
 	var camera := get_viewport().get_camera_2d()
 	var zoom_x := camera.zoom.x if camera != null else 1.0
 	var playfield := get_tree().get_first_node_in_group(&"playfield_frame") as Control
 	# 投掷距离按地图可见宽度计算，左右 HUD 空间不计入。
 	var playfield_width := playfield.size.x if playfield != null else get_viewport_rect().size.x
-	flying_knives.travel_distance = playfield_width / maxf(zoom_x, 0.01) * 0.5 * knife_distance_scale * attack_range_scale
-	flying_knives.hold_duration = knife_hold_duration
-	flying_knives.outbound_duration = knife_outbound_duration
-	flying_knives.return_speed = knife_return_speed
-	flying_knives.knife_scale = knife_scale * attack_range_scale
-	flying_knives.sweep_particle_rate = knife_sweep_particle_rate
-	flying_knives.tip_glow_energy = knife_tip_glow_energy
-	flying_knives.attack_data = attack_data
-	flying_knives.position = actor.global_position + Vector2(0,-28) \
-		+ flying_knives.travel_direction * flying_knives.spawn_forward_offset()
-	flying_knives.returned.connect(_on_knives_returned)
-	get_tree().current_scene.add_child(flying_knives)
+	knives.travel_distance = playfield_width / maxf(zoom_x, 0.01) * 0.5 * knife_distance_scale * attack_range_scale
+	knives.hold_duration = knife_hold_duration
+	knives.outbound_duration = knife_outbound_duration
+	knives.return_speed = knife_return_speed
+	knives.knife_scale = knife_scale * attack_range_scale
+	knives.sweep_particle_rate = knife_sweep_particle_rate
+	knives.tip_glow_energy = knife_tip_glow_energy
+	knives.attack_data = attack_data
+	knives.position = actor.global_position + Vector2(0,-28) \
+		+ knives.travel_direction * knives.spawn_forward_offset()
+	knives.returned.connect(_on_knives_returned.bind(knives))
+	flying_knives = knives
+	get_tree().current_scene.add_child(knives)
 	attack_started.emit(3)
 
 
-func _on_knives_returned() -> void:
-	knives_in_flight = false
-	is_attacking = false
-	_elapsed = attack_duration()
-	_followup_left = combo_followup_window
-	_recovery_left = attack_recovery
+func _on_knives_returned(knives: FlyingKnives = null) -> void:
+	if knives == null or flying_knives == knives:
+		flying_knives = null
 	attack_finished.emit(3)
