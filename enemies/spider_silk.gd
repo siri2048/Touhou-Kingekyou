@@ -3,6 +3,7 @@ extends Node2D
 const EXTEND_TIME := 0.22
 const HOLD_TIME := 0.28
 const LIFETIME := 2.7
+const THREAD_COLOR := Color(0.70, 0.69, 0.64, 1.0)
 
 var player: CharacterBody2D
 var end_x := 0.0
@@ -12,6 +13,9 @@ var _age := 0.0
 func _ready() -> void:
 	process_physics_priority = 8
 	z_index = 3
+	var thread_material := CanvasItemMaterial.new()
+	thread_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	material = thread_material
 
 
 func _physics_process(delta: float) -> void:
@@ -36,10 +40,25 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var growth := minf(1.0, _age / EXTEND_TIME)
-	var tip := Vector2(end_x * growth, 0)
+	var length := absf(end_x) * growth
+	if length < 1.0:
+		return
+	var direction := signf(end_x)
+	var sag := minf(length * 0.018, 1.5)
 	var alpha := minf(1.0, (LIFETIME - _age) / 0.3)
-	draw_line(Vector2.ZERO, tip, Color(0.55, 0.76, 0.92, alpha * 0.45), 5.0)
-	draw_line(Vector2.ZERO, tip, Color(1.2, 1.2, 1.2, alpha), 1.5)
-	for distance in range(12, floori(absf(tip.x)) - 6, 24):
-		var x := distance * signf(end_x)
-		draw_line(Vector2(x - 3, 3), Vector2(x + 3, -3), Color(0.91, 0.96, 1, alpha), 1.0)
+	var thread := PackedVector2Array()
+	for index in range(7):
+		var progress := float(index) / 6.0
+		thread.append(Vector2(direction * length * progress, sin(PI * progress) * sag))
+	draw_polyline(thread, Color(THREAD_COLOR, alpha * 0.85), 1.0, true)
+
+	for distance in range(14, floori(length) - 12, 31):
+		var x := direction * distance
+		var y := sin(PI * float(distance) / length) * sag
+		var fiber_length := 7 + distance % 6
+		var fiber := PackedVector2Array([
+			Vector2(x, y),
+			Vector2(x + direction * fiber_length * 0.5, y + 1.0),
+			Vector2(x + direction * fiber_length, y),
+		])
+		draw_polyline(fiber, Color(THREAD_COLOR, alpha * 0.40), 1.0, true)
