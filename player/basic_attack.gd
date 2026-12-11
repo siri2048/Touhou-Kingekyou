@@ -206,8 +206,6 @@ func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
 		return
 	if actor.is_dashing:
 		var arm_slam: bool = not actor.is_on_floor() and actor.dash_dir.y > 0.99 and slam_preland_window > 0.0
-		# 起步阶段的输入仍优先转为突刺；之后仅在末尾窗口缓存冲刺结束后的普攻。
-		var thrust := actor.get_node_or_null("DashThrust") as DashThrust
 		var time_until_end: float = actor.dash_time_until_end()
 		if dash_end_attack_buffer_window > 0.0 \
 				and time_until_end <= dash_end_attack_buffer_window + 0.000001:
@@ -410,7 +408,8 @@ func advance_combat(delta: float) -> void:
 		_slam_hitbox_left = maxf(0.0, _slam_hitbox_left - delta)
 		if _slam_hitbox_left <= 0.0:
 			_slam_hitbox.deactivate()
-	if knives_in_flight:
+	if knives_in_flight or actor.is_dashing:
+		# 冲刺全程保留连段位置，包括末尾预输入窗口。
 		_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - delta)
 		return
 	var buffered: Dictionary = inputs.peek(actor)

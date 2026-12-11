@@ -240,7 +240,7 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 		juice.shake(3.0, 0.12)
 
 
-func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> void:
+func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void:
 	if is_dead or invincible_mode or _damage_protection_left > 0.0:
 		return
 	var direction := DamageReaction.hit_direction(self, attacker, hurtbox.impact_direction)
@@ -372,21 +372,6 @@ func _physics_process(delta):
 	elif _enemy_impulse_left > 0.0:
 		_enemy_impulse_left = maxf(0.0, _enemy_impulse_left - delta)
 		_apply_gravity(delta)
-	elif attack.locks_movement() or Input.is_action_just_pressed(&"attack"):
-		# 锁住主动走动、起跳和飞行；前摇与挥舞期间禁止空中下落，保留上升惯性与后摇下落。
-		velocity.x = 0.0
-		is_wall_sliding = false
-		jump_buffer_timer = 0.0
-		var suspend_fall: bool = attack.suspends_fall() or (
-			not attack.locks_movement() and not attack.knives_in_flight
-			and Input.is_action_just_pressed(&"attack")
-		)
-		if suspend_fall:
-			if velocity.y < 0.0:
-				_apply_gravity(delta)
-			velocity.y = minf(velocity.y, 0.0)
-		else:
-			_apply_gravity(delta)
 	elif was_on_floor and attack_requested:
 		# 地面挥砍站定，允许在第一刀按下的同一帧起跳出刀。
 		velocity.x = 0.0
