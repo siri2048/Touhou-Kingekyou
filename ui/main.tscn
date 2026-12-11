@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
 [ext_resource type="PackedScene" path="res://enemies/enemy_melee.tscn" id="3_melee"]
+[ext_resource type="PackedScene" uid="uid://dv3nq5wy0mjqs" path="res://enemies/dummy_enemy.tscn" id="3_r4kgx"]
 [ext_resource type="TileSet" uid="uid://dce2rojvur2e6" path="res://assets/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
@@ -11,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://level/shared/normal_map_torch.tscn" id="11_torch"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="12_dungeon_diff"]
 [ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="13_dungeon_norm"]
+[ext_resource type="Script" path="res://common/scene_shadow_manager.gd" id="14_shadow_manager"]
 
 [sub_resource type="Environment" id="Environment_combat"]
 background_mode = 3
@@ -43,6 +45,9 @@ opponent_scene = ExtResource("3_melee")
 player_lives = 10
 hide_victory_ui = true
 kedama_enabled = true
+
+[node name="DummyEnemy" parent="." unique_id=1849577224 instance=ExtResource("3_r4kgx")]
+position = Vector2(-70, 12)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=165963641 node_paths=PackedStringArray("follow_target")]
 script = ExtResource("10_vertical_camera")
@@ -333,3 +338,6 @@ position = Vector2(-192, 3130)
 
 [node name="WallTorch16" parent="FixedTorches" unique_id=603874797 instance=ExtResource("11_torch")]
 position = Vector2(192, 3130)
+
+[node name="ActorShadows" type="Node2D" parent="."]
+script = ExtResource("14_shadow_manager")

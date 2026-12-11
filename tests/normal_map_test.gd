@@ -13,6 +13,7 @@ const DEFAULT_LIGHT_SCALE := 2.3
 @export var normal_map_enabled: bool = true
 @export var bloom_enabled: bool = true
 @export var shadows_enabled: bool = true
+@export var player_shadow_enabled: bool = true
 @export var cursor_torch_follows_mouse: bool = true
 @export var fixed_torches_visible: bool = true
 @export var flicker_enabled: bool = true
@@ -30,6 +31,7 @@ const DEFAULT_LIGHT_SCALE := 2.3
 @onready var _fixed_torches: Node2D = $FixedTorches
 @onready var _cursor_torch: Node2D = $CursorTorch
 @onready var _player: CharacterBody2D = get_node_or_null("Player") as CharacterBody2D
+@onready var _player_shadow: Node2D = get_node_or_null("PlayerShadow") as Node2D
 @onready var _hud_panel: Control = $Overlay/Panel
 @onready var _info_label: Label = $Overlay/Panel/InfoLabel
 
@@ -115,6 +117,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_bloom_enabled(not bloom_enabled)
 			KEY_K:
 				set_shadows_enabled(not shadows_enabled)
+			KEY_G:
+				set_player_shadow_enabled(not player_shadow_enabled)
 			KEY_Q:
 				light_height = maxf(8.0, light_height - 6.0)
 				_sync_torches()
@@ -166,6 +170,14 @@ func set_normal_map_enabled(enabled: bool) -> void:
 func set_shadows_enabled(enabled: bool) -> void:
 	shadows_enabled = enabled
 	_sync_torches()
+	_update_hud()
+
+
+func set_player_shadow_enabled(enabled: bool) -> void:
+	player_shadow_enabled = enabled
+	if _player_shadow != null:
+		_player_shadow.shadow_enabled = enabled
+		_player_shadow.update_shadow()
 	_update_hud()
 
 
@@ -227,6 +239,7 @@ func _sync_all() -> void:
 		_player.set_process_input(player_control_enabled)
 	set_normal_map_enabled(normal_map_enabled)
 	set_bloom_enabled(bloom_enabled)
+	set_player_shadow_enabled(player_shadow_enabled)
 	_sync_torches()
 	_update_hud()
 
@@ -280,6 +293,7 @@ func _reset_view_and_lights() -> void:
 	light_scale = DEFAULT_LIGHT_SCALE
 	shadows_enabled = true
 	set_bloom_enabled(true)
+	set_player_shadow_enabled(true)
 	_sync_torches()
 	_update_hud()
 
@@ -295,11 +309,12 @@ func _update_hud() -> void:
 			"开 (A/D/Space)" if player_control_enabled else "关 (WASD移动镜头)",
 			"开" if camera_follows_player else "关",
 		]
-		+ "固定火把 [T]: %s | 摇曳 [L]: %s | Bloom [B]: %s | 阴影 [K]: %s | 鼠标火把 [左键/F]: %s\n" % [
+		+ "固定火把 [T]: %s | 摇曳 [L]: %s | Bloom [B]: %s | 阴影 [K]: %s | 人物影子 [G]: %s | 鼠标火把 [左键/F]: %s\n" % [
 			"显示" if fixed_torches_visible else "隐藏",
 			"开" if flicker_enabled else "关",
 			"开" if bloom_enabled else "关",
 			"开" if shadows_enabled else "关",
+			"开" if player_shadow_enabled else "关",
 			"跟随" if cursor_torch_follows_mouse else "固定",
 		]
 		+ "右键拖动: 移动镜头 | 滚轮: 缩放 | R: 重置 | H: 隐藏面板"

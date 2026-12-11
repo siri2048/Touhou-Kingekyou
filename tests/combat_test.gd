@@ -52,6 +52,10 @@ func _run() -> void:
 	player = world.get_node("Player") as CharacterBody2D
 	combat = player.get_node("BasicAttack") as BasicAttack
 	dummy = world.get_node("DummyEnemy") as DummyEnemy
+	for child in world.get_children():
+		if child is DummyEnemy and child != dummy:
+			child.free()
+	dummy.position = world.opponent_spawn
 	player.set_physics_process(false)
 	combat.set_physics_process(false)
 	combat.attack_buffer = 0.0
@@ -239,7 +243,11 @@ func _test_hits() -> void:
 		"first active frame renders tip-aligned non-stretched Aqua knife alongside slash")
 	combat.advance_combat(0.06)
 	check(hits == 1, "actual downward sword sweep hits dummy")
-	check(dummy.animation_player.current_animation == "hit_front" and dummy.sprite.frame == 5, "front hit restarts frame 6")
+	check(dummy.animation_player.current_animation == "hit"
+		and dummy.sprite.texture == DummyEnemy.HIT_TEXTURE
+		and dummy.sprite.hframes == 7
+		and dummy.sprite.frame == 0
+		and not dummy.sprite.flip_h, "front hit restarts hit sequence from frame 0 facing right")
 	check(_blood_count() == 1, "source hit retains blood")
 	var impacts := get_nodes_in_group("attack_impacts")
 	check(impacts.size() == 1, "one hit spawns one luminous impact")
@@ -260,16 +268,22 @@ func _test_hits() -> void:
 	combat.advance_combat(combat.attack_duration())
 
 	dummy.animation_player.advance(0.12)
+	check(dummy.sprite.frame > 0, "hit animation advances across frames")
 	dummy.take_damage(data, player)
-	check(dummy.sprite.frame == 5, "repeated front hit resets frame 6")
+	check(dummy.sprite.frame == 0 and not dummy.sprite.flip_h, "repeated front hit resets frame 0")
 	player.position.x = -200
 	dummy.take_damage(data, player)
-	check(dummy.animation_player.current_animation == "hit_back" and dummy.sprite.frame == 0, "back hit switches immediately to frame 1")
+	check(dummy.animation_player.current_animation == "hit"
+		and dummy.sprite.frame == 0
+		and not dummy.sprite.flip_h, "back hit keeps dummy facing unchanged and starts at frame 0")
 	dummy.animation_player.advance(0.1)
 	dummy.take_damage(data, player)
-	check(dummy.sprite.frame == 0, "repeated back hit resets frame 1")
+	check(dummy.sprite.frame == 0 and not dummy.sprite.flip_h, "repeated back hit resets frame 0 without flipping")
 	dummy.animation_player.advance(1.0)
-	check(dummy.sprite.frame == 0, "dummy returns to first frame")
+	check(dummy.sprite.texture == DummyEnemy.IDLE_TEXTURE
+		and dummy.sprite.hframes == 1
+		and dummy.sprite.frame == 0
+		and dummy.sprite.flip_h == (not dummy.facing_right), "dummy returns to idle texture and default facing")
 	var anchored_position := dummy.position
 	for i in range(50):
 		dummy.take_damage(data, player)
@@ -286,7 +300,9 @@ func _test_hits() -> void:
 	combat.current_step = 0
 	combat._start_attack(1)
 	combat.advance_combat(0.06)
-	check(hits == before + 1 and dummy.animation_player.current_animation == "hit_back", "mirrored sword sweep connects from dummy back")
+	check(hits == before + 1
+		and dummy.animation_player.current_animation == "hit"
+		and not dummy.sprite.flip_h, "mirrored sword sweep connects from dummy back without flipping dummy")
 	combat.advance_combat(combat.attack_duration())
 	player.position = Vector2(100, -180)
 	await physics_frame

@@ -2,6 +2,9 @@ class_name DummyEnemy
 extends EnemyBase
 
 const BLOOD_SCENE := preload("res://common/blood_splatter.tscn")
+const IDLE_TEXTURE: Texture2D = preload("res://assets/characters/dummy-enemy/idle.png")
+const HIT_TEXTURE: Texture2D = preload("res://assets/characters/dummy-enemy/hit.png")
+const BASE_CENTER_OFFSET_X := 1.0
 
 ## 假人默认面向右侧；可通过此参数翻转朝向。
 @export var facing_right: bool = true
@@ -14,8 +17,7 @@ const BLOOD_SCENE := preload("res://common/blood_splatter.tscn")
 func _ready() -> void:
 	super._ready()
 	knockback_resistance = 0.0
-	sprite.flip_h = facing_right
-	sprite.frame = 0
+	_show_idle()
 	animation_player.animation_finished.connect(_on_animation_finished)
 
 
@@ -30,10 +32,9 @@ func take_damage(attack_data: AttackData, attacker: Node2D) -> void:
 	var side := 1.0 if facing_right else -1.0
 	if attacker != null:
 		side = signf(attacker.global_position.x - global_position.x)
-	var from_front := side == 0.0 or (side > 0.0) == facing_right
 	animation_player.stop()
 	animation_player.speed_scale = hit_animation_fps / 18.0
-	animation_player.play("hit_front" if from_front else "hit_back")
+	animation_player.play("hit")
 	animation_player.advance(0.0)
 	show_hit_reaction(attacker)
 	_spawn_blood(side)
@@ -49,8 +50,22 @@ func die() -> void:
 	velocity = Vector2.ZERO
 
 
-func _on_animation_finished(_animation: StringName) -> void:
+func _on_animation_finished(animation_name: StringName) -> void:
+	if animation_name == &"hit":
+		_show_idle()
+
+
+func _apply_facing(face_right: bool) -> void:
+	# 新贴图未翻转时朝右，偏移补偿使翻转前后底座保持水平居中。
+	sprite.flip_h = not face_right
+	sprite.offset.x = BASE_CENTER_OFFSET_X if face_right else -BASE_CENTER_OFFSET_X
+
+
+func _show_idle() -> void:
+	_apply_facing(facing_right)
 	sprite.frame = 0
+	sprite.hframes = 1
+	sprite.texture = IDLE_TEXTURE
 
 
 func _spawn_blood(attacker_side: float) -> void:
