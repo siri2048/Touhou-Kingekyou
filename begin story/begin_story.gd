@@ -8,7 +8,6 @@ const CHARACTERS_PER_SECOND := 44.0
 const PORTRAIT_ENTER_SECONDS := 0.55
 const PORTRAIT_EXIT_SECONDS := 0.43
 const SCENE_FADE_SECONDS := 1.0
-const SKIP_KEY := KEY_S
 const SPEAKER_NAMES := {
 	Story.Actor.SAKUYA: "十六夜咲夜",
 	Story.Actor.REMILIA: "蕾米莉亚",
@@ -35,7 +34,6 @@ var _beat_index := 0
 var _reveal: Tween
 var _portrait_motion: Tween
 var _transitioning := true
-var _skip_pending := false
 
 
 func _ready() -> void:
@@ -44,7 +42,7 @@ func _ready() -> void:
 	popup.add_item("继续阅读", MenuItem.RESUME)
 	popup.add_item("从头播放", MenuItem.RESTART)
 	popup.add_item("跳过剧情", MenuItem.SKIP)
-	popup.about_to_popup.connect(popup.set_focused_item.bind(0))
+	popup.about_to_popup.connect(popup.set_focused_item.bind(popup.get_item_index(MenuItem.SKIP)))
 	popup.window_input.connect(_on_menu_input)
 	popup.id_pressed.connect(_on_menu_item)
 	_restart()
@@ -53,20 +51,14 @@ func _ready() -> void:
 	_fade.hide()
 	_transitioning = false
 	_reveal.play()
-	if _skip_pending:
-		_finish_story()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	var key_pressed := key != null and key.pressed and not key.echo
-	if key_pressed and key.physical_keycode == SKIP_KEY:
-		get_viewport().set_input_as_handled()
-		_finish_story()
-		return
 	if _transitioning or _menu.get_popup().visible:
 		return
-	if event.is_action_pressed("ui_cancel") or (key_pressed and key.physical_keycode == KEY_A):
+	var key := event as InputEventKey
+	var key_pressed := key != null and key.pressed and not key.echo
+	if event.is_action_pressed("ui_cancel"):
 		_menu.show_popup()
 	elif event.is_action_pressed("ui_accept") \
 			or (key_pressed and key.physical_keycode == KEY_J) \
@@ -85,10 +77,6 @@ func _on_menu_input(event: InputEvent) -> void:
 	var popup := _menu.get_popup()
 	var index := maxi(popup.get_focused_item(), 0)
 	match event.physical_keycode:
-		SKIP_KEY:
-			popup.set_input_as_handled()
-			_finish_story()
-			return
 		KEY_A: popup.set_focused_item(maxi(index - 1, 0))
 		KEY_D: popup.set_focused_item(mini(index + 1, popup.item_count - 1))
 		KEY_J:
@@ -155,9 +143,7 @@ func _advance_beat() -> void:
 
 func _finish_story() -> void:
 	if _transitioning:
-		_skip_pending = true
 		return
-	_skip_pending = false
 	_transitioning = true
 	_menu.get_popup().hide()
 	await _fade_to(1.0)
@@ -174,7 +160,6 @@ func _finish_story() -> void:
 		await _fade_to(0.0)
 		_fade.hide()
 		_transitioning = false
-		_skip_pending = false
 
 
 func _fade_to(opacity: float) -> void:
