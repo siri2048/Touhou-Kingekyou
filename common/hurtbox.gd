@@ -50,3 +50,7 @@ func parry_overlapping_attacks() -> void:
 			# 反向核对武器实际判定，保留方向与地形阻挡规则。
 			if attack._combat_overlaps().has(self):
 				attack.parry_by(self)
+	# 刀刃可能在身外，并未出现在上面的区域查询里。
+	for attack: Hitbox in get_tree().get_nodes_in_group(Hitbox.MELEE_BODY_GROUP):
+		if attack.active and attack.owner_actor != owner_actor and attack.body_hits(self):
+			attack.parry_by(self)

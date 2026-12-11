@@ -46,7 +46,9 @@ func _run() -> void:
 		await physics_frame
 
 		var idle_y := player.global_position.y
+		var idle_speed := player.velocity.y
 		await physics_frame
+		var normal_fall_step := player.velocity.y - idle_speed
 		check(player.global_position.y > idle_y and player.velocity.y > 0.0,
 			"%s: player falls when not attacking (y=%s->%s, vy=%s)" % [entry.name, idle_y, player.global_position.y, player.velocity.y])
 
@@ -57,29 +59,31 @@ func _run() -> void:
 		Input.action_release(&"attack")
 
 		var hover_start_y := player.global_position.y
+		var previous_speed := player.velocity.y
 		var windup_frames := 0
 		var swing_frames := 0
-		var fell_during_windup := false
-		var fell_during_swing := false
+		var windup_fall_slowed := true
+		var swing_fall_slowed := true
 
 		for _i in range(40):
 			if attack.is_recovering() or not attack.locks_movement():
 				break
+			var fall_slowed := player.velocity.y > 0.0 \
+				and player.velocity.y - previous_speed < normal_fall_step - 0.001
 			if attack.has_pending_attack():
 				windup_frames += 1
-				if player.global_position.y > hover_start_y + 0.001 or player.velocity.y > 0.001:
-					fell_during_windup = true
+				windup_fall_slowed = windup_fall_slowed and fall_slowed
 			elif attack.is_attacking:
 				swing_frames += 1
-				if player.global_position.y > hover_start_y + 0.001 or player.velocity.y > 0.001:
-					fell_during_swing = true
+				swing_fall_slowed = swing_fall_slowed and fall_slowed
+			previous_speed = player.velocity.y
 			await physics_frame
 
 		Input.action_release(entry.action)
-		check(windup_frames > 0 and not fell_during_windup,
-			"%s: player does not fall during windup" % entry.name)
-		check(swing_frames > 0 and not fell_during_swing,
-			"%s: player does not fall during swing" % entry.name)
+		check(windup_frames > 0 and windup_fall_slowed,
+			"%s: the player falls with reduced acceleration during windup" % entry.name)
+		check(swing_frames > 0 and swing_fall_slowed and player.global_position.y > hover_start_y,
+			"%s: the player keeps falling with reduced acceleration during swing" % entry.name)
 		check(attack.is_recovering(), "%s: attack enters recovery" % entry.name)
 
 		var recovery_start_y := player.global_position.y

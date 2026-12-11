@@ -17,6 +17,8 @@ enum AttackPhase { CHASE, WINDUP, SWING, RECOVER }
 ## 每次攻击命中消耗一条命，生命条数不改变攻击伤害。
 @export_range(1, 10, 1) var life_count: int = 1
 @export_group("Navigation")
+@export_range(1.0, 2048.0, 1.0) var engage_distance := 512.0
+@export_range(1.0, 2048.0, 1.0) var disengage_distance := 640.0
 ## 基础活动范围；纵向搜索空间会包含当前敌人和目标所在的楼层。
 @export var navigation_bounds := Rect2(-320, -312, 640, 632)
 @export_range(0.2, 3.0, 0.1) var repath_interval: float = 0.8
@@ -33,6 +35,7 @@ var _facing: float = -1.0
 var flight_time_left: float = 0.0
 var lives_left: int = 1
 var _life_invulnerability: float = 0.0
+var _engaged := false
 var _navigator := PlatformNavigator.new()
 var _route: Array[Dictionary] = []
 var _route_index := 0
@@ -48,6 +51,7 @@ func _ready() -> void:
 	# 在玩家的攻击判定和双方伤害查询之前更新本帧的出刀状态。
 	process_physics_priority = -1
 	weapon.owner_actor = self
+	weapon.set_melee_body($CollisionShape2D)
 	hurtbox.trade_weapon = weapon
 	flight_time_left = flight_duration
 	lives_left = life_count
@@ -71,15 +75,27 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		if stagger_time_left == 0.0:
 			state = State.IDLE
-	elif not is_instance_valid(target_player) or target_player.is_dead:
+	elif _tracks_player():
+		_update_attack(delta)
+	else:
 		weapon.deactivate()
 		phase = AttackPhase.CHASE
 		velocity.x = 0.0
-	else:
-		_update_attack(delta)
 	_move_at_time_rate(time_rate)
 	_attack_vfx.advance(phase, _phase_time, _facing)
 	queue_redraw()
+
+
+func _tracks_player() -> bool:
+	var distance_limit := maxf(engage_distance, disengage_distance) if _engaged else engage_distance
+	if is_instance_valid(target_player) and not target_player.is_dead \
+			and global_position.distance_squared_to(target_player.global_position) <= distance_limit * distance_limit:
+		_engaged = true
+		return true
+	if _engaged:
+		_engaged = false
+		_reset_navigation()
+	return false
 
 
 func _update_attack(delta: float) -> void:

@@ -29,6 +29,7 @@ func _run() -> void:
 	player.life_count = 30
 	player.lives_left = 30
 	player.set_physics_process(false)
+	await _check_spider_ai()
 	await _check_hazards()
 	await _check_skeletons()
 	await _check_sword()
@@ -54,8 +55,77 @@ func _check_debug() -> void:
 	check(world.wisp_lifetime == 2.5 and world._ruin_enemies.size() >= 2
 		and world._ruin_enemies[1].wisp_lifetime == 2.5,
 		"the panel changes the wisp lifetime")
+	var skeleton_only := PackedInt32Array([0, 0, 0, 1, 0, 0, 0])
+	world.set_ruin_counts(skeleton_only, 2.5)
+	await _frames(2)
+	check(world._ruin_enemies.size() == 1, "the panel can replace the preset with one skeleton")
+	if world._ruin_enemies.size() == 1:
+		var before: int = world.enemies_remaining
+		world._ruin_enemies[0].die()
+		world.set_ruin_counts(skeleton_only, 2.5)
+		await _frames(2)
+		check(world._ruin_enemies.size() == 1 and world.enemies_remaining == before,
+			"respawning a skeleton during its death animation counts the new enemy exactly once")
 	root.remove_child(world)
 	world.queue_free()
+	await process_frame
+
+
+func _check_spider_ai() -> void:
+	_place_player(Vector2(208, 0))
+	var spider := _spawn_hazard(0, Vector2(-90, -0.1))
+	var body_nodes := spider.get_child_count()
+	spider._silk_left = 0.0
+	await _frames(25)
+	check(spider.position.x > -82.0 and spider._silk_windup_left == 0.0
+		and spider.get_child_count() == body_nodes, "the spider patrols without casting at a distant player")
+
+	_place_player(Vector2(-140, 0))
+	spider._silk_left = 10.0
+	await _frames(8)
+	check(spider.velocity.x < -38.0 and spider._sprite.flip_h, "the spider turns and pursues a visible player")
+	await _frames(30)
+	check(spider.velocity.x == 0.0 and absf(spider.position.x - player.position.x) >= 40.0,
+		"the spider stops short of a nearby player")
+
+	var wall := _solid(Vector2(-62, -40), Vector2(12, 80))
+	_place_player(Vector2(-25, 0))
+	spider._silk_left = 0.0
+	await _frames(3)
+	check(spider._silk_windup_left == 0.0, "the spider does not wind up for a target behind a wall")
+	wall.queue_free()
+	await _frames(2)
+
+	_place_player(Vector2(-25, -105))
+	player.velocity.y = -210.0
+	spider._silk_left = 0.0
+	await _frames(2)
+	check(spider._silk_windup_left == 0.0, "a high player moving upward does not trigger silk")
+	player.velocity.y = 210.0
+	await _frames(2)
+	check(spider._silk_windup_left > 0.0 and spider.velocity.x == 0.0
+		and spider.get_child_count() == body_nodes, "the spider telegraphs silk as a player falls into range")
+	_place_player(Vector2(spider.position.x - 72.0, 0))
+	await _frames(35)
+	check(spider.get_child_count() == body_nodes + 1 and spider.get_child(body_nodes).end_x > 0.0
+		and spider._silk_left > 0.0, "the silk fires right after the player crosses behind during windup")
+	check(player._web_hold_left == 0.0, "rightward silk does not catch a player on the left")
+	spider.queue_free()
+	await process_frame
+
+	var ledge := _solid(Vector2(120, -82), Vector2(64, 12))
+	_place_player(Vector2(205, -88))
+	spider = _spawn_hazard(0, Vector2(120, -88.2))
+	spider._silk_left = 10.0
+	await _frames(55)
+	check(spider._spider_engaged and spider.is_on_floor() and spider.position.x > 130.0 and spider.position.x < 138.0
+		and spider.velocity.x == 0.0, "the spider stops at the ledge even when pursuing a visible player")
+	_place_player(Vector2(-150, -88))
+	await _frames(12)
+	check(not spider._spider_engaged and spider.is_on_floor() and spider.velocity.x < 0.0,
+		"the spider resumes patrol outside its disengage radius")
+	spider.queue_free()
+	ledge.queue_free()
 	await process_frame
 
 
@@ -64,8 +134,7 @@ func _check_hazards() -> void:
 	spider.set_physics_process(false)
 	player.position = Vector2(18, -110)
 	await _frames(3)
-	spider._cast_silk()
-	check(spider.get_child_count() == 5, "the spider anchors white silk between the walls")
+	check(spider._cast_silk() and spider.get_child_count() == 5, "the spider anchors silk to the wall on the right")
 	await _frames(18)
 	player.position.y = -78.0
 	player.velocity = Vector2(40, 620)
@@ -91,6 +160,22 @@ func _check_hazards() -> void:
 	player._try_stomp(spider.position + Vector2(0, -27))
 	check(spider.state == EnemyBase.State.DEAD and player.velocity.y == -235.0,
 		"one spider stomp uses the standard rebound")
+	await process_frame
+
+	var left_spider := _spawn_hazard(0, Vector2(320, -0.2))
+	left_spider.set_physics_process(false)
+	left_spider._sprite.flip_h = true
+	_place_player(Vector2(370, 0))
+	await _frames(2)
+	var wall_distance := 251.0 - left_spider.global_position.x
+	check(left_spider._cast_silk() and is_equal_approx(left_spider.get_child(4).end_x, wall_distance),
+		"leftward silk reaches the first wall in front even with no wall behind")
+	await _frames(16)
+	check(player._web_hold_left == 0.0, "leftward silk does not catch a player on the right")
+	_place_player(Vector2(282, 0))
+	await _frames(2)
+	check(player._web_hold_left > 0.0, "leftward silk catches a player on the left")
+	left_spider.queue_free()
 	await process_frame
 
 	_place_player(Vector2(-180, -140))
@@ -582,7 +667,7 @@ func _spawn_fighter(kind: int, point: Vector2) -> EnemyBase:
 	return enemy
 
 
-func _solid(point: Vector2, size: Vector2) -> void:
+func _solid(point: Vector2, size: Vector2) -> StaticBody2D:
 	var solid := StaticBody2D.new()
 	solid.position = point
 	var collider := CollisionShape2D.new()
@@ -591,6 +676,7 @@ func _solid(point: Vector2, size: Vector2) -> void:
 	collider.shape = shape
 	solid.add_child(collider)
 	arena.add_child(solid)
+	return solid
 
 
 func _key(code: Key, pressed := true) -> void:

@@ -103,10 +103,10 @@ func _test_synthetic_obstacles() -> void:
 		var ok := await _run_one(arena, player, spec, Vector2(-120, -1), Vector2(-120, -129), 660)
 		check(ok, "wide 1F down detour: %s reaches player" % spec[0])
 
-	# Wide 1-floor up where detour corner > 340px from player (tests RuinSword _engaged latch!)
+	# The sword should align and charge with the player on the upper floor.
 	var ok_sw := await _run_one(arena, player, ["RuinSword", "res://enemies/ruin_sword.tscn", -1],
 		Vector2(-220, -129), Vector2(-220, -1), 660)
-	check(ok_sw, "RuinSword keeps pursuit around wide obstacle corner > 340px from player")
+	check(ok_sw, "RuinSword aligns and begins charging across a wide platform")
 
 	# 2-floor S-curve up & down
 	var ok_2f_up := await _run_one(arena, player, ["MeleeEnemy", "res://enemies/enemy_melee.tscn", -1],
@@ -133,7 +133,7 @@ func _run_one(world: Node2D, player: CharacterBody2D, spec: Array, p_pos: Vector
 				ok = true
 				break
 		elif spec[0] == "RuinSword":
-			if e.phase != e.Phase.WATCH:
+			if e.phase == e.Phase.CHARGE:
 				ok = true
 				break
 		else:

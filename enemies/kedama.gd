@@ -186,12 +186,11 @@ func _choose_roll_speed(delta: float) -> void:
 			return
 	# 只有从地面起飞。滚出平台的毛玉会先下落，抵达下层后才可以重新飞起。
 	if not _roll_flying and is_on_floor() and offset.y < -ROLL_FLIGHT_TRIGGER_HEIGHT \
-			and offset.length() <= DETECTION_RANGE and _contact.has_clear_path_to(target_player.hurtbox.global_position):
+			and _contact.has_clear_path_to(target_player.hurtbox.global_position):
 		_roll_flying = true
 		_roll_takeoff_y = global_position.y
 	if _roll_flying:
-		_roll_flying = target_player.global_position.y < _roll_takeoff_y - ROLL_LEVEL_TOLERANCE \
-			and offset.length() <= DETECTION_RANGE
+		_roll_flying = target_player.global_position.y < _roll_takeoff_y - ROLL_LEVEL_TOLERANCE
 		if _roll_flying:
 			velocity.y = clampf(offset.y * 6.0, -CHASE_FLIGHT_SPEED, HOVER_SPEED)
 	if turning:

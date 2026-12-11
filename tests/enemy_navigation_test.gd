@@ -208,5 +208,29 @@ func _run() -> void:
 		if arrived.size() == crowd.size():
 			break
 	check(arrived.size() == 8, "eight enemies can independently navigate the same complex detour")
+	await _check_ground_disengagement()
 	print("ENEMY NAVIGATION: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+
+func _check_ground_disengagement() -> void:
+	await arena(Vector2(-200, 0), Vector2(-65, 0))
+	check(enemy._engaged and enemy.velocity.x > 0.0, "a ground enemy engages and chases a nearby player")
+	player.position = enemy.position + Vector2(0, -580)
+	await physics_frame
+	await physics_frame
+	check(enemy._engaged and enemy._navigator.searching, "the pursuit continues inside the disengage radius")
+	player.position = enemy.position + Vector2(0, -680)
+	await physics_frame
+	await physics_frame
+	check(not enemy._engaged and not enemy._navigator.searching and enemy._route.is_empty()
+		and is_zero_approx(enemy.velocity.x) and not enemy.weapon.active,
+		"leaving the disengage radius cancels a ground enemy's route and attack")
+	player.position = enemy.position + Vector2(0, -580)
+	await physics_frame
+	await physics_frame
+	check(not enemy._engaged, "the enemy remains idle until the player re-enters the engage radius")
+	player.position = enemy.position + Vector2(140, 0)
+	await physics_frame
+	await physics_frame
+	check(enemy._engaged and enemy.velocity.x > 0.0, "the enemy resumes pursuit when the player returns")

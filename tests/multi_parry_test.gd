@@ -27,7 +27,7 @@ func _run() -> void:
 	var juice := root.get_node("Juice")
 	juice.screen_shake_enabled = false
 	var enemies: Array[EnemyBase] = []
-	for x in [-40, 40, -50, 42, 100, -200]:
+	for x in [-40, 40, -50, 42, 100, -200, 14]:
 		var enemy := ENEMY.instantiate() as EnemyBase
 		enemy.position = actor.position + Vector2(x, 0)
 		current_scene.add_child(enemy)
@@ -36,6 +36,9 @@ func _run() -> void:
 		enemy.weapon.position.x = -signf(x) * 36.0
 		enemy.weapon.attack_direction = Vector2(-signf(x), 0)
 		enemies.append(enemy)
+	# 这只敌人背对玩家，刀刃碰不到玩家，只有身体会与玩家重叠。
+	enemies[6].weapon.position.x = 44.0
+	enemies[6].weapon.attack_direction = Vector2.RIGHT
 	var wall := StaticBody2D.new()
 	wall.position = actor.position + Vector2(70, -28)
 	var collision := CollisionShape2D.new()
@@ -52,15 +55,15 @@ func _run() -> void:
 	var parries := [0]
 	actor.hurtbox.parried.connect(func(_data: AttackData, _attacker: Node2D, _point: Vector2):
 		parries[0] += 1)
-	for index in [0, 1, 2, 4, 5]:
+	for index in [0, 1, 2, 4, 5, 6]:
 		enemies[index].weapon.activate()
 	actor._start_parry()
 	var window: float = actor._parry_time
 	# 只推进第一把武器，同一帧另外两把必须已经完成弹反，不能等待顿帧恢复。
 	enemies[0].weapon._physics_process(0.0)
 	check(paused, "first parry triggers real hitstop")
-	check(parries[0] == 3, "one parry resolves all three overlapping attacks immediately")
-	for index in [0, 1, 2]:
+	check(parries[0] == 4, "one parry immediately resolves all four attacks, including a body-only hit")
+	for index in [0, 1, 2, 6]:
 		check(enemies[index].state == EnemyBase.State.STAGGERED and not enemies[index].weapon.active,
 			"attacker %d is staggered and its attack is cancelled" % index)
 		check(enemies[index].lives_left == 1, "parry consumes no enemy lives")
@@ -76,7 +79,7 @@ func _run() -> void:
 	actor._physics_process(0.02)
 	enemies[3].weapon.activate()
 	enemies[3].weapon._physics_process(0.0)
-	check(parries[0] == 4 and enemies[3].state == EnemyBase.State.STAGGERED,
+	check(parries[0] == 5 and enemies[3].state == EnemyBase.State.STAGGERED,
 		"same window parries a later fourth attack without pressing again")
 	juice.reset_feedback()
 	actor._physics_process(actor.parry_window)

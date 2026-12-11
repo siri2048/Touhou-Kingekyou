@@ -2,6 +2,9 @@ extends CanvasLayer
 
 signal counts_applied(counts: PackedInt32Array)
 signal ruins_applied(counts: PackedInt32Array, wisp_lifetime: float)
+signal test_enemy_count_applied(count: int)
+
+enum Tab { KEDAMA, RUINS, TEST }
 
 const LABELS := ["白色毛玉", "带刺毛玉", "红色毛玉", "翻滚毛玉"]
 const SWATCHES := [Color("#e3e5ee"), Color("#e9c3b5"), Color("#fe6458"), Color("#ba9aff")]
@@ -18,20 +21,26 @@ const RUIN_COLORS := [Color("#cb676a"), Color("#75efed"), Color("#7ebff2"), Colo
 
 var _fields: Array[SpinBox] = []
 var _ruin_fields: Array[SpinBox] = []
+var _test_enemy_field: SpinBox
 
 
 func _ready() -> void:
-	_fields = _make_fields(_rows, LABELS, SWATCHES)
-	_ruin_fields = _make_fields(_ruin_rows, RUIN_LABELS, RUIN_COLORS)
-	_tabs.set_tab_title(0, "毛玉")
-	_tabs.set_tab_title(1, "旧都小怪")
+	var count_limit: int = get_parent().KEDAMA_LIMIT
+	_fields = _make_fields(_rows, LABELS, SWATCHES, count_limit)
+	_ruin_fields = _make_fields(_ruin_rows, RUIN_LABELS, RUIN_COLORS, count_limit)
+	_test_enemy_field = _make_fields(%TestRows, ["橙色方块"], [Color("#ffab50")],
+		get_parent().TEST_ENEMY_LIMIT)[0]
+	_tabs.set_tab_title(Tab.KEDAMA, "毛玉")
+	_tabs.set_tab_title(Tab.RUINS, "旧都小怪")
+	_tabs.set_tab_title(Tab.TEST, "测试敌人")
 	_toggle.pressed.connect(_toggle_panel)
 	%Close.pressed.connect(_close)
 	%Apply.pressed.connect(_apply)
 	%OneEach.pressed.connect(_spawn_one_each)
 
 
-func _make_fields(parent: VBoxContainer, labels: Array, colors: Array) -> Array[SpinBox]:
+func _make_fields(parent: VBoxContainer, labels: Array, colors: Array,
+		count_limit: int) -> Array[SpinBox]:
 	var fields: Array[SpinBox] = []
 	for index in range(labels.size()):
 		var row := HBoxContainer.new()
@@ -50,7 +59,7 @@ func _make_fields(parent: VBoxContainer, labels: Array, colors: Array) -> Array[
 		field.name = "Count%d" % index
 		field.suffix = "只"
 		field.custom_minimum_size.x = 96
-		field.max_value = get_parent().KEDAMA_LIMIT
+		field.max_value = count_limit
 		field.get_line_edit().tooltip_text = labels[index]
 		row.add_child(field)
 		fields.append(field)
@@ -80,6 +89,7 @@ func _toggle_panel() -> void:
 		for index in range(_ruin_fields.size()):
 			_ruin_fields[index].value = ruin_counts[index] if index < ruin_counts.size() else 0
 		_wisp_lifetime.value = get_parent().wisp_lifetime
+		_test_enemy_field.value = get_parent().enemy_count
 		_toggle.hide()
 		_overlay.show()
 		%Apply.grab_focus()
@@ -87,16 +97,24 @@ func _toggle_panel() -> void:
 
 
 func _apply() -> void:
+	match _tabs.current_tab:
+		Tab.KEDAMA:
+			counts_applied.emit(_read_counts(_fields))
+		Tab.RUINS:
+			_wisp_lifetime.apply()
+			ruins_applied.emit(_read_counts(_ruin_fields), _wisp_lifetime.value)
+		Tab.TEST:
+			_test_enemy_field.apply()
+			test_enemy_count_applied.emit(roundi(_test_enemy_field.value))
+	_close()
+
+
+func _read_counts(fields: Array[SpinBox]) -> PackedInt32Array:
 	var counts := PackedInt32Array()
-	for field in (_fields if _tabs.current_tab == 0 else _ruin_fields):
+	for field in fields:
 		field.apply()
 		counts.append(roundi(field.value))
-	if _tabs.current_tab == 0:
-		counts_applied.emit(counts)
-	else:
-		_wisp_lifetime.apply()
-		ruins_applied.emit(counts, _wisp_lifetime.value)
-	_close()
+	return counts
 
 
 func _spawn_one_each() -> void:

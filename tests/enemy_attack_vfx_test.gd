@@ -18,7 +18,12 @@ func run() -> void:
 		enemy.phase = 1
 		enemy._phase_time = 0.1
 		enemy._attack_vfx.advance(1, 0.1, 1.0)
-		check(enemy._attack_vfx._charge.visible, "前摇有明确蓄力提示")
+		if enemy.get("custom_windup_glint") == true:
+			enemy._update_pose()
+			check(enemy._tip_glow.visible and not enemy._attack_vfx._charge.visible,
+				"骷髅用刀尖高光提示蓄力")
+		else:
+			check(enemy._attack_vfx._charge.visible, "前摇有明确蓄力提示")
 		enemy.weapon.attack_direction = Vector2.RIGHT
 		enemy.weapon.activate()
 		enemy.phase = 2

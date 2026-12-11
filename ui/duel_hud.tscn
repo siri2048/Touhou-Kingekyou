@@ -67,6 +67,14 @@ theme_override_font_sizes/font_size = 19
 text = "按 R 键重新开始"
 horizontal_alignment = 1
 
+[node name="LevelSelect" type="Label" parent="Result/Center/Card/Copy"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
+theme_override_font_sizes/font_size = 19
+text = "Esc 返回选关"
+horizontal_alignment = 1
+
 [node name="LifeFlight" type="Control" parent="."]
 mouse_filter = 2
 
