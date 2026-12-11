@@ -14,6 +14,8 @@ var fade_duration: float = 0.22
 var max_points: int = 36
 var released: bool = false
 var trail_opacity: float = 1.0
+var color_palette: Texture2D
+var energy: float = 2.8
 
 var _points := PackedVector2Array()
 var _prev_head := Vector2.ZERO
@@ -29,9 +31,9 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = TRAIL_SHADER
 	mat.set_shader_parameter(&"trail_shape", TRAIL_SHAPE)
-	mat.set_shader_parameter(&"color_palette", PALETTE)
+	mat.set_shader_parameter(&"color_palette", color_palette if color_palette != null else PALETTE)
 	mat.set_shader_parameter(&"trail_opacity", 1.0)
-	mat.set_shader_parameter(&"energy", 2.8)
+	mat.set_shader_parameter(&"energy", energy)
 	material = mat
 	if is_instance_valid(follow_node):
 		var head := _target_point()
