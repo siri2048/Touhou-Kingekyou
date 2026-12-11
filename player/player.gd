@@ -27,6 +27,8 @@ signal died
 @export_range(1.0, 8.0, 0.5) var parry_ring_scale_power: float = 3.0
 ## 弹反蓝色圆环透明度的先慢后快淡出幂次；越大前半段越清晰。
 @export_range(1.0, 8.0, 0.5) var parry_ring_fade_power: float = 2.5
+## 弹反成功后进入无特效自动弹反状态的持续时长（秒）；期间再次弹反会重置计时。
+@export_range(0.0, 1.0, 0.01, "suffix:s") var auto_parry_window: float = 0.2
 
 @export_group("Damage Feedback")
 ## 受击时角色精灵红闪与回弹复位的持续时长（秒）。
@@ -161,6 +163,7 @@ var lives_left: int = 1
 var _damage_protection_left: float = 0.0
 var _damage_reaction := DamageReaction.new()
 var _parry_time: float = 0.0
+var _auto_parry_time: float = 0.0
 var parry_cooldown_left: float = 0.0
 
 # 冲刺与贴墙状态。
@@ -253,6 +256,9 @@ func _start_parry() -> void:
 func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void:
 	time_arts.reward_parry()
 	parry_cooldown_left = 0.0
+	if auto_parry_window > 0.0:
+		_auto_parry_time = auto_parry_window
+		hurtbox.is_parrying = true
 	var basic_attack := get_node_or_null("BasicAttack") as BasicAttack
 	if basic_attack != null:
 		basic_attack.notify_parry_success()
@@ -288,6 +294,8 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 	is_dead = true
 	hurtbox.is_invincible = true
 	hurtbox.is_parrying = false
+	_parry_time = 0.0
+	_auto_parry_time = 0.0
 	velocity = Vector2.ZERO
 	is_dashing = false
 	animated_sprite.self_modulate = Color(0.48, 0.48, 0.54)
@@ -359,7 +367,7 @@ func _parry_ring_opacity(progress: float) -> float:
 
 
 func _draw() -> void:
-	if is_instance_valid(hurtbox) and hurtbox.is_parrying:
+	if is_instance_valid(hurtbox) and _parry_time > 0.0:
 		var progress := _parry_ring_progress()
 		var radius := 35.0 * _parry_ring_scale(progress)
 		var opacity := _parry_ring_opacity(progress)
@@ -392,10 +400,15 @@ func _physics_process(delta):
 		if _damage_protection_left == 0.0:
 			hurtbox.is_invincible = false
 	parry_cooldown_left = maxf(0.0, parry_cooldown_left - delta)
+	var was_manual_parry := _parry_time > 0.0
+	var was_parry_timed := was_manual_parry or _auto_parry_time > 0.0
 	if _parry_time > 0.0:
 		_parry_time = maxf(0.0, _parry_time - delta)
-		if _parry_time == 0.0:
-			hurtbox.is_parrying = false
+	if _auto_parry_time > 0.0:
+		_auto_parry_time = maxf(0.0, _auto_parry_time - delta)
+	if was_parry_timed and _parry_time == 0.0 and _auto_parry_time == 0.0:
+		hurtbox.is_parrying = false
+	if was_manual_parry:
 		queue_redraw()
 	get_node("/root/InputBuffer").tick(self, delta)
 	if _web_hold_left > 0.0:
@@ -919,7 +932,13 @@ func _update_animation(was_on_floor: bool = true) -> void:
 
 	if is_dashing:
 		_anim_transition = &""
-		if not _play_anim(&"run"):
+		var dash_anim := &"run"
+		if is_zero_approx(dash_dir.x):
+			if dash_dir.y < 0.0:
+				dash_anim = &"jump_rise"
+			elif dash_dir.y > 0.0:
+				dash_anim = &"jump_fall"
+		if not _play_anim(dash_anim):
 			_play_anim(&"idle")
 		return
 
