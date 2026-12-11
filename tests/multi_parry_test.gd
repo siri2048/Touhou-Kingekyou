@@ -66,8 +66,8 @@ func _run() -> void:
 		check(enemies[index].lives_left == 1, "parry consumes no enemy lives")
 	check(actor.hurtbox.is_parrying and actor._parry_time == window,
 		"batch success preserves the original remaining window")
-	check(not actor.is_dead and actor.parry_cooldown_left == 0.0 and actor.riposte_ready,
-		"multiple parries protect player, reset cooldown and grant special attack")
+	check(not actor.is_dead and actor.parry_cooldown_left == 0.0 and actor.get_node("BasicAttack")._parry_followup_left > 0.0,
+		"multiple parries protect player, reset cooldown and grant parry followup")
 	check(enemies[4].state != EnemyBase.State.STAGGERED and enemies[4].weapon.active,
 		"batch parry cannot reach through terrain")
 	check(enemies[5].state != EnemyBase.State.STAGGERED and enemies[5].weapon.active,

@@ -55,7 +55,7 @@ func _run() -> void:
 	player.parry_cooldown_left = 0.0
 	player._start_parry()
 	player.hurtbox.receive_hit(AttackData.new(), world, player.hurtbox.global_position)
-	check(player.riposte_ready and player.lives_left == lives_before,
+	check(player.get_node("BasicAttack")._parry_followup_left > 0.0 and player.lives_left == lives_before,
 		"parrying still succeeds during invincible mode")
 
 	_send_key(KEY_KP_8)

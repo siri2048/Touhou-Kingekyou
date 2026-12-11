@@ -44,7 +44,7 @@ func run() -> void:
 	combat._start_attack(3)
 	var knife := combat.flying_knives
 	knife.set_physics_process(false)
-	check(combat.knives_in_flight, "third attack locks attacks until return")
+	check(not combat.knives_in_flight and not combat.is_attacking, "flying knives do not lock player attacks")
 	check(knife.get_children().filter(func(n: Node): return n is Hitbox).size() == 2, "two blade hitboxes share one attack entity")
 	check(knife._trails.size() == 2 and knife._blades.size() == 2, "two phase-offset blade visuals")
 	check(knife._distortions.size() == 2, "both knife sweeps have refraction meshes")
@@ -68,7 +68,8 @@ func run() -> void:
 	var second_distance := knife.position.distance_to(start) - first_distance
 	check(first_distance > second_distance, "outbound motion decelerates")
 	combat.request_attack()
-	check(combat.current_step == 3 and combat.flying_knives == knife, "attack input cannot replace flying knives")
+	check(combat.flying_knives == knife, "attack input can proceed without destroying flying knives")
+	combat.cancel_attack()
 	knife.advance_attack(0.16)
 	check(knife.state == FlyingKnives.State.HOLD, "knives stop at destination")
 	check(absf(knife.position.x - start.x - 240) < 0.01, "outbound reaches the shorter target exactly")
@@ -81,7 +82,7 @@ func run() -> void:
 	check(absf(knife.position.distance_to(old) - knife.return_speed * 0.025) < 0.02, "return uses constant linear speed")
 	actor.position.x = -40
 	knife.advance_attack(0.5)
-	check(not combat.knives_in_flight and not combat.is_attacking, "arrival unlocks attacks")
+	check(not combat.knives_in_flight and not combat.is_attacking, "arrival keeps attacks unlocked")
 	check(knife.position.distance_to(actor.position + Vector2(0,-28)) < 0.01, "return tracks current player position")
 	knife.queue_free()
 	wall_shape.disabled = false

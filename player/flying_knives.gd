@@ -7,13 +7,15 @@ enum State { OUTBOUND, HOLD, RETURN, CAUGHT }
 const RATE := 120.0
 const SPIN_STEP := 0.41
 const TRAIL_LENGTH := 20
-const PALETTE := preload("res://assets/vfx/combat_palette.tres")
+const PALETTE := preload("res://assets/vfx/riposte_palette.tres")
 const SHAPE := preload("res://assets/vfx/meac/knife1.png")
 const TRAIL_SHADER := preload("res://assets/shaders/slash.gdshader")
 const SWEEP_PARTICLES := preload("res://common/sweep_particles.tscn")
 const TIP_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
 const TIP_POINT := preload("res://assets/vfx/meac/light_point.png")
 const TIP_HALO := preload("res://assets/vfx/meac/light_point_soft.png")
+const KNIFE_TEXTURE := preload("res://assets/vfx/aqua_knife.png")
+const KNIFE_TIP_OFFSET := Vector2(22.0, 0.0)
 const AttackLightHelper := preload("res://common/attack_light.gd")
 
 var actor: CharacterBody2D
@@ -35,7 +37,7 @@ var _target := Vector2.ZERO
 var _history: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]
 var _trails: Array[MeshInstance2D] = []
 var _distortions: Array[AttackDistortion] = []
-var _blades: Array[Polygon2D] = []
+var _blades: Array[Sprite2D] = []
 var _tip_glows: Array[Node2D] = []
 var _blade_lights: Array[PointLight2D] = []
 var _particles: GPUParticles2D
@@ -86,7 +88,7 @@ func _ready() -> void:
 		add_child(blade_hitbox)
 		blade_hitbox.set_physics_process(false)
 		blade_hitbox.hit_confirmed.connect(_on_hit)
-		blade_hitbox.attack_blocked.connect(combat._on_attack_blocked)
+		blade_hitbox.attack_blocked.connect(_on_blade_blocked)
 		blade_hitbox.activate(attack_data)
 		blade_hitbox._hit_targets = _shared_hit_targets
 		hitboxes.append(blade_hitbox)
@@ -106,15 +108,18 @@ func _ready() -> void:
 		warp.z_index = -1
 		add_child(warp)
 		_distortions.append(warp)
-		var blade := Polygon2D.new()
-		blade.polygon = PackedVector2Array([Vector2(9,-3),Vector2(33,-3),Vector2(49,0),Vector2(33,3),Vector2(9,3),Vector2(5,0)])
-		blade.color = Color(0.65, 0.9, 1.0)
+		var blade := Sprite2D.new()
+		blade.name = "Sword%d" % i
+		blade.texture = KNIFE_TEXTURE
+		blade.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		blade.offset = KNIFE_TIP_OFFSET
+		blade.z_index = 1
 		add_child(blade)
 		_blades.append(blade)
 		_tip_glows.append(_create_tip_glow())
 		var light_energy: float = 2.8 * (float(combat.effect_intensity) if is_instance_valid(combat) else 1.0)
 		_blade_lights.append(AttackLightHelper.create(
-			self, Color(0.28, 0.78, 1.0, 1.0), light_energy, 0.95 * (knife_scale / 0.35), 32.0
+			self, Color(1.0, 0.78, 0.28, 1.0), light_energy, 0.95 * (knife_scale / 0.35), 32.0
 		))
 	_create_sweep_particles()
 	_origin = global_position
@@ -177,6 +182,10 @@ func advance_attack(delta: float) -> void:
 				return
 
 
+func _on_blade_blocked(_defender: Hurtbox, _hit_pos: Vector2) -> void:
+	abort_attack()
+
+
 func abort_attack() -> void:
 	for blade_hitbox in hitboxes:
 		blade_hitbox.deactivate()
@@ -233,8 +242,9 @@ func _record_spin() -> void:
 		_history[i].insert(0, vector)
 		if _history[i].size() > TRAIL_LENGTH:
 			_history[i].resize(TRAIL_LENGTH)
-		_blades[i].rotation = vector.angle()
-		_blades[i].scale = Vector2(vector.length() * knife_scale / 49.0, knife_scale * 1.8)
+		_blades[i].position = vector * knife_scale
+		_blades[i].rotation = vector.angle() + PI
+		_blades[i].scale = Vector2(vector.length() * knife_scale / 44.0, knife_scale / 0.35)
 		var glow := _tip_glows[i]
 		glow.position = vector * knife_scale
 		glow.rotation = vector.angle() + 0.35
@@ -317,6 +327,7 @@ func _create_sweep_particles() -> void:
 	_particles.process_material = process_material
 	_particles.material = _particles.material.duplicate()
 	(_particles.material as ShaderMaterial).set_shader_parameter("energy", 2.6 * combat.effect_intensity)
+	(_particles.material as ShaderMaterial).set_shader_parameter("color_palette", PALETTE)
 	(_particles.material as ShaderMaterial).set_shader_parameter("width_scale", 0.55)
 	# 粒子独立存在于世界空间，回收飞刀不截断已发出的粒子。
 	get_tree().current_scene.add_child(_particles)

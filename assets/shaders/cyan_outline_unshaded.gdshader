@@ -11,7 +11,7 @@ varying vec2 v_uv;
 
 void vertex() {
 	if (outline_width > 0.0) {
-		vec2 expand_dir = sign(UV - vec2(0.5));
+		vec2 expand_dir = sign(VERTEX);
 		VERTEX += expand_dir * outline_width;
 		v_uv = vec2(0.5) + (UV - vec2(0.5)) * (vec2(1.0) + 2.0 * outline_width * TEXTURE_PIXEL_SIZE);
 	} else {

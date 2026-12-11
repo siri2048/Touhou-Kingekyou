@@ -1,6 +1,6 @@
-[gd_resource type="CanvasTexture" format=3]
+[gd_resource type="CanvasTexture" format=3 uid="uid://deyfutxqikgkl"]
 
-[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_gemini_jump_start.png" id="1_b2rg1"]
+[ext_resource type="Texture2D" uid="uid://5gjph8cdawfj" path="res://assets/characters/sakuya/sakuya_gemini_jump_start.png" id="1_b2rg1"]
 
 [resource]
 diffuse_texture = ExtResource("1_b2rg1")

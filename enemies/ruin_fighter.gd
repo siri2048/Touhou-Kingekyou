@@ -4,13 +4,13 @@ enum Kind { SKELETON, SHIELD, FAIRY }
 enum Strike { RUSH, UPPERCUT, HEAVY, SWEEP }
 
 const WAVE := preload("res://enemies/ruin_wave.gd")
-const SKELETON := preload("res://assets/characters/ruins/skeleton.png")
 const FAIRY := preload("res://assets/characters/ruins/fairy.png")
-const SHIELD := preload("res://assets/characters/ruins/shield.png")
-const WORN_WEAPONS := [preload("res://assets/characters/ruins/pipe.png"),
-	preload("res://assets/characters/ruins/cleaver.png"), preload("res://assets/characters/ruins/short-sword.png")]
 const FAIRY_WEAPONS := [preload("res://assets/characters/ruins/long-sword.png"),
 	preload("res://assets/characters/ruins/club.png")]
+const SWORD_IDLE := preload("res://assets/characters/sword-skeleton/idle.png")
+const SWORD_WALK := preload("res://assets/characters/sword-skeleton/walk.png")
+const SWORD_ATTACK := preload("res://assets/characters/sword-skeleton/attack.png")
+const SWORD_DEATH := preload("res://assets/characters/sword-skeleton/death.png")
 const SHIELD_IDLE := preload("res://assets/characters/skeleton/idle.png")
 const SHIELD_WALK := preload("res://assets/characters/skeleton/walk.png")
 const SHIELD_ATTACK := preload("res://assets/characters/skeleton/attack.png")
@@ -18,15 +18,28 @@ const SHIELD_GUARD := preload("res://assets/characters/skeleton/shield.png")
 const SHIELD_HIT := preload("res://assets/characters/skeleton/take_hit.png")
 const SHIELD_DEATH := preload("res://assets/characters/skeleton/death.png")
 const OUTLINE_FLASH_SHADER := preload("res://assets/shaders/pixel_outline_flash.gdshader")
+const TIP_GLOW_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
+const TIP_POINT_TEX := preload("res://assets/vfx/meac/light_point.png")
+const TIP_HALO_TEX := preload("res://assets/vfx/meac/light_point_soft.png")
 const SHIELD_BLOCK_VFX := preload("res://enemies/shield_block_vfx.gd")
 const PIXEL_DEATH_VFX := preload("res://enemies/sprite_pixel_death_vfx.gd")
-const SHIELD_SPRITE_SCALE := 1.25
-const SHIELD_SPRITE_OFFSET_Y := -31.25
+const SKELETON_SPRITE_SCALE := 1.25
+const SKELETON_SPRITE_OFFSET_Y := -31.25
 const SHIELD_FACE_OFFSET := Vector2(36.25, -38.125)
 const SHIELD_GUARD_DURATION := 0.36
-const SHIELD_DEATH_DURATION := 0.42
+const SKELETON_DEATH_DURATION := 0.42
+const SKELETON_ATTACK_TIP_OFFSETS := [
+	Vector2(36.875, -51.875),
+	Vector2(33.125, -59.375),
+	Vector2(-26.875, -69.375),
+	Vector2(-26.875, -69.375),
+	Vector2(-26.875, -69.375),
+	Vector2(-20.625, -69.375),
+]
 
 @export var kind: Kind = Kind.SKELETON
+@export_range(0.2, 4.0, 0.05) var windup_glint_scale: float = 1.5
+@export_range(0.2, 4.0, 0.1) var windup_glint_energy: float = 1.2
 
 @onready var _held_weapon: Sprite2D = $HeldWeapon
 @onready var _shield: Sprite2D = $Shield
@@ -39,6 +52,9 @@ var _guard_flash := 0.0
 var _art_time := 0.0
 var _death_time := 0.0
 var _using_club := false
+var custom_windup_glint := false
+var _tip_glow: Node2D
+var _tip_glow_material: ShaderMaterial
 
 
 func prepare_variant() -> void:
@@ -60,30 +76,32 @@ func _ready() -> void:
 	hurtbox.trade_weapon = null
 	weapon.allows_melee_trade = false
 	hurtbox.accepts_hit = _accept_strike
-	if kind == Kind.SHIELD:
+	if _is_skeleton_sheet():
+		custom_windup_glint = true
 		var outline_material := ShaderMaterial.new()
 		outline_material.shader = OUTLINE_FLASH_SHADER
 		hit_flash_sprite.material = outline_material
-		_set_shield_sheet(SHIELD_IDLE, 4, 0)
-		hit_flash_sprite.scale = Vector2.ONE * SHIELD_SPRITE_SCALE
-		hit_flash_sprite.position = Vector2(0.0, SHIELD_SPRITE_OFFSET_Y)
+		_set_sprite_sheet(_skeleton_idle_tex(), 4, 0)
+		hit_flash_sprite.scale = Vector2.ONE * SKELETON_SPRITE_SCALE
+		hit_flash_sprite.position = Vector2(0.0, SKELETON_SPRITE_OFFSET_Y)
 		_held_weapon.visible = false
 		_shield.visible = false
+		_setup_tip_glow()
 	else:
-		hit_flash_sprite.texture = FAIRY if kind == Kind.FAIRY else SKELETON
-		hit_flash_sprite.scale = Vector2.ONE * (4.0 if kind == Kind.FAIRY else 2.75)
-		_held_weapon.texture = (FAIRY_WEAPONS if kind == Kind.FAIRY else WORN_WEAPONS).pick_random()
+		hit_flash_sprite.texture = FAIRY
+		hit_flash_sprite.scale = Vector2.ONE * 4.0
+		_held_weapon.texture = FAIRY_WEAPONS.pick_random()
 		_using_club = _held_weapon.texture == FAIRY_WEAPONS[1]
-		_held_weapon.scale = Vector2.ONE * (3.5 if kind == Kind.FAIRY else 2.4)
-		_shield.texture = SHIELD
+		_held_weapon.scale = Vector2.ONE * 3.5
+		_shield.visible = false
 	enable_stomp($CollisionShape2D)
 
 
 func _physics_process(delta: float) -> void:
-	if kind == Kind.SHIELD and state == State.DEAD:
+	if _is_skeleton_sheet() and state == State.DEAD:
 		_death_time += delta * _time_rate()
-		_update_shield_pose()
-		if _death_time >= SHIELD_DEATH_DURATION:
+		_update_skeleton_pose()
+		if _death_time >= SKELETON_DEATH_DURATION:
 			var fx_parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
 			PIXEL_DEATH_VFX.spawn_from_sprite(hit_flash_sprite, fx_parent)
 			queue_free()
@@ -206,7 +224,7 @@ func _enter_guard(spawn_vfx: bool) -> void:
 			fx.facing = _facing
 			fx.global_position = global_position + Vector2(_facing * SHIELD_FACE_OFFSET.x, SHIELD_FACE_OFFSET.y)
 			fx_parent.add_child(fx)
-	_update_shield_pose()
+	_update_skeleton_pose()
 	queue_redraw()
 
 
@@ -232,14 +250,12 @@ func on_parried(parrier: Node2D) -> void:
 		return
 	parry_stagger_duration = 1.55 if kind == Kind.FAIRY else 1.25
 	super.on_parried(parrier)
-	if kind == Kind.SKELETON:
-		_drop_weapon()
-	elif kind == Kind.SHIELD:
-		_update_shield_pose()
+	if _is_skeleton_sheet():
+		_update_skeleton_pose()
 
 
 func die() -> void:
-	if kind != Kind.SHIELD:
+	if not _is_skeleton_sheet():
 		super.die()
 		return
 	if state == State.DEAD:
@@ -256,27 +272,31 @@ func die() -> void:
 	if events != null and events.has_signal("enemy_killed"):
 		events.emit_signal("enemy_killed", self, rage_reward)
 	died.emit()
-	_update_shield_pose()
+	_update_skeleton_pose()
 	queue_redraw()
 
 
-func _drop_weapon() -> void:
-	_held_weapon.hide()
-	var dropped := Sprite2D.new()
-	dropped.top_level = true
-	dropped.texture = _held_weapon.texture
-	dropped.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	dropped.scale = _held_weapon.scale
-	dropped.position = _held_weapon.global_position
-	add_child(dropped)
-	var tween := dropped.create_tween().set_parallel()
-	tween.tween_property(dropped, "position", dropped.position + Vector2(-_facing * 29, 33), 0.54)
-	tween.tween_property(dropped, "rotation", -_facing * TAU * 0.77, 0.54)
-	tween.tween_property(dropped, "modulate:a", 0.0, 0.25).set_delay(0.48)
-	tween.chain().tween_callback(dropped.queue_free)
+func _is_skeleton_sheet() -> bool:
+	return kind == Kind.SKELETON or kind == Kind.SHIELD
 
 
-func _set_shield_sheet(tex: Texture2D, count: int, frame_idx: int) -> void:
+func _skeleton_idle_tex() -> Texture2D:
+	return SWORD_IDLE if kind == Kind.SKELETON else SHIELD_IDLE
+
+
+func _skeleton_walk_tex() -> Texture2D:
+	return SWORD_WALK if kind == Kind.SKELETON else SHIELD_WALK
+
+
+func _skeleton_attack_tex() -> Texture2D:
+	return SWORD_ATTACK if kind == Kind.SKELETON else SHIELD_ATTACK
+
+
+func _skeleton_death_tex() -> Texture2D:
+	return SWORD_DEATH if kind == Kind.SKELETON else SHIELD_DEATH
+
+
+func _set_sprite_sheet(tex: Texture2D, count: int, frame_idx: int) -> void:
 	if hit_flash_sprite.texture != tex:
 		hit_flash_sprite.texture = tex
 	if hit_flash_sprite.hframes != count:
@@ -286,39 +306,96 @@ func _set_shield_sheet(tex: Texture2D, count: int, frame_idx: int) -> void:
 	hit_flash_sprite.frame = clampi(frame_idx, 0, count - 1)
 
 
-func _update_shield_pose() -> void:
+func _setup_tip_glow() -> void:
+	# 复刻 MEAC LightStar 双交叉光条与 BloomLight 柔光（纯白前摇闪光）。
+	_tip_glow = Node2D.new()
+	_tip_glow.name = "TipGlow"
+	_tip_glow.z_index = 4
+	_tip_glow.visible = false
+	add_child(_tip_glow)
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE])
+	var white_palette := GradientTexture2D.new()
+	white_palette.gradient = gradient
+	white_palette.width = 16
+	white_palette.height = 2
+	_tip_glow_material = ShaderMaterial.new()
+	_tip_glow_material.shader = TIP_GLOW_SHADER
+	_tip_glow_material.set_shader_parameter(&"color_palette", white_palette)
+	_tip_glow_material.set_shader_parameter(&"energy", 1.8)
+	var specs := [
+		[TIP_HALO_TEX, Vector2(42.0, 42.0), 0.48],
+		[TIP_POINT_TEX, Vector2(48.0, 8.0), 0.95],
+		[TIP_POINT_TEX, Vector2(8.0, 36.0), 0.85],
+	]
+	for spec in specs:
+		var tex: Texture2D = spec[0]
+		var dims: Vector2 = spec[1]
+		var alpha: float = spec[2]
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		sp.material = _tip_glow_material
+		sp.scale = dims / tex.get_size()
+		sp.modulate.a = alpha
+		_tip_glow.add_child(sp)
+
+
+func _update_tip_glow() -> void:
+	if _tip_glow == null:
+		return
+	var show := state == State.IDLE and phase == AttackPhase.WINDUP
+	_tip_glow.visible = show
+	if not show:
+		return
+	var tip_idx := clampi(hit_flash_sprite.frame, 0, SKELETON_ATTACK_TIP_OFFSETS.size() - 1)
+	var tip: Vector2 = SKELETON_ATTACK_TIP_OFFSETS[tip_idx]
+	_tip_glow.position = Vector2(_facing * tip.x, tip.y)
+	var progress := 1.0 - clampf(_phase_time / maxf(_windup_total, 0.01), 0.0, 1.0)
+	_tip_glow.scale = Vector2.ONE * (lerpf(0.55, 1.35, progress) * windup_glint_scale)
+	_tip_glow.rotation = -0.2 + progress * 0.45
+	_tip_glow_material.set_shader_parameter(&"energy", lerpf(1.4, 3.2, progress) * windup_glint_energy)
+
+
+func _update_skeleton_pose() -> void:
 	_held_weapon.visible = false
 	_shield.visible = false
-	hit_flash_sprite.position = Vector2(0.0, SHIELD_SPRITE_OFFSET_Y)
+	hit_flash_sprite.position = Vector2(0.0, SKELETON_SPRITE_OFFSET_Y)
 	hit_flash_sprite.rotation = 0.0
 	hit_flash_sprite.flip_h = _facing < 0.0
-	if state == State.DEAD:
-		var death_progress := clampf(_death_time / SHIELD_DEATH_DURATION, 0.0, 1.0)
-		_set_shield_sheet(SHIELD_DEATH, 4, mini(3, int(death_progress * 4.0)))
-		hit_flash_sprite.modulate.a = 1.0
-		return
 	hit_flash_sprite.modulate.a = 1.0
+	if state == State.DEAD:
+		var death_progress := clampf(_death_time / SKELETON_DEATH_DURATION, 0.0, 1.0)
+		_set_sprite_sheet(_skeleton_death_tex(), 4, mini(3, int(death_progress * 4.0)))
+		_update_tip_glow()
+		return
 	if state == State.STAGGERED:
-		var hit_frame := 2 if stagger_time_left > parry_stagger_duration - 0.15 else 3
-		_set_shield_sheet(SHIELD_HIT, 4, hit_frame)
-	elif _guard_flash > 0.0:
+		if kind == Kind.SHIELD:
+			var hit_frame := 2 if stagger_time_left > parry_stagger_duration - 0.15 else 3
+			_set_sprite_sheet(SHIELD_HIT, 4, hit_frame)
+		else:
+			_set_sprite_sheet(SWORD_IDLE, 4, 0)
+			hit_flash_sprite.rotation = _facing * 0.28
+	elif kind == Kind.SHIELD and _guard_flash > 0.0:
 		var guard_progress := 1.0 - clampf(_guard_flash / SHIELD_GUARD_DURATION, 0.0, 1.0)
-		_set_shield_sheet(SHIELD_GUARD, 4, mini(3, int(guard_progress * 4.0)))
+		_set_sprite_sheet(SHIELD_GUARD, 4, mini(3, int(guard_progress * 4.0)))
 	elif phase == AttackPhase.WINDUP:
 		var windup_progress := 1.0 - clampf(_phase_time / maxf(_windup_total, 0.01), 0.0, 1.0)
-		_set_shield_sheet(SHIELD_ATTACK, 8, mini(5, int(windup_progress * 6.0)))
+		_set_sprite_sheet(_skeleton_attack_tex(), 8, mini(5, int(windup_progress * 6.0)))
 	elif phase == AttackPhase.SWING:
 		var swing_progress := 1.0 - clampf(_phase_time / maxf(_swing_total, 0.01), 0.0, 1.0)
-		_set_shield_sheet(SHIELD_ATTACK, 8, 6 if swing_progress < 0.5 else 7)
+		_set_sprite_sheet(_skeleton_attack_tex(), 8, 6 if swing_progress < 0.5 else 7)
 	elif absf(velocity.x) > 10.0:
-		_set_shield_sheet(SHIELD_WALK, 4, int(_art_time * 8.0) % 4)
+		_set_sprite_sheet(_skeleton_walk_tex(), 4, int(_art_time * 8.0) % 4)
 	else:
-		_set_shield_sheet(SHIELD_IDLE, 4, int(_art_time * 6.0) % 4)
+		_set_sprite_sheet(_skeleton_idle_tex(), 4, int(_art_time * 6.0) % 4)
+	_update_tip_glow()
 
 
 func _update_pose() -> void:
-	if kind == Kind.SHIELD:
-		_update_shield_pose()
+	if _is_skeleton_sheet():
+		_update_skeleton_pose()
 		return
 	var center := hurtbox.position
 	var walking := absf(velocity.x) > 10.0
@@ -348,11 +425,6 @@ func _draw() -> void:
 	if state == State.DEAD:
 		return
 	var center := hurtbox.position
-	if kind == Kind.SHIELD and state == State.IDLE and phase == AttackPhase.WINDUP:
-		var glint := center + Vector2(-_facing * 14.0, -24.0)
-		var glint_color := _strike_color()
-		draw_line(glint + Vector2(-7.0, 0.0), glint + Vector2(7.0, 0.0), glint_color, 2.0, true)
-		draw_line(glint + Vector2(0.0, -7.0), glint + Vector2(0.0, 7.0), glint_color, 2.0, true)
 	if kind == Kind.FAIRY:
 		_draw_wings(center)
 		if _using_club and _held_weapon.visible:

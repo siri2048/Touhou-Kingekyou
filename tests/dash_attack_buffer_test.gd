@@ -53,18 +53,23 @@ func run() -> void:
 		"buffer is consumed once without an additional pre-swing delay")
 	check(not actor.is_dashing, "attack buffer never starts another dash")
 	attack.cancel_attack()
-	# 弹反后的反击也必须等冲刺结束。
+	# 弹反后的飞刀派生也必须等冲刺结束。
 	actor.is_dashing = true
 	actor.dash_timer = 0.08
-	actor.riposte_ready = true
+	attack.notify_parry_success()
 	attack._on_actions_flushed([&"attack"])
 	check(attack._dash_end_attack_queued, "hitstop-flushed attack also buffers")
 	attack.advance_combat(0.01)
-	check(actor.is_dashing and not attack.is_attacking and actor.riposte_ready, "riposte waits for the dash to end")
+	check(actor.is_dashing and attack.flying_knives == null and attack._parry_followup_left > 0.0,
+		"parry followup waits for the dash to end")
 	actor.is_dashing = false
 	attack.advance_combat(0.001)
-	check(attack.is_attacking and not actor.riposte_ready, "the buffered riposte starts after the dash")
-	check(starts == [1, 1], "each dash emits only the selected followup")
+	check(is_instance_valid(attack.flying_knives) and is_zero_approx(attack._parry_followup_left),
+		"the buffered parry followup launches FlyingKnives after the dash")
+	if is_instance_valid(attack.flying_knives):
+		attack.flying_knives.abort_attack()
+		attack.flying_knives = null
+	check(starts == [1, 3], "buffered parry followup emits flying knives step 3 after dash")
 	attack.cancel_attack()
 	actor.is_dashing = true
 	actor.dash_timer = 0.05
@@ -81,7 +86,8 @@ func run() -> void:
 	actor.dash_timer = 0.03
 	attack.knives_in_flight = true
 	attack.request_attack()
-	check(not attack._dash_end_attack_queued, "flying knives keep attack lock")
+	check(attack._dash_end_attack_queued, "flying knives do not block dash-end attack buffer")
+	attack.cancel_attack()
 	attack.knives_in_flight = false
 	attack.dash_end_attack_buffer_window = 0.0
 	attack.request_attack()

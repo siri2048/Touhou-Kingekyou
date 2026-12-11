@@ -102,7 +102,7 @@ func _run() -> void:
 		await physics_frame
 	_check(not actor.is_dead and enemy.state == EnemyBase.State.STAGGERED and enemy.lives_left == 1,
 		"timed parry staggers attacker without consuming a life")
-	_check(not enemy.weapon.active and actor.riposte_ready, "parry interrupts attack and grants a riposte")
+	_check(not enemy.weapon.active and actor.get_node("BasicAttack")._parry_followup_left > 0.0, "parry interrupts attack and grants parry followup")
 	_check(get_nodes_in_group(&"parry_effects").size() == 1, "successful parry creates its own flash")
 	_check(actor.parry_cooldown_left == 0.0, "real enemy parry immediately clears cooldown")
 	if DisplayServer.get_name() != "headless":
@@ -117,7 +117,7 @@ func _run() -> void:
 	await physics_frame
 	_key(KEY_J, false)
 	await _wait_for_result("敌人已击败")
-	_check(not actor.is_dead and not actor.riposte_ready, "special attack consumes buff and defeats the enemy")
+	_check(not actor.is_dead and is_zero_approx(actor.get_node("BasicAttack")._parry_followup_left), "parry followup consumes window and defeats the enemy")
 	await _restart()
 
 	await _wait_for_windup(0.068)

@@ -222,8 +222,8 @@ func _run() -> void:
 	check(player.hurtbox.is_parrying, "I opens Perfect Maid's parry window")
 	player.hurtbox.receive_hit(AttackData.new(), enemy, player.hurtbox.global_position)
 	player.hurtbox.receive_hit(AttackData.new(), enemy, player.hurtbox.global_position)
-	check(arts.energy == 15.0 and player.riposte_ready and player.parry_cooldown_left == 0.0,
-		"Perfect Maid grants the existing riposte and rewards one active parry window once")
+	check(arts.energy == 15.0 and player.get_node("BasicAttack")._parry_followup_left > 0.0 and player.parry_cooldown_left == 0.0,
+		"Perfect Maid grants the parry followup and rewards one active parry window once")
 
 	for leftover in get_nodes_in_group(&"enemies"):
 		leftover.queue_free()
