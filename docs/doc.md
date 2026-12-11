@@ -38,9 +38,10 @@ godot --headless --path . --editor --import
 godot --headless --path . --quit-after 60
 godot --headless --path . res://level/Level1/main.tscn --quit-after 60
 
-# 可独立运行的战斗及敌人回归。
+# 可独立运行的战斗、敌人及 Boss 回归。
 godot --headless --path . --script res://tests/combat_test.gd
 godot --headless --path . --script res://tests/ruins_test.gd
+godot --headless --path . --script res://tests/kisume_boss_test.gd
 ```
 
 改动流程时，从标题画面分别进入三关，确认选关映射。改动光照或像素特效时，用图形模式打开 [法线测试场景](../tests/normal-map-test.tscn) 或受影响的新关卡，并检查日志中的脚本和资源加载错误。
@@ -51,6 +52,6 @@ godot --headless --path . --script res://tests/ruins_test.gd
 
 - [工程配置、碰撞层和按键](const.md)
 - [玩家动作](player-action.md)与[战斗、技能和调参](combat.md)
-- [敌人设计](enemies.md)与[角色和地图尺寸](size-rule.md)
+- [敌人设计](enemies.md)、[Boss 琪斯美全解析](kisume-boss.md)与[角色和地图尺寸](size-rule.md)
 - [3D 转 2D 动画与法线贴图](3d-to-2d-pixel-pipeline.md)
 - [Game Jam 原始策划与早期快照](archive/game-jam-plan.md)和 [AI 对话记录](ai/conversation.md)

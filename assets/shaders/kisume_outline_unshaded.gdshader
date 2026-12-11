@@ -9,6 +9,12 @@ uniform bool use_8_way = true;
 uniform int hframes = 1;
 uniform int frame_index = 0;
 
+varying vec4 v_modulate;
+
+void vertex() {
+	v_modulate = COLOR;
+}
+
 bool in_frame(vec2 uv, float u_min, float u_max) {
 	return uv.x >= u_min && uv.x <= u_max && uv.y >= 0.0 && uv.y <= 1.0;
 }
@@ -61,7 +67,7 @@ void fragment() {
 			}
 		}
 		if (neighbor >= alpha_threshold) {
-			COLOR = vec4(outline_color.rgb, outline_color.a * COLOR.a);
+			COLOR = vec4(outline_color.rgb, outline_color.a * v_modulate.a);
 		} else {
 			COLOR = vec4(0.0);
 		}

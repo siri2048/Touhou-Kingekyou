@@ -90,6 +90,18 @@ func _check_follow_bounds(world: Node2D, camera: Camera2D, player: CharacterBody
 	juice.reset_feedback()
 	paused = false
 
+	# 等宽固定房间（如 640px 宽主场景与 Boss 房）应保留横向震屏，不被边界限位抵消。
+	right_wall.position.x = 0.0
+	player.position.x = 0.0
+	camera._process(0.0)
+	var fixed_center_x := _visible_playfield(world).get_center().x
+	juice.shake(5.8, 0.24, Vector2.RIGHT)
+	juice._tick_shake(0.012)
+	var shaken_center_x := _visible_playfield(world).get_center().x
+	check(absf(shaken_center_x - fixed_center_x) > 2.5,
+		"horizontal shake visibly shifts the view inside fixed-width arenas (delta=%.2f)" % (shaken_center_x - fixed_center_x))
+	juice.reset_feedback()
+
 	right_wall.position.x = -192.0
 	player.position.x = 100.0
 	camera._process(0.0)

@@ -3,6 +3,7 @@ extends EnemyBase
 enum Kind { SPIDER, WISP, BUBBLE }
 
 const SILK := preload("res://enemies/spider_silk.gd")
+const HAZARD_SCENE_PATH := "res://enemies/ruin_hazard.tscn"
 const SPIDER_SHEET := preload("res://assets/characters/ruins/spider.png")
 const WISP_TEXTURE := preload("res://assets/characters/floating-flame.png")
 const SPIRIT_COLOR := preload("res://assets/shaders/ruin_wisp.gdshader")
@@ -38,6 +39,7 @@ const SILK_TARGET_HEIGHT := 32.0
 @onready var _contact: Hitbox = $Contact
 
 static var _bubble_quad_texture: ImageTexture
+static var _cached_wisp_hitbox: Dictionary = {}
 
 var _origin := Vector2.ZERO
 var _drift_anchor := Vector2.ZERO
@@ -49,21 +51,139 @@ var _drift_phase := 0.0
 var _walk_direction := 1.0
 var _flame_light: PointLight2D
 var _bubble_overlay: Sprite2D
+var _wisp_template_captured := false
+var _wisp_sprite_base_pos := Vector2(0.0, -18.0)
+var _wisp_sprite_scale := Vector2(1.05, 1.05)
+var _wisp_hitbox_offset := Vector2(-1.0, 10.0)
+var _wisp_hitbox_rotation := 0.0
+var _wisp_hitbox_scale := Vector2.ONE
+var _wisp_hitbox_shape: Shape2D
+
+
+## 读取 ruin_hazard.tscn 中可视编辑节点 Contact/WispHitbox 的形状与相对 Sprite 焰心偏移，
+## 供鬼火怪物（Kind.WISP）与 Boss 螺旋鬼火（KisumeWispBullet）共同使用。
+static func get_wisp_hitbox_config(force_reload: bool = false) -> Dictionary:
+	if not force_reload and not _cached_wisp_hitbox.is_empty():
+		return {
+			"shape": (_cached_wisp_hitbox["shape"] as Shape2D).duplicate(),
+			"offset": _cached_wisp_hitbox["offset"],
+			"rotation": _cached_wisp_hitbox["rotation"],
+			"scale": _cached_wisp_hitbox["scale"],
+			"sprite_scale": _cached_wisp_hitbox["sprite_scale"],
+		}
+	var shape: Shape2D = null
+	var sprite_pos := Vector2.ZERO
+	var sprite_scale := Vector2.ONE
+	var contact_pos := Vector2.ZERO
+	var hitbox_pos := Vector2.ZERO
+	var hitbox_rot := 0.0
+	var hitbox_scale := Vector2.ONE
+	var packed := load(HAZARD_SCENE_PATH) as PackedScene
+	if packed != null:
+		var st := packed.get_state()
+		for i in range(st.get_node_count()):
+			var node_name := str(st.get_node_name(i))
+			var node_path := str(st.get_node_path(i))
+			if node_name == "Sprite":
+				for p in range(st.get_node_property_count(i)):
+					var pname := str(st.get_node_property_name(i, p))
+					if pname == "position":
+						sprite_pos = st.get_node_property_value(i, p)
+					elif pname == "scale":
+						sprite_scale = st.get_node_property_value(i, p)
+			elif node_name == "Contact":
+				for p in range(st.get_node_property_count(i)):
+					if str(st.get_node_property_name(i, p)) == "position":
+						contact_pos = st.get_node_property_value(i, p)
+			elif node_name == "WispHitbox" or node_path.ends_with("WispHitbox"):
+				for p in range(st.get_node_property_count(i)):
+					var pname := str(st.get_node_property_name(i, p))
+					if pname == "position":
+						hitbox_pos = st.get_node_property_value(i, p)
+					elif pname == "rotation":
+						hitbox_rot = float(st.get_node_property_value(i, p))
+					elif pname == "scale":
+						hitbox_scale = st.get_node_property_value(i, p)
+					elif pname == "shape":
+						var s: Variant = st.get_node_property_value(i, p)
+						if s is Shape2D:
+							shape = s
+	if shape == null:
+		var fallback := RectangleShape2D.new()
+		fallback.size = Vector2(12.0, 14.0)
+		shape = fallback
+	var offset := (contact_pos + hitbox_pos) - sprite_pos
+	_cached_wisp_hitbox = {
+		"shape": shape.duplicate(),
+		"offset": offset,
+		"rotation": hitbox_rot,
+		"scale": hitbox_scale,
+		"sprite_scale": sprite_scale,
+	}
+	return {
+		"shape": shape.duplicate(),
+		"offset": offset,
+		"rotation": hitbox_rot,
+		"scale": hitbox_scale,
+		"sprite_scale": sprite_scale,
+	}
+
+
+func _capture_wisp_template() -> void:
+	if _wisp_template_captured:
+		return
+	_wisp_template_captured = true
+	var sprite_node := get_node_or_null(^"Sprite") as Sprite2D
+	var contact_node := get_node_or_null(^"Contact") as Node2D
+	var wisp_hitbox := get_node_or_null(^"Contact/WispHitbox") as CollisionShape2D
+	if sprite_node != null and contact_node != null and wisp_hitbox != null and wisp_hitbox.shape != null:
+		_wisp_sprite_base_pos = sprite_node.position
+		_wisp_sprite_scale = sprite_node.scale
+		_wisp_hitbox_offset = (contact_node.position + wisp_hitbox.position) - sprite_node.position
+		_wisp_hitbox_rotation = wisp_hitbox.rotation
+		_wisp_hitbox_scale = wisp_hitbox.scale
+		_wisp_hitbox_shape = wisp_hitbox.shape.duplicate()
+	else:
+		var cfg := get_wisp_hitbox_config()
+		_wisp_sprite_base_pos = Vector2(0.0, -18.0)
+		_wisp_sprite_scale = cfg["sprite_scale"]
+		_wisp_hitbox_offset = cfg["offset"]
+		_wisp_hitbox_rotation = float(cfg["rotation"])
+		_wisp_hitbox_scale = cfg["scale"]
+		_wisp_hitbox_shape = cfg["shape"]
 
 
 func prepare_variant() -> void:
+	_capture_wisp_template()
+	var wisp_hitbox := get_node_or_null(^"Contact/WispHitbox") as CollisionShape2D
+	if wisp_hitbox != null:
+		wisp_hitbox.disabled = true
+		wisp_hitbox.visible = false
+	for area: CollisionShape2D in [$Body, $Hurtbox/CollisionShape2D, $Contact/CollisionShape2D]:
+		area.visible = true
+	if kind == Kind.WISP:
+		var wisp_shape: Shape2D = _wisp_hitbox_shape.duplicate()
+		for area: CollisionShape2D in [$Body, $Hurtbox/CollisionShape2D, $Contact/CollisionShape2D]:
+			area.shape = wisp_shape
+			area.rotation = _wisp_hitbox_rotation
+			area.scale = _wisp_hitbox_scale
+		var core_pos := _wisp_sprite_base_pos + _wisp_hitbox_offset
+		$Body.position = core_pos
+		$Hurtbox.position = core_pos
+		$Contact.position = core_pos
+		return
 	var size := Vector2(28, 20)
 	if kind == Kind.BUBBLE:
 		size = Vector2(42, 42)
-	elif kind == Kind.WISP:
-		size = Vector2(20, 25)
 	var rectangle := RectangleShape2D.new()
 	rectangle.size = size
 	for area: CollisionShape2D in [$Body, $Hurtbox/CollisionShape2D, $Contact/CollisionShape2D]:
 		area.shape = rectangle
-	$Body.position.y = -size.y * 0.5
-	$Hurtbox.position.y = $Body.position.y
-	$Contact.position.y = $Body.position.y
+		area.rotation = 0.0
+		area.scale = Vector2.ONE
+	$Body.position = Vector2(0.0, -size.y * 0.5)
+	$Hurtbox.position = $Body.position
+	$Contact.position = $Body.position
 
 
 func _ready() -> void:
@@ -73,7 +193,7 @@ func _ready() -> void:
 	_origin = global_position
 	_drift_anchor = _origin + Vector2(0, -42 if kind == Kind.BUBBLE else -76)
 	_drift_phase = randf() * TAU
-	_sprite.position = $Body.position
+	_sprite.position = _wisp_sprite_base_pos if kind == Kind.WISP else $Body.position
 	if kind == Kind.SPIDER:
 		_sprite.texture = SPIDER_SHEET
 		_sprite.hframes = 1
@@ -95,7 +215,7 @@ func _ready() -> void:
 		_sprite.vframes = 1
 		_sprite.frame = 0
 		_sprite.region_enabled = false
-		_sprite.scale = Vector2.ONE * (1.05 if kind == Kind.WISP else 1.15)
+		_sprite.scale = _wisp_sprite_scale if kind == Kind.WISP else Vector2.ONE * 1.15
 		var flame_mat := ShaderMaterial.new()
 		flame_mat.shader = FLAME_SHADER
 		flame_mat.set_shader_parameter("use_dark_cyan", true)
@@ -272,12 +392,17 @@ func _update_drift(delta: float) -> void:
 	)
 	var goal := _drift_anchor + shift * wander_radius + repulsion * (36.0 if is_bubble else 72.0)
 	velocity = (goal - global_position).limit_length(max_speed)
-	_sprite.position.y = $Body.position.y + sin(_age * 8.0) * 1.5
+	if is_bubble:
+		_sprite.position.y = $Body.position.y + sin(_age * 8.0) * 1.5
+		if _flame_light != null:
+			_flame_light.position = _sprite.position
+		if _bubble_overlay != null:
+			_bubble_overlay.position = _sprite.position
+	else:
+		_sprite.position = _wisp_sprite_base_pos + Vector2(0.0, sin(_age * 8.0) * 1.5)
+		if _flame_light != null:
+			_flame_light.position = _sprite.position + _wisp_hitbox_offset
 	_sprite.frame = int(floor(_age * flame_fps)) % 8
-	if _flame_light != null:
-		_flame_light.position = _sprite.position
-	if _bubble_overlay != null:
-		_bubble_overlay.position = _sprite.position
 	if not is_bubble:
 		_sprite.modulate.a = minf(1.0, (wisp_lifetime - _age) / 0.4)
 		if _flame_light != null:
@@ -326,7 +451,10 @@ func _setup_bubble_overlay() -> void:
 func take_damage(data: AttackData, attacker: Node2D) -> void:
 	if state == State.DEAD or kind == Kind.WISP or data.damage <= 0:
 		return
-	if kind == Kind.BUBBLE and is_instance_valid(attacker) and attacker.has_method(&"apply_enemy_impulse"):
+	if kind == Kind.BUBBLE and is_instance_valid(attacker) \
+			and attacker.has_method(&"apply_enemy_impulse") \
+			and hurtbox != null and hurtbox.last_hit_source != null \
+			and hurtbox.last_hit_source.is_basic_slash:
 		var direction := hurtbox.impact_direction
 		if direction.is_zero_approx():
 			direction = attacker.global_position.direction_to(global_position)

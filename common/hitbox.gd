@@ -20,6 +20,8 @@ var use_owner_origin := true
 ## 部分法术可穿过地形，且不参与近战互杀仲裁。
 var blocked_by_terrain := true
 var allows_melee_trade := true
+## 仅两段普攻与上下劈为 true，用于触发鬼火泡反冲等近战挥砍派生。
+var is_basic_slash := false
 var _hit_targets: Array[Node] = []
 var _melee_body: CollisionShape2D
 

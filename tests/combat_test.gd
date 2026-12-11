@@ -485,6 +485,7 @@ func _test_dash_juice() -> void:
 
 	# 震屏应严格沿一个轴往返，而非同时沿两个轴抖动。
 	var camera := world.get_node("Camera2D") as Camera2D
+	juice.reset_feedback()
 	camera.offset = Vector2.ZERO
 	juice.shake(3.0, 0.2, Vector2.RIGHT)
 	await create_timer(0.03, true, false, true).timeout
@@ -492,6 +493,29 @@ func _test_dash_juice() -> void:
 		"a directional shake only moves along its axis")
 	await create_timer(0.25, true, false, true).timeout
 	check(camera.offset == Vector2.ZERO, "a directional shake restores the camera")
+
+	# 多个震屏源应独立衰减并叠加位移，且同 key 持续源不会重复堆叠。
+	juice.reset_feedback()
+	camera.offset = Vector2.ZERO
+	juice.shake(4.0, 0.24, Vector2.RIGHT)
+	juice.shake(3.0, 0.08, Vector2.UP)
+	check(juice.active_shake_count() == 2, "two simultaneous shakes register as 2 independent sources")
+	juice._tick_shake(0.012)
+	check(camera.offset.x > 0.5 and camera.offset.y < -0.5,
+		"concurrent orthogonal shakes stack on both X and Y axes (offset=%s)" % str(camera.offset))
+	juice._tick_shake(0.08)
+	check(juice.active_shake_count() == 1 and absf(camera.offset.y) < 0.001 and absf(camera.offset.x) > 0.01,
+		"shorter shake source expires independently while longer source continues")
+	juice.reset_feedback()
+	juice.shake(1.0, 0.12, Vector2.ZERO, &"test_rumble")
+	juice.shake(1.0, 0.12, Vector2.ZERO, &"test_rumble")
+	check(juice.active_shake_count() == 1, "keyed continuous shake updates in place without duplicating")
+	juice.shake(5.0, 0.20, Vector2.LEFT)
+	check(juice.active_shake_count() == 2 and juice.shake_axis() == Vector2.LEFT,
+		"one-shot impact shake stacks cleanly on top of keyed continuous rumble")
+	juice.reset_feedback()
+	check(juice.active_shake_count() == 0 and camera.offset == Vector2.ZERO,
+		"reset_feedback clears all stacked shake sources and restores camera")
 	juice.hitstop_enabled = false
 	juice.screen_shake_enabled = false
 

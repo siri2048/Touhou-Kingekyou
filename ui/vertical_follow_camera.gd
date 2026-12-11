@@ -134,7 +134,7 @@ func _snap_follow_y() -> void:
 
 
 func _update_follow_view(delta: float = 0.0) -> void:
-	if not is_instance_valid(follow_target):
+	if not is_inside_tree() or not is_instance_valid(follow_target):
 		return
 	var target := follow_target.global_position
 	var viewport_rect := get_viewport_rect()
@@ -156,10 +156,14 @@ func _update_follow_view(delta: float = 0.0) -> void:
 		_advance_follow_y(target.y, viewport_rect.size.y, delta)
 	var half_width := playfield_rect.size.x / (2.0 * zoom.x)
 	var center := Vector2(roundf(target.x), roundf(_follow_y))
-	# Camera2D 会在限位后叠加 offset，因此用加上震屏的坐标来限位。
 	var min_x := left + half_width
 	var max_x := maxf(min_x, right - half_width)
-	center.x = clampf(center.x + offset.x, min_x, max_x) - offset.x
+	if max_x - min_x > 1.0:
+		# 宽房间内用加上震屏的坐标限位，避免向外震屏越过空气墙。
+		center.x = clampf(center.x + offset.x, min_x, max_x) - offset.x
+	else:
+		# 与视野等宽或更窄的固定房间（如主场景与 Boss 房）居中锁定基准位置，避免抵消横向震屏。
+		center.x = min_x
 	global_position = center + (viewport_rect.get_center() - playfield_rect.get_center()) / zoom
 	force_update_scroll()
 

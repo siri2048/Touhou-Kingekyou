@@ -7,6 +7,7 @@ extends Node2D
 enum RockState { ERUPTING, REFLECTED }
 
 const AFTERIMAGE := preload("res://common/afterimage.gd")
+const PIXEL_DEATH_VFX := preload("res://enemies/sprite_pixel_death_vfx.gd")
 const OUTLINE_SHADER := preload("res://assets/shaders/kisume_outline_unshaded.gdshader")
 const ROCK_MAIN_COLOR := Color("#2a3642")
 const ROCK_DARK_COLOR := Color("#1a222b")
@@ -20,6 +21,7 @@ static var _rock_texture: ImageTexture
 @export_range(0.3, 3.0, 0.1, "suffix:s") var max_reflected_lifetime: float = 1.6
 @export_range(1, 30, 1) var damage_to_player: int = 10
 @export_range(1, 30, 1) var reflected_damage: int = 5
+@export var erupt_outline_color: Color = Color(1.15, 0.86, 0.22, 1.0)
 @export var reflected_color: Color = Color(0.28, 0.80, 1.0, 1.0)
 @export_range(0.0, 1.0, 0.05) var reflected_afterimage_opacity: float = 0.7
 @export_range(0.005, 0.1, 0.002, "suffix:s") var afterimage_interval: float = 0.018
@@ -41,7 +43,9 @@ var _parrier: Node2D
 var _hitbox := Hitbox.new()
 var _sprite: Sprite2D
 var _outline: Sprite2D
+var _outline_material: ShaderMaterial
 var _dust: CPUParticles2D
+var _cleaned_up: bool = false
 
 
 func _ready() -> void:
@@ -91,6 +95,8 @@ func _tick_reflected(elapsed: float) -> void:
 			_impact_boss(boss_aim)
 			return
 	else:
+		if not is_instance_valid(source_boss):
+			source_boss = null
 		global_position += _fly_dir * (reflected_speed * elapsed)
 		_sprite.rotation += _spin_speed * 2.0 * elapsed
 		_step_afterimages(elapsed)
@@ -103,15 +109,18 @@ func on_parried(parrier: Node2D) -> void:
 	if rock_state != RockState.ERUPTING:
 		return
 	rock_state = RockState.REFLECTED
-	_parrier = parrier
+	_parrier = parrier if is_instance_valid(parrier) else null
 	_age = 0.0
 	_afterimage_clock = 0.0
 	_hitbox.deactivate()
 	if _outline != null:
 		_outline.visible = true
+	if _outline_material != null:
+		_outline_material.set_shader_parameter(&"outline_color", Color(reflected_color.r, reflected_color.g, reflected_color.b, 1.0))
 	if is_instance_valid(source_boss):
 		_fly_dir = (_boss_aim_position() - global_position).normalized()
 	else:
+		source_boss = null
 		_fly_dir = Vector2(0.0, -1.0)
 	_spawn_afterimage()
 
@@ -125,6 +134,7 @@ func _impact_boss(impact_pos: Vector2) -> void:
 			data.knockback = Vector2.ZERO
 			data.is_parryable = false
 			data.is_clashable = false
+			data.set_meta(&"damage_source", &"kisume_debris")
 			var attacker: Node2D = _parrier if is_instance_valid(_parrier) else self
 			boss_hurtbox.receive_hit(data, attacker, impact_pos, _fly_dir)
 	var juice := get_node_or_null("/root/Juice")
@@ -139,7 +149,15 @@ func _on_hit_confirmed(_data: AttackData, _target: Node2D, _hit_pos: Vector2) ->
 
 
 func _cleanup() -> void:
+	if _cleaned_up:
+		return
+	_cleaned_up = true
 	_hitbox.deactivate()
+	var parent := get_parent()
+	if parent != null and is_instance_valid(_sprite):
+		var vfx := PIXEL_DEATH_VFX.spawn_from_sprite(_sprite, parent)
+		if is_instance_valid(vfx):
+			vfx.global_position = _sprite.global_position
 	queue_free()
 
 
@@ -165,15 +183,16 @@ func _setup_sprite_and_outline() -> void:
 	_outline.texture = tex
 	_outline.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_outline.show_behind_parent = true
-	_outline.visible = false
+	_outline.visible = true
 	var mat := ShaderMaterial.new()
 	mat.shader = OUTLINE_SHADER
-	mat.set_shader_parameter(&"outline_color", Color(reflected_color.r, reflected_color.g, reflected_color.b, 1.0))
+	mat.set_shader_parameter(&"outline_color", erupt_outline_color)
 	mat.set_shader_parameter(&"outline_width", 1.0)
 	mat.set_shader_parameter(&"use_8_way", true)
 	mat.set_shader_parameter(&"hframes", 1)
 	mat.set_shader_parameter(&"frame_index", 0)
 	_outline.material = mat
+	_outline_material = mat
 	_sprite.add_child(_outline)
 
 

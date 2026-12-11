@@ -14,6 +14,7 @@ var is_invincible: bool = false
 var trade_weapon: Area2D
 var accepts_hit: Callable
 var impact_direction := Vector2.ZERO
+var last_hit_source: Hitbox
 
 
 func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2, direction := Vector2.ZERO,
@@ -25,6 +26,7 @@ func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2, direction
 			source.attack_blocked.emit(self, hit_pos)
 		return false
 	impact_direction = direction
+	last_hit_source = source
 	if is_parrying and data.is_parryable:
 		# 成功不消耗弹反窗口，余下有效时间内仍可接住其他攻击。
 		parried.emit(data, attacker, hit_pos)

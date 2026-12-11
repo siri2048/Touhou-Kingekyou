@@ -90,7 +90,11 @@ func _spawn_next_rock() -> void:
 	var rock := Node2D.new()
 	rock.set_script(ROCK_SCRIPT)
 	rock.direction = signf(direction)
-	rock.source_boss = source_boss
+	if is_instance_valid(source_boss):
+		rock.source_boss = source_boss
+	else:
+		source_boss = null
+		rock.source_boss = null
 	rock.reflected_damage = reflected_damage
 	rock.hop_speed = base_hop_speed + sin(float(_step_index) * 0.85) * 28.0
 	var world_pos := Vector2(_current_x, _last_floor_y)
