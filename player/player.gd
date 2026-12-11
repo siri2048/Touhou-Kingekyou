@@ -883,8 +883,8 @@ func _finish_walk_stride() -> bool:
 	var position := animation_player.current_animation_position
 	if _walk_settle_window == Vector2.ZERO:
 		var step := animation_player.get_animation(&"walk").step
-		# Both strides already have frames that bring the feet back under the body.
-		for frames in [Vector2i(6, 16), Vector2i(21, 31)]:
+		# Each window ends just after the feet come together in the walk loop.
+		for frames in [Vector2i(0, 10), Vector2i(16, 27)]:
 			var window := Vector2(frames) * step
 			if position >= window.x and position < window.y:
 				_walk_settle_window = window

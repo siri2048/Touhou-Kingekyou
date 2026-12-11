@@ -58,14 +58,14 @@ func _run() -> void:
 
 	var expected_anims := {
 		&"idle": {"frames": 1, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
-		&"run": {"frames": 20, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
-		&"walk": {"frames": 32, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
+		&"run": {"frames": 28, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
+		&"walk": {"frames": 33, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
 		&"idle_to_run": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 25.0},
 		&"run_to_idle": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 25.0},
 		&"jump_start": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
-		&"jump_rise": {"frames": 8, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
+		&"jump_rise": {"frames": 30, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
 		&"jump_apex": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
-		&"jump_fall": {"frames": 8, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
+		&"jump_fall": {"frames": 60, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
 		&"jump_land": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"attack_1": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 22.86},
 		&"attack_1_windup": {"frames": 3, "loop": Animation.LOOP_NONE, "fps": 60.0},
@@ -94,10 +94,10 @@ func _run() -> void:
 		anim_player.seek(0.0, true)
 		var run_canvas := sprite.texture as CanvasTexture
 		check(run_canvas != null and run_canvas.diffuse_texture != null
-			and run_canvas.diffuse_texture.resource_path.ends_with("/sakuya_gemini_run.png"),
-			"run uses the Gemini diffuse atlas")
+			and run_canvas.diffuse_texture.resource_path.ends_with("/sakuya_run_loop.png"),
+			"run uses the supplied running loop")
 		check(run_canvas != null and run_canvas.normal_texture == null,
-			"Gemini run does not use a normal atlas from another animation")
+			"Run uses a diffuse-only atlas")
 		var rect0 := sprite.region_rect
 		var off0 := sprite.offset
 		anim_player.seek(run_anim.step * 3.0, true)
@@ -105,6 +105,11 @@ func _run() -> void:
 		var off3 := sprite.offset
 		check(rect0 != rect3 or off0 != off3, "run animation advances region_rect/offset across frames")
 
+		var movement_atlases := {
+			&"walk": "sakuya_walk_loop.png",
+			&"jump_rise": "sakuya_flight_loop.png",
+			&"jump_fall": "sakuya_freefall_loop.png",
+		}
 		for clip in [
 			&"walk", &"idle_to_run", &"run_to_idle",
 			&"jump_start", &"jump_rise", &"jump_apex", &"jump_fall", &"jump_land",
@@ -113,10 +118,11 @@ func _run() -> void:
 			anim_player.play(clip)
 			anim_player.seek(0.0, true)
 			var clip_canvas := sprite.texture as CanvasTexture
+			var atlas_name: String = movement_atlases.get(clip, "sakuya_gemini_%s.png" % clip)
 			check(clip_canvas != null and clip_canvas.diffuse_texture != null
-				and clip_canvas.diffuse_texture.resource_path.ends_with("/sakuya_gemini_%s.png" % clip)
+				and clip_canvas.diffuse_texture.resource_path.ends_with("/" + atlas_name)
 				and clip_canvas.normal_texture == null,
-				"%s uses its Gemini diffuse atlas" % clip)
+				"%s uses its diffuse atlas %s" % [clip, atlas_name])
 
 		anim_player.play(&"idle")
 		anim_player.seek(0.0, true)
@@ -191,12 +197,12 @@ func _run() -> void:
 			"Slow steady speed switches to 'walk' and scales speed_scale proportionally (anim=%s, scale=%.3f)" % [anim_player.current_animation, anim_player.speed_scale])
 
 		var walk_anim := anim_player.get_animation(&"walk")
-		anim_player.seek(walk_anim.step * 8.1, true)
+		anim_player.seek(walk_anim.step * 5.1, true)
 		Input.action_release("move_right")
 		player.speed = orig_speed
 		var saw_feet_close := false
-		var closing_pose: Rect2 = walk_anim.track_get_key_value(2, 14)
-		var closed_pose: Rect2 = walk_anim.track_get_key_value(2, 15)
+		var closing_pose: Rect2 = walk_anim.track_get_key_value(2, 8)
+		var closed_pose: Rect2 = walk_anim.track_get_key_value(2, 9)
 		for _i in range(25):
 			await physics_frame
 			if anim_player.current_animation == &"walk" and sprite.region_rect in [closing_pose, closed_pose]:
