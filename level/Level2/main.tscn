@@ -32,19 +32,25 @@ distance = -320.0
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ceiling"]
 size = Vector2(640, 32)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_level_exit"]
+size = Vector2(56, 36)
+
 [sub_resource type="CanvasTexture" id="CanvasTexture_main_props"]
 diffuse_texture = ExtResource("12_dungeon_diff")
 normal_texture = ExtResource("13_dungeon_norm")
 texture_filter = 1
 
-[node name="World" type="Node2D" unique_id=329961337]
+[node name="World" type="Node2D" unique_id=329961337 node_paths=PackedStringArray("level_exit")]
 script = ExtResource("7_world")
 opponent_scene = ExtResource("3_melee")
-enemy_count = 8
+enemy_count = 0
 enemy_lives = 10
 player_lives = 10
 hide_victory_ui = true
 kedama_enabled = true
+kedama_counts = PackedInt32Array(0, 0, 0, 0)
+restore_debug_spawns = false
+level_exit = NodePath("Props/WoodenDoorBottom/LevelExit")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=165963641 node_paths=PackedStringArray("follow_target")]
 script = ExtResource("10_vertical_camera")
@@ -248,6 +254,15 @@ centered = false
 offset = Vector2(-31, -87)
 region_enabled = true
 region_rect = Rect2(257, 372, 62, 87)
+
+[node name="LevelExit" type="Area2D" parent="Props/WoodenDoorBottom"]
+position = Vector2(0, -24)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WoodenDoorBottom/LevelExit"]
+shape = SubResource("RectangleShape2D_level_exit")
 
 [node name="LargeCrateBottom" type="Sprite2D" parent="Props" unique_id=808616900]
 texture_filter = 1

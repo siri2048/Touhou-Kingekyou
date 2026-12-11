@@ -8,11 +8,11 @@
 
 | 选关名称 | 场景 | 关卡配置 |
 | --- | --- | --- |
-| 间歇泉竖井 | [Level1/main.tscn](../level/Level1/main.tscn) | 有独立的地图配置和预摆古剑。[关卡脚本](../level/Level1/world.gd)继承共享世界逻辑，将 `Enemies` 下的预摆敌人计入剩余敌人数。 |
-| 地底风穴 | [Level2/main.tscn](../level/Level2/main.tscn) | 直接挂载共享世界脚本，按场景配置生成敌人。 |
-| 灼热地狱 | [Level3/main.tscn](../level/Level3/main.tscn) | 直接挂载共享世界脚本，当前地图与刷怪配置与第 2 关相同，各自保有可编辑的场景和 TileSet。 |
+| 间歇泉竖井 | [Level1/main.tscn](../level/Level1/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
+| 地底风穴 | [Level2/main.tscn](../level/Level2/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
+| 灼热地狱 | [Level3/main.tscn](../level/Level3/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
 
-[ui/world.gd](../ui/world.gd) 负责刷怪、玩家生命初始化和胜负处理。[ui/main.tscn](../ui/main.tscn) 是战斗调试场景，也是 `tests/practice_room.tscn` 和 `tests/duel_room.tscn` 的底场景。开启 `kedama_enabled` 的场景可按 **F3** 打开刷怪调试面板。
+[ui/world.gd](../ui/world.gd) 负责三个关卡的刷怪、玩家生命初始化和结算。走到关底门会完成关卡，在关卡内按 **Esc** 可返回选关。[ui/main.tscn](../ui/main.tscn) 是战斗调试场景，也是 `tests/practice_room.tscn` 和 `tests/duel_room.tscn` 的底场景。开启 `kedama_enabled` 的场景可按 **F3** 打开刷怪调试面板。
 
 ## 按任务查找文件
 

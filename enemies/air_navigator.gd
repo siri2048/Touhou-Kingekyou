@@ -5,7 +5,7 @@ const CELL_SIZE := 8.0
 const CELL_OFFSET := Vector2(0.0, -0.5)
 const NEIGHBORS := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
-const MAX_EXPANSIONS := 9000
+const MIN_EXPANSION_LIMIT := 9000
 const SEARCH_MARGIN := 560.0
 const RETRY_TIME := 0.8
 const REPATH_TIME := 0.6
@@ -29,6 +29,7 @@ var _open := Frontier.new()
 var _path: Array[Vector2] = []
 var _path_index := 0
 var _expanded := 0
+var _expansion_limit := MIN_EXPANSION_LIMIT
 var _retry_left := 0.0
 var _searching := false
 
@@ -63,6 +64,8 @@ func detour_to(goal: Vector2, goal_contact: Vector2, delta: float) -> Variant:
 		if point != null and (_retry_left > 0.0 or _goal.distance_to(goal) < TARGET_MOVED):
 			return point
 		clear()
+	if _searching and _goal.distance_to(goal) >= TARGET_MOVED:
+		_finish_search()
 	if not _searching and (_retry_left <= 0.0 or _goal.distance_to(goal) >= TARGET_MOVED):
 		_begin(start, goal, goal_contact)
 	if _searching:
@@ -90,6 +93,10 @@ func _begin(start: Vector2, goal: Vector2, goal_contact: Vector2) -> void:
 	_goal = goal
 	_goal_contact = goal_contact
 	_bounds = Rect2(start, Vector2.ZERO).expand(goal).grow(SEARCH_MARGIN)
+	# 按起终点距离扩大总搜索预算，跨层绕路仍沿用每帧上限。
+	var travel_cells := ceili(start.distance_to(goal) / CELL_SIZE)
+	var detour_cells := ceili(SEARCH_MARGIN * 2.0 / CELL_SIZE)
+	_expansion_limit = maxi(MIN_EXPANSION_LIMIT, travel_cells * detour_cells)
 	_expanded = 0
 	_searching = true
 	var nearest := Vector2i(((start - CELL_OFFSET) / CELL_SIZE).round())
@@ -110,7 +117,7 @@ func _begin(start: Vector2, goal: Vector2, goal_contact: Vector2) -> void:
 func _advance() -> void:
 	var started := Time.get_ticks_usec()
 	for _iteration in range(96):
-		if _open.is_empty() or _expanded >= MAX_EXPANSIONS:
+		if _open.is_empty() or _expanded >= _expansion_limit:
 			_finish_search()
 			_retry_left = RETRY_TIME
 			return

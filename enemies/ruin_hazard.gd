@@ -8,10 +8,20 @@ const WISP_TEXTURE := preload("res://assets/characters/floating-flame.png")
 const SPIRIT_COLOR := preload("res://assets/shaders/ruin_wisp.gdshader")
 const FLAME_SHADER := preload("res://assets/shaders/ruin_flame.gdshader")
 const BUBBLE_SHADER := preload("res://assets/shaders/ruin_bubble.gdshader")
+const SPIDER_MOUTH := Vector2(0, -11)
+const SPIDER_PATROL_RANGE := 62.0
+const SPIDER_CHASE_RANGE := 116.0
+const SPIDER_NOTICE_DISTANCE := 184.0
+const SPIDER_CHASE_HEIGHT := 28.0
+const SPIDER_STANDOFF := 42.0
+const SILK_WINDUP := 0.28
+const SILK_RETRY_INTERVAL := 0.2
+const SILK_TARGET_HEIGHT := 32.0
 
 @export var kind: Kind = Kind.SPIDER
 @export_range(0.5, 60.0, 0.5) var wisp_lifetime := 8.0
 @export_range(0.5, 10.0, 0.1) var silk_interval := 3.0
+@export_range(SPIDER_NOTICE_DISTANCE, 512.0, 1.0) var spider_disengage_distance := 224.0
 @export_range(1.0, 30.0, 0.5) var flame_fps := 10.0
 @export_range(1.0, 10.0, 0.1) var flame_bloom_boost := 4.8
 @export var wisp_light_color := Color(0.12, 0.52, 0.64, 1.0)
@@ -33,6 +43,8 @@ var _origin := Vector2.ZERO
 var _drift_anchor := Vector2.ZERO
 var _age := 0.0
 var _silk_left := 0.8
+var _silk_windup_left := 0.0
+var _spider_engaged := false
 var _drift_phase := 0.0
 var _walk_direction := 1.0
 var _flame_light: PointLight2D
@@ -73,6 +85,10 @@ func _ready() -> void:
 		_sprite.material = material
 		_sprite.region_enabled = true
 		_sprite.region_rect = Rect2(0, 12, 12, 8)
+		var bloom_control := BloomControl.new()
+		bloom_control.name = "BloomControl"
+		bloom_control.bloom_enabled = false
+		_sprite.add_child(bloom_control)
 	else:
 		_sprite.texture = WISP_TEXTURE
 		_sprite.hframes = 8
@@ -135,47 +151,106 @@ func _physics_process(delta: float) -> void:
 		_update_drift(elapsed)
 	_move_at_time_rate(rate)
 	record_stomp_motion()
+	if kind == Kind.SPIDER:
+		queue_redraw()
 
 
 func _update_spider(delta: float) -> void:
+	_silk_left = maxf(0.0, _silk_left - delta)
+	velocity.x = 0.0
 	if not is_on_floor():
+		_silk_windup_left = 0.0
 		velocity.y += get_gravity().y * delta
-	if is_on_wall():
-		_walk_direction = signf(get_wall_normal().x)
-	elif _should_turn_at_edge():
+	elif _silk_windup_left > 0.0:
+		_silk_windup_left = maxf(0.0, _silk_windup_left - delta)
+		if _silk_windup_left == 0.0:
+			_silk_left = silk_interval if _cast_silk() else SILK_RETRY_INTERVAL
+	else:
+		_update_spider_intent()
+	_sprite.region_rect.position.x = (int(_age * 9.0) % 3) * 13 if velocity.x != 0.0 else 0.0
+
+
+func _update_spider_intent() -> void:
+	var player := target_player as CharacterBody2D
+	var distance_limit := spider_disengage_distance if _spider_engaged else SPIDER_NOTICE_DISTANCE
+	_spider_engaged = is_instance_valid(player) and not player.is_dead \
+		and global_position.distance_squared_to(player.global_position) <= distance_limit * distance_limit
+	if _spider_engaged:
+		var offset := player.global_position - global_position
+		if _silk_left == 0.0 and _try_silk_windup(player, offset):
+			return
+		if absf(offset.y) <= SPIDER_CHASE_HEIGHT and _spider_sees(player.global_position):
+			var direction := signf(offset.x)
+			if direction != 0.0:
+				_sprite.flip_h = direction < 0.0
+			if absf(offset.x) > SPIDER_STANDOFF and _can_spider_walk(direction, SPIDER_CHASE_RANGE):
+				velocity.x = direction * 68.0
+			return
+
+	if not _can_spider_walk(_walk_direction, SPIDER_PATROL_RANGE):
+		if not _can_spider_walk(-_walk_direction, SPIDER_PATROL_RANGE):
+			return
 		_walk_direction *= -1.0
-	velocity.x = _walk_direction * 38.0 if is_on_floor() else 0.0
+	velocity.x = _walk_direction * 38.0
 	_sprite.flip_h = _walk_direction < 0.0
-	_sprite.region_rect.position.x = (int(_age * 9.0) % 3) * 13
-	_silk_left -= delta
-	if _silk_left <= 0.0:
-		_silk_left = silk_interval
-		_cast_silk()
 
 
-func _should_turn_at_edge() -> bool:
-	if (global_position.x - _origin.x) * _walk_direction > 62.0:
-		return true
-	var foot := global_position + Vector2(_walk_direction * 18.0, 0)
+func _can_spider_walk(direction: float, max_distance: float) -> bool:
+	if (global_position.x - _origin.x) * direction >= max_distance:
+		return false
+	if is_on_wall() and get_wall_normal().x * direction < -0.5:
+		return false
+	var foot := global_position + Vector2(direction * 18.0, 0)
 	var ray := PhysicsRayQueryParameters2D.create(foot - Vector2(0, 3), foot + Vector2(0, 12), 1)
-	return is_on_floor() and get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+	return not get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 
-func _cast_silk() -> void:
+func _spider_sees(player_position: Vector2) -> bool:
+	var ray := PhysicsRayQueryParameters2D.create(global_position + SPIDER_MOUTH,
+		player_position + SPIDER_MOUTH, 1)
+	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _try_silk_windup(player: CharacterBody2D, offset: Vector2) -> bool:
+	var aim_x := offset.x
+	if absf(offset.y) > SILK_TARGET_HEIGHT:
+		# A falling target must be close to the silk when its extension finishes.
+		var lead := SILK_WINDUP + SILK.EXTEND_TIME
+		var predicted_y := offset.y + player.velocity.y * lead
+		if offset.y > 0.0 or player.velocity.y <= 0.0 or absf(predicted_y) > SILK_TARGET_HEIGHT:
+			return false
+		aim_x += player.velocity.x * lead
+	if is_zero_approx(aim_x):
+		return false
+	var direction := signf(aim_x)
+	if absf(aim_x) >= absf(_find_silk_end(direction)):
+		_silk_left = SILK_RETRY_INTERVAL
+		return false
+	_sprite.flip_h = direction < 0.0
+	_silk_windup_left = SILK_WINDUP
+	return true
+
+
+func _find_silk_end(direction: float) -> float:
+	var mouth := global_position + SPIDER_MOUTH
+	var ray := PhysicsRayQueryParameters2D.create(mouth, mouth + Vector2(direction * 640, 0), 1)
+	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
+	return 0.0 if hit.is_empty() else hit.position.x - mouth.x
+
+
+func _cast_silk() -> bool:
 	if not is_instance_valid(target_player) or target_player.is_dead:
-		return
-	var mouth := global_position + Vector2(0, -11)
-	var space := get_world_2d().direct_space_state
-	var left := space.intersect_ray(PhysicsRayQueryParameters2D.create(mouth, mouth + Vector2(-640, 0), 1))
-	var right := space.intersect_ray(PhysicsRayQueryParameters2D.create(mouth, mouth + Vector2(640, 0), 1))
-	if left.is_empty() or right.is_empty():
-		return
+		return false
+	var end_x := _find_silk_end(-1.0 if _sprite.flip_h else 1.0)
+	if is_zero_approx(end_x):
+		return false
 	var silk := SILK.new()
 	silk.top_level = true
-	silk.position = mouth
-	silk.span = Vector2(left.position.x, right.position.x) - Vector2.ONE * mouth.x
+	silk.position = global_position + SPIDER_MOUTH
+	silk.end_x = end_x
 	silk.player = target_player
 	add_child(silk)
+	return true
 
 
 func _update_drift(delta: float) -> void:
@@ -273,3 +348,18 @@ func die() -> void:
 
 func _on_contact_hit(_data: AttackData, _victim: Node2D, _point: Vector2) -> void:
 	_contact._hit_targets.clear()
+
+
+func _draw() -> void:
+	if kind != Kind.SPIDER or _silk_windup_left <= 0.0:
+		return
+	var charge := 1.0 - _silk_windup_left / SILK_WINDUP
+	var cue_center := SPIDER_MOUTH + Vector2(0, -12)
+	var direction := -1.0 if _sprite.flip_h else 1.0
+	var cue_length := direction * lerpf(8.0, 24.0, charge)
+	var cue := PackedVector2Array([
+		cue_center,
+		cue_center + Vector2(cue_length * 0.5, 1.5),
+		cue_center + Vector2(cue_length, 0),
+	])
+	draw_polyline(cue, Color(SILK.THREAD_COLOR, lerpf(0.5, 0.85, charge)), 1.0, true)

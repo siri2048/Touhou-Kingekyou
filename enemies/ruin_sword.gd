@@ -298,6 +298,7 @@ func _begin_dash() -> void:
 	_facing_angle = _dash_dir.angle()
 	_afterimage_clock = 0.0
 	_strike.owner_actor = self
+	_strike.set_melee_body($Body)
 	_strike.collision_mask = 32
 	_strike.blocked_by_terrain = false
 	_strike.attack_direction = Vector2.ZERO
@@ -372,6 +373,7 @@ func on_parried(parrier: Node2D) -> void:
 	_facing_angle = _dash_dir.angle()
 	_afterimage_clock = 0.0
 	_strike.owner_actor = parrier
+	_strike.set_melee_body(null)
 	_strike.collision_mask = 64
 	_strike.blocked_by_terrain = true
 	_strike.attack_direction = Vector2.ZERO

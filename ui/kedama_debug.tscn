@@ -85,6 +85,10 @@ suffix = "秒"
 unique_name_in_owner = true
 text = "各生成 1 只"
 
+[node name="TestRows" type="VBoxContainer" parent="Overlay/Center/Panel/Content/EnemyTabs"]
+unique_name_in_owner = true
+visible = false
+
 [node name="Buttons" type="HBoxContainer" parent="Overlay/Center/Panel/Content"]
 theme_override_constants/separation = 12
 alignment = 2
