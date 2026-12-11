@@ -2,7 +2,7 @@ extends Node2D
 
 ## 法线贴图测试场景控制器：复用 main.tscn 地形，提供火把光源与法线开关/高度调试。
 
-const NormalMapTorchScript := preload("res://tests/normal_map_torch.gd")
+const NormalMapTorchScript := preload("res://level/shared/normal_map_torch.gd")
 const DEFAULT_CAMERA_POS := Vector2(0.0, -40.0)
 const DEFAULT_CAMERA_ZOOM := Vector2(1.5, 1.5)
 const DEFAULT_LIGHT_HEIGHT := 56.0

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cj2ln2cvgsevr" path="res://tests/normal_map_test.gd" id="1_controller"]
 [ext_resource type="TileSet" uid="uid://dce2rojvur2e6" path="res://assets/dungeon_tileset.tres" id="2_tileset"]
-[ext_resource type="PackedScene" path="res://tests/normal_map_torch.tscn" id="3_torch"]
+[ext_resource type="PackedScene" path="res://level/shared/normal_map_torch.tscn" id="3_torch"]
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="4_player"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="5_dungeon_diff"]
 [ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="6_dungeon_norm"]
