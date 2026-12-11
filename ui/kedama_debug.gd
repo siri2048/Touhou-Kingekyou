@@ -3,8 +3,9 @@ extends CanvasLayer
 signal counts_applied(counts: PackedInt32Array)
 signal ruins_applied(counts: PackedInt32Array, wisp_lifetime: float)
 signal test_enemy_count_applied(count: int)
+signal kisume_count_applied(count: int)
 
-enum Tab { KEDAMA, RUINS, TEST }
+enum Tab { KEDAMA, RUINS, TEST, BOSS }
 
 const LABELS := ["白色毛玉", "带刺毛玉", "红色毛玉", "翻滚毛玉"]
 const SWATCHES := [Color("#e3e5ee"), Color("#e9c3b5"), Color("#fe6458"), Color("#ba9aff")]
@@ -22,6 +23,7 @@ const RUIN_COLORS := [Color("#cb676a"), Color("#75efed"), Color("#7ebff2"), Colo
 var _fields: Array[SpinBox] = []
 var _ruin_fields: Array[SpinBox] = []
 var _test_enemy_field: SpinBox
+var _kisume_field: SpinBox
 
 
 func _ready() -> void:
@@ -30,9 +32,11 @@ func _ready() -> void:
 	_ruin_fields = _make_fields(_ruin_rows, RUIN_LABELS, RUIN_COLORS, count_limit)
 	_test_enemy_field = _make_fields(%TestRows, ["橙色方块"], [Color("#ffab50")],
 		get_parent().TEST_ENEMY_LIMIT)[0]
+	_kisume_field = _make_fields(%BossRows, ["琪斯美 (Boss)"], [Color("#d96352")], 1)[0]
 	_tabs.set_tab_title(Tab.KEDAMA, "毛玉")
 	_tabs.set_tab_title(Tab.RUINS, "旧都小怪")
 	_tabs.set_tab_title(Tab.TEST, "测试敌人")
+	_tabs.set_tab_title(Tab.BOSS, "Boss")
 	_toggle.pressed.connect(_toggle_panel)
 	%Close.pressed.connect(_close)
 	%Apply.pressed.connect(_apply)
@@ -90,6 +94,7 @@ func _toggle_panel() -> void:
 			_ruin_fields[index].value = ruin_counts[index] if index < ruin_counts.size() else 0
 		_wisp_lifetime.value = get_parent().wisp_lifetime
 		_test_enemy_field.value = get_parent().enemy_count
+		_kisume_field.value = get_parent().kisume_count
 		_toggle.hide()
 		_overlay.show()
 		%Apply.grab_focus()
@@ -106,6 +111,9 @@ func _apply() -> void:
 		Tab.TEST:
 			_test_enemy_field.apply()
 			test_enemy_count_applied.emit(roundi(_test_enemy_field.value))
+		Tab.BOSS:
+			_kisume_field.apply()
+			kisume_count_applied.emit(roundi(_kisume_field.value))
 	_close()
 
 

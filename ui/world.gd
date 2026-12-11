@@ -6,6 +6,7 @@ const TEST_ENEMY_SCENE := preload("res://enemies/enemy_melee.tscn")
 const RUIN_HAZARD := preload("res://enemies/ruin_hazard.tscn")
 const RUIN_FIGHTER := preload("res://enemies/ruin_fighter.tscn")
 const RUIN_SWORD := preload("res://enemies/ruin_sword.tscn")
+const KISUME_SCENE := preload("res://enemies/kisume_boss.tscn")
 const KEDAMA_LIMIT := 5
 const TEST_ENEMY_LIMIT := 8
 const TERRAIN_MASK := 1
@@ -33,6 +34,9 @@ static var _last_wisp_lifetime := 8.0
 @export var restore_debug_spawns := true
 @export var level_exit: Area2D
 @export_range(0.5, 60.0, 0.5) var wisp_lifetime := 8.0
+@export_range(0, 1, 1) var kisume_count: int = 0
+@export var start_invincible_mode: bool = false
+@export var remove_dummy_enemy: bool = false
 
 @onready var _player: CharacterBody2D = $Player
 @onready var _duel_hud: CanvasLayer = $DuelHUD
@@ -43,15 +47,24 @@ var _level_completed := false
 var _kedama: Array[Kedama] = []
 var _ruin_enemies: Array[EnemyBase] = []
 var _opponents: Array[EnemyBase] = []
+var _kisume_bosses: Array[EnemyBase] = []
 var _refresh_kedama := false
 var _refresh_ruins := false
 var _refresh_test_enemies := false
+var _refresh_kisume := false
 
 
 func _ready() -> void:
 	_player.life_count = player_lives
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
+	if start_invincible_mode:
+		set_invincible_mode(true)
+	if remove_dummy_enemy:
+		var dummy := get_node_or_null(^"DummyEnemy")
+		if dummy != null:
+			remove_child(dummy)
+			dummy.queue_free()
 	set_physics_process(false)
 	if level_exit != null:
 		level_exit.body_entered.connect(_on_level_exit_entered)
@@ -62,6 +75,7 @@ func _ready() -> void:
 		debug.counts_applied.connect(set_kedama_counts)
 		debug.ruins_applied.connect(set_ruin_counts)
 		debug.test_enemy_count_applied.connect(set_test_enemy_count)
+		debug.kisume_count_applied.connect(set_kisume_count)
 		if restore_debug_spawns and not _last_debug_counts.is_empty():
 			set_kedama_counts(_last_debug_counts)
 		else:
@@ -114,6 +128,14 @@ func set_test_enemy_count(count: int) -> void:
 	set_physics_process(true)
 
 
+func set_kisume_count(count: int) -> void:
+	if not kedama_enabled:
+		return
+	kisume_count = clampi(count, 0, 1)
+	_refresh_kisume = true
+	set_physics_process(true)
+
+
 func _physics_process(_delta: float) -> void:
 	set_physics_process(false)
 	_opponent_defeated = false
@@ -128,6 +150,9 @@ func _physics_process(_delta: float) -> void:
 	if _refresh_test_enemies:
 		_refresh_test_enemies = false
 		_respawn_test_enemies()
+	if _refresh_kisume:
+		_refresh_kisume = false
+		_respawn_kisume()
 
 
 func _add_opponent(opponent: EnemyBase) -> void:
@@ -157,6 +182,32 @@ func _respawn_test_enemies() -> void:
 			continue
 		opponent.position = to_local(spawn)
 		_add_opponent(opponent)
+
+
+func _respawn_kisume() -> void:
+	for boss in _kisume_bosses:
+		if is_instance_valid(boss) and not boss.is_queued_for_deletion():
+			if boss.state != EnemyBase.State.DEAD:
+				enemies_remaining -= 1
+			remove_child(boss)
+			boss.queue_free()
+	_kisume_bosses.clear()
+	for _index in range(kisume_count):
+		var boss := KISUME_SCENE.instantiate() as EnemyBase
+		var body := boss.get_node(^"CollisionShape2D") as CollisionShape2D
+		var spawn: Variant = null
+		for try_slot in [8, 9, 10, 11, 6, 7, 4, 5, 2, 3, 0, 1]:
+			spawn = _find_enemy_spawn(try_slot, body)
+			if spawn != null:
+				break
+		if spawn == null:
+			boss.free()
+			continue
+		boss.position = to_local(spawn)
+		boss.died.connect(_on_opponent_died)
+		add_child(boss)
+		_kisume_bosses.append(boss)
+		enemies_remaining += 1
 
 
 func _respawn_kedama() -> void:

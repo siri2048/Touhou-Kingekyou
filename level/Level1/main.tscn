@@ -1,18 +1,22 @@
 [gd_scene format=4 uid="uid://ljltilhrwal4"]
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
-[ext_resource type="TileSet" uid="uid://dyvx1r7jwhk70" path="res://level/level1/dungeon_tileset.tres" id="5_tileset"]
+[ext_resource type="TileSet" uid="uid://dyvx1r7jwhk70" path="res://level/Level1/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
-[ext_resource type="Script" uid="uid://b7ldjjg0oyixr" path="res://level/level1/world.gd" id="7_world"]
+[ext_resource type="Script" uid="uid://b7ldjjg0oyixr" path="res://level/Level1/world.gd" id="7_world"]
 [ext_resource type="PackedScene" uid="uid://dv3nq5wy0mjqs" path="res://enemies/dummy_enemy.tscn" id="8_4b62t"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="8_120ib"]
 [ext_resource type="PackedScene" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
 [ext_resource type="PackedScene" path="res://level/shared/normal_map_torch.tscn" id="9_7vsvk"]
 [ext_resource type="Script" uid="uid://d2i3x1c8u0mg1" path="res://ui/pixel_vfx_filter.gd" id="9_pixel_vfx_filter"]
-[ext_resource type="Script" uid="uid://d3f84fa6q45w4" path="res://level/level1/room_camera.gd" id="10_vertical_camera"]
+[ext_resource type="Script" uid="uid://d3f84fa6q45w4" path="res://level/Level1/room_camera.gd" id="10_vertical_camera"]
 [ext_resource type="PackedScene" path="res://enemies/ruin_fighter.tscn" id="11_7vsvk"]
+<<<<<<< HEAD
 [ext_resource type="Shader" uid="uid://b0ng6smoowid4" path="res://level/level1/door_iris.gdshader" id="12_door_iris"]
 [ext_resource type="PackedScene" path="res://enemies/kedama.tscn" id="12_vmnvq"]
+=======
+[ext_resource type="Shader" uid="uid://b0ng6smoowid4" path="res://level/Level1/door_iris.gdshader" id="12_door_iris"]
+>>>>>>> 5a679b8fa4df6b62e3bfc191ce8951789c1b6d3f
 
 [sub_resource type="Environment" id="Environment_combat"]
 background_mode = 3
@@ -60,6 +64,7 @@ shader = ExtResource("12_door_iris")
 shader_parameter/center_uv = Vector2(0.5, 0.5)
 shader_parameter/opening = 1.0
 
+<<<<<<< HEAD
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_600fo"]
 size = Vector2(749, 5040)
 
@@ -73,6 +78,9 @@ size = Vector2(1212, 3747)
 size = Vector2(3507, 566)
 
 [node name="World" type="Node2D" unique_id=329961337 node_paths=PackedStringArray("door_guards", "exit_door_guards")]
+=======
+[node name="World" type="Node2D" unique_id=329961337 node_paths=PackedStringArray("door_guards")]
+>>>>>>> 5a679b8fa4df6b62e3bfc191ce8951789c1b6d3f
 script = ExtResource("7_world")
 door_guards = [NodePath("Enemies/RuinFighter"), NodePath("Enemies/RuinFighter2")]
 exit_door_guards = [NodePath("Enemies/RuinFighter4"), NodePath("Enemies/RuinFighter5"), NodePath("Enemies/RuinFighter6"), NodePath("Enemies/Kedama5"), NodePath("Enemies/Kedama6"), NodePath("Enemies/Kedama7")]
@@ -353,11 +361,19 @@ position = Vector2(3500, 0)
 position = Vector2(-462, 1207.5)
 shape = SubResource("RectangleShape2D_fhbpi")
 
+<<<<<<< HEAD
 [node name="DoorTransition" type="CanvasLayer" parent="." unique_id=2011421329]
 process_mode = 3
 layer = 20
 
 [node name="Iris" type="ColorRect" parent="DoorTransition" unique_id=103065651]
+=======
+[node name="DoorTransition" type="CanvasLayer" parent="." unique_id=127466371]
+process_mode = 3
+layer = 20
+
+[node name="Iris" type="ColorRect" parent="DoorTransition" unique_id=1252158870]
+>>>>>>> 5a679b8fa4df6b62e3bfc191ce8951789c1b6d3f
 visible = false
 material = SubResource("ShaderMaterial_door_iris")
 anchors_preset = 15
