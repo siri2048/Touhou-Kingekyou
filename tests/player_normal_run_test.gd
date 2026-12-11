@@ -39,8 +39,10 @@ func _run() -> void:
 	check(player != null, "Player node exists in normal-map-test.tscn")
 	check(sprite != null and sprite.texture is CanvasTexture, "Player/Sprite uses CanvasTexture")
 	var ctex := sprite.texture as CanvasTexture if sprite != null else null
-	check(ctex != null and ctex.diffuse_texture != null and ctex.normal_texture != null,
-		"Player CanvasTexture has diffuse_texture and normal_texture")
+	check(ctex != null and ctex.diffuse_texture != null
+		and ctex.diffuse_texture.resource_path.ends_with("/sakuya_gemini_start.png"),
+		"Player starts with the Gemini standing atlas")
+	check(ctex != null and ctex.normal_texture == null, "Gemini standing pose uses diffuse only")
 
 	var smat := sprite.material as ShaderMaterial if sprite != null else null
 	check(smat != null and smat.shader != null and smat.shader.resource_path.ends_with("pixel_outline.gdshader"),
@@ -54,18 +56,19 @@ func _run() -> void:
 		"Hurtbox matches 64px character (16x56 at y=-28)")
 
 	var expected_anims := {
-		&"idle": {"frames": 167, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
-		&"run": {"frames": 16, "loop": Animation.LOOP_LINEAR, "fps": 22.86},
-		&"walk": {"frames": 24, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
-		&"idle_to_run": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
-		&"run_to_idle": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
+		&"idle": {"frames": 1, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
+		&"run": {"frames": 20, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
+		&"walk": {"frames": 32, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
+		&"idle_to_run": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 25.0},
+		&"run_to_idle": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 25.0},
 		&"jump_start": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"jump_rise": {"frames": 8, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
 		&"jump_apex": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"jump_fall": {"frames": 8, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
 		&"jump_land": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"attack_1": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 22.86},
-		&"attack_2": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 22.86},
+		&"attack_1_windup": {"frames": 3, "loop": Animation.LOOP_NONE, "fps": 60.0},
+		&"attack_2": {"frames": 12, "loop": Animation.LOOP_NONE, "fps": 68.58},
 		&"attack_3": {"frames": 6, "loop": Animation.LOOP_NONE, "fps": 20.0},
 	}
 	check(anim_player != null, "Player/AnimationPlayer exists")
@@ -88,6 +91,12 @@ func _run() -> void:
 	if anim_player != null and run_anim != null and idle_anim != null:
 		anim_player.play(&"run")
 		anim_player.seek(0.0, true)
+		var run_canvas := sprite.texture as CanvasTexture
+		check(run_canvas != null and run_canvas.diffuse_texture != null
+			and run_canvas.diffuse_texture.resource_path.ends_with("/sakuya_gemini_run.png"),
+			"run uses the Gemini diffuse atlas")
+		check(run_canvas != null and run_canvas.normal_texture == null,
+			"Gemini run does not use a normal atlas from another animation")
 		var rect0 := sprite.region_rect
 		var off0 := sprite.offset
 		anim_player.seek(run_anim.step * 3.0, true)
@@ -95,14 +104,31 @@ func _run() -> void:
 		var off3 := sprite.offset
 		check(rect0 != rect3 or off0 != off3, "run animation advances region_rect/offset across frames")
 
+		for clip in [
+			&"walk", &"idle_to_run", &"run_to_idle",
+			&"jump_start", &"jump_rise", &"jump_apex", &"jump_fall", &"jump_land",
+			&"attack_1_windup", &"attack_1", &"attack_2", &"attack_3",
+		]:
+			anim_player.play(clip)
+			anim_player.seek(0.0, true)
+			var clip_canvas := sprite.texture as CanvasTexture
+			check(clip_canvas != null and clip_canvas.diffuse_texture != null
+				and clip_canvas.diffuse_texture.resource_path.ends_with("/sakuya_gemini_%s.png" % clip)
+				and clip_canvas.normal_texture == null,
+				"%s uses its Gemini diffuse atlas" % clip)
+
 		anim_player.play(&"idle")
 		anim_player.seek(0.0, true)
 		var irect0 := sprite.region_rect
 		var ioff0 := sprite.offset
-		anim_player.seek(idle_anim.step * 60.0, true)
-		var irect60 := sprite.region_rect
-		var ioff60 := sprite.offset
-		check(irect0 != irect60 or ioff0 != ioff60, "idle animation advances region_rect/offset across frames")
+		anim_player.seek(idle_anim.length * 0.5, true)
+		check(irect0 == sprite.region_rect and ioff0 == sprite.offset, "Idle holds the Gemini standing pose")
+		for clip in [&"idle_to_run", &"run_to_idle", &"jump_land"]:
+			var transition := anim_player.get_animation(clip)
+			anim_player.play(clip)
+			anim_player.seek(0.0 if clip == &"idle_to_run" else transition.length - transition.step * 0.5, true)
+			check(sprite.region_rect.size == irect0.size and sprite.offset == ioff0,
+				"%s uses the standing pose dimensions and anchor at its idle seam" % clip)
 
 		# Live physics-driven state-machine transition verification in normal-map-test.tscn.
 		var start_pos := player.global_position
@@ -164,24 +190,27 @@ func _run() -> void:
 		check(anim_player.current_animation == &"walk" and is_equal_approx(anim_player.speed_scale, 55.0 / 65.0),
 			"Slow steady speed switches to 'walk' and scales speed_scale proportionally (anim=%s, scale=%.3f)" % [anim_player.current_animation, anim_player.speed_scale])
 
+		var walk_anim := anim_player.get_animation(&"walk")
+		anim_player.seek(walk_anim.step * 8.1, true)
 		Input.action_release("move_right")
 		player.speed = orig_speed
-		await _physics_steps(25)
+		var saw_feet_close := false
+		var closing_pose: Rect2 = walk_anim.track_get_key_value(2, 14)
+		var closed_pose: Rect2 = walk_anim.track_get_key_value(2, 15)
+		for _i in range(25):
+			await physics_frame
+			if anim_player.current_animation == &"walk" and sprite.region_rect in [closing_pose, closed_pose]:
+				saw_feet_close = true
+		check(saw_feet_close, "Releasing a wide slow-walk stride plays closing foot poses before idle")
 		check(anim_player.current_animation == &"idle" and is_equal_approx(anim_player.speed_scale, 1.0),
 			"Stopping after walk/run restores idle with speed_scale=1.0 (anim=%s, scale=%.3f)" % [anim_player.current_animation, anim_player.speed_scale])
 		player.global_position = settled_pos
 		player.velocity = Vector2.ZERO
 		await _physics_steps(2)
 
-		# Trigger full jump cycle (hold jump briefly so it reaches rising loop cleanly) and land back onto floor.
+		# Holding Space through the entire jump still allows the player to land.
 		var jump_seq: Array[StringName] = []
 		_send_key_action(&"jump", KEY_SPACE, true)
-		for _i in range(15):
-			await physics_frame
-			var cur := anim_player.current_animation
-			if jump_seq.is_empty() or jump_seq[-1] != cur:
-				jump_seq.append(cur)
-		_send_key_action(&"jump", KEY_SPACE, false)
 		for _i in range(85):
 			await physics_frame
 			var cur := anim_player.current_animation
@@ -189,11 +218,12 @@ func _run() -> void:
 				jump_seq.append(cur)
 			if player.is_on_floor() and cur == &"idle" and jump_seq.has(&"jump_land"):
 				break
-		check(jump_seq.has(&"jump_start") and jump_seq.has(&"jump_rise") and jump_seq.has(&"jump_apex")
+		_send_key_action(&"jump", KEY_SPACE, false)
+		check(player.is_on_floor() and jump_seq.has(&"jump_start") and jump_seq.has(&"jump_rise") and jump_seq.has(&"jump_apex")
 			and jump_seq.has(&"jump_fall") and jump_seq.has(&"jump_land") and jump_seq[-1] == &"idle",
-			"Full jump executes jump_start -> jump_rise -> jump_apex -> jump_fall -> jump_land -> idle (seq=%s)" % [jump_seq])
+			"Holding Space allows a full jump and landing animation cycle (seq=%s)" % [jump_seq])
 
-		# Press Space again during a fall to verify the flight pose and control separately from takeoff.
+		# Re-pressing Space during the fall neither reverses it nor restarts takeoff.
 		_send_key_action(&"jump", KEY_SPACE, true)
 		await _physics_steps(10)
 		_send_key_action(&"jump", KEY_SPACE, false)
@@ -202,38 +232,44 @@ func _run() -> void:
 			if not player.is_on_floor() and anim_player.current_animation == &"jump_fall":
 				break
 		check(not player.is_on_floor() and anim_player.current_animation == &"jump_fall",
-			"Re-pressing Space for flight starts from the airborne falling pose")
-		var flight_origin_y := player.global_position.y
-		var fuel_before_flight: float = player.flight_time_left
+			"The second Space press starts from the airborne falling pose")
+		var fall_origin_y := player.global_position.y
 		_send_key_action(&"jump", KEY_SPACE, true)
-		var held_flight_pose := true
-		for _i in range(12):
-			await physics_frame
-			held_flight_pose = held_flight_pose and anim_player.current_animation == &"idle"
-		_send_key_action(&"jump", KEY_SPACE, false)
-		check(held_flight_pose and not player.is_on_floor() and player.global_position.y < flight_origin_y
-			and player.flight_time_left < fuel_before_flight,
-			"Airborne Space spends flight time and rises in the idle pose without a jump animation")
+		await _physics_steps(3)
+		check(player.global_position.y > fall_origin_y and player.velocity.y >= 0.0
+			and (anim_player.current_animation == &"jump_fall" or player.is_on_floor()),
+			"Holding Space after a midair press leaves the player falling or landed")
 		for _i in range(90):
 			await physics_frame
 			if player.is_on_floor() and anim_player.current_animation == &"idle":
 				break
+		await _physics_steps(3)
 		check(player.is_on_floor() and anim_player.current_animation == &"idle",
-			"Releasing flight allows normal landing and returns to idle")
+			"Holding Space after a midair press allows landing without an automatic jump")
+		_send_key_action(&"jump", KEY_SPACE, false)
 
 		# Verify normal attacks alternate between the two clips and recover to idle.
 		var basic_attack := player.get_node_or_null("BasicAttack") as BasicAttack
 		if basic_attack != null:
 			var atk_seq: Array[StringName] = []
+			var windup_poses := {}
+			var direction := Vector2.RIGHT if sprite.flip_h else Vector2.LEFT
 			for _step_idx in range(3):
-				basic_attack.request_attack(Vector2.LEFT)
+				basic_attack.request_attack(direction)
 				for _i in range(50):
 					await physics_frame
 					var cur := anim_player.current_animation
-					if cur.begins_with("attack_") and (atk_seq.is_empty() or atk_seq[-1] != cur):
+					if cur == &"attack_1_windup":
+						var canvas := sprite.texture as CanvasTexture
+						if atk_seq.is_empty() and basic_attack.has_pending_attack() and canvas != null \
+								and canvas.diffuse_texture != null \
+								and canvas.diffuse_texture.resource_path.ends_with("/sakuya_gemini_attack_1_windup.png"):
+							windup_poses[sprite.region_rect] = true
+					elif cur.begins_with("attack_") and (atk_seq.is_empty() or atk_seq[-1] != cur):
 						atk_seq.append(cur)
 					if not basic_attack.locks_movement() and cur == &"idle":
 						break
+			check(windup_poses.size() >= 2, "Idle shows lowered and rising knife poses before the first attack")
 			check(atk_seq == [&"attack_1", &"attack_2", &"attack_1"] and anim_player.current_animation == &"idle",
 				"Normal attacks play attack_1 -> attack_2 -> attack_1 and return to idle (seq=%s)" % [atk_seq])
 			basic_attack.cancel_attack()
@@ -272,40 +308,23 @@ func _run() -> void:
 	camera.zoom = Vector2(3.0, 3.0)
 	camera.force_update_scroll()
 
-	# --- 1) RUN ANIMATION NORMAL & FLIP POLARITY ---
+	# Exercise normal-map polarity on the original apex artwork as a render fixture.
+	var legacy_apex := CanvasTexture.new()
+	legacy_apex.diffuse_texture = preload("res://assets/characters/sakuya/sakuya_jump_apex_atlas.png")
+	legacy_apex.normal_texture = preload("res://assets/characters/sakuya/sakuya_jump_apex_atlas_normal.png")
+	legacy_apex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	world._register_player_canvas(legacy_apex)
+	sprite.texture = legacy_apex
+	sprite.region_rect = Rect2(0, 0, 44, 63)
+	sprite.offset = Vector2(-5, 9.5)
 	await _test_pose(
-		"run",
-		anim_player,
+		"original_jump_apex_fixture",
 		player,
 		sprite,
 		smat,
 		cursor_torch,
-		"player_normal_test_compare.png",
-		false
-	)
-
-	# --- 2) IDLE ANIMATION NORMAL, FLIP & OUTLINE SHADER ---
-	await _test_pose(
-		"idle",
-		anim_player,
-		player,
-		sprite,
-		smat,
-		cursor_torch,
-		"player_idle_normal_compare.png",
+		"player_jump_apex_normal_compare.png",
 		true
-	)
-
-	# --- 3) JUMP RISE LOOP NORMAL & FLIP POLARITY ---
-	await _test_pose(
-		"jump_rise",
-		anim_player,
-		player,
-		sprite,
-		smat,
-		cursor_torch,
-		"player_jump_rise_normal_compare.png",
-		false
 	)
 
 	# Restore shared normal texture and shader state before exit.
@@ -318,7 +337,6 @@ func _run() -> void:
 
 func _test_pose(
 	anim_name: StringName,
-	anim_player: AnimationPlayer,
 	player: CharacterBody2D,
 	sprite: Sprite2D,
 	smat: ShaderMaterial,
@@ -326,8 +344,6 @@ func _test_pose(
 	out_filename: String,
 	check_outline_diff: bool
 ) -> void:
-	anim_player.play(anim_name)
-	anim_player.seek(0.0, true)
 	if smat != null:
 		smat.set_shader_parameter("outline_enabled", true)
 

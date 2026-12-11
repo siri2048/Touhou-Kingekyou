@@ -35,7 +35,7 @@ func take_damage(attack_data: AttackData, attacker: Node2D) -> void:
 	animation_player.speed_scale = hit_animation_fps / 18.0
 	animation_player.play("hit_front" if from_front else "hit_back")
 	animation_player.advance(0.0)
-	flash_hit()
+	show_hit_reaction(attacker)
 	_spawn_blood(side)
 	hit_received.emit(attack_data, attacker)
 

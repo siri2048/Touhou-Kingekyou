@@ -1,6 +1,6 @@
-[gd_scene format=3 uid="uid://b2kv51gjxh2yd"]
+[gd_scene format=3 uid="uid://n5dm52t2taby"]
 
-[ext_resource type="Script" uid="uid://b4c4yeg8ewduo" path="res://player/dash_thrust.gd" id="1"]
+[ext_resource type="Script" path="res://player/dash_thrust.gd" id="1"]
 [ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="2"]
 [ext_resource type="Script" uid="uid://d1krgi3qoxrsx" path="res://common/attack_data.gd" id="3"]
 

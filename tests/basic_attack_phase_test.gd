@@ -41,6 +41,7 @@ func run() -> void:
 	check(player.is_on_floor(), "player is grounded for the movement test")
 	await check_movement_and_combo()
 	await check_interrupts(arena)
+	await check_air_control()
 	await check_enemy_guard(arena)
 	print("BASIC ATTACK PHASES: %d checks, %d failures" % [checks, failures])
 	arena.queue_free()
@@ -99,7 +100,7 @@ func check_interrupts(attacker: Node2D) -> void:
 	Input.action_press(&"dash")
 	await frames(2)
 	Input.action_release(&"dash")
-	check(player.is_dashing and not attack.locks_movement() and not player.get_node("DashThrust").active,
+	check(player.is_dashing and not attack.locks_movement(),
 		"K cancels the windup and begins a regular dash")
 	await wait_for(func(): return not player.is_dashing)
 	await tap_attack()
@@ -139,6 +140,46 @@ func check_enemy_guard(arena: Node2D) -> void:
 		"shield cancels the swing immediately and leaves its recovery")
 	check(not attack.hitboxes[0].active and not animation.current_animation.begins_with("attack_"),
 		"a blocked swing stops the hitbox and returns to the idle animation")
+
+
+func check_air_control() -> void:
+	attack.cancel_attack()
+	player.position.y = -360.0
+	player.velocity = Vector2.ZERO
+	await frames(3)
+	check(not player.is_on_floor(), "air attack scenario starts above the ground")
+	attack.request_attack(Vector2.RIGHT)
+	check(await wait_for(attack.is_winding_up), "air attack starts its windup")
+	check(attack._windup_left <= attack.attack_windup * attack.air_attack_timing_scale + 0.000001,
+		"the air windup uses the shorter timing")
+	check(await wait_for(func(): return attack.is_attacking), "air windup reaches the swing")
+	player.velocity = Vector2(175.0, 560.0)
+	var start_position := player.position
+	Input.action_press(&"move_left")
+	await frames(3)
+	Input.action_release(&"move_left")
+	check(player.position.x > start_position.x and player.velocity.x < 175.0 and player.velocity.x > 0.0,
+		"air attacks keep horizontal momentum while allowing the player to steer")
+	check(player.animated_sprite.flip_h and attack.attack_direction == Vector2.RIGHT,
+		"steering during a swing preserves the attack facing")
+	check(player.position.y > start_position.y and player.velocity.y > 0.0 and player.velocity.y < 560.0,
+		"a missed swing slows a fast descent without suspending it")
+	check(await wait_for(attack.is_recovering), "air attack enters recovery before landing")
+	check(attack._recovery_left <= attack.attack_recovery * attack.air_attack_timing_scale + 0.000001,
+		"air recovery uses the shorter timing")
+	check(await wait_for(func(): return player.is_on_floor() and not attack.locks_movement()),
+		"missing the attack still leads to a normal landing")
+	attack.cancel_attack()
+	Input.action_press(&"move_down")
+	Input.action_press(&"attack")
+	tap_key(KEY_SPACE)
+	await frames(2)
+	Input.action_release(&"attack")
+	check(not player.is_on_floor() and attack.has_pending_attack(), "the player can jump and attack on the same input frame")
+	check(await wait_for(func(): return attack.is_attacking and attack.attack_direction == Vector2.DOWN),
+		"a simultaneous jump and attack uses the airborne aim")
+	Input.action_release(&"move_down")
+	await wait_for(func(): return player.is_on_floor() and not attack.locks_movement())
 
 
 func tap_attack() -> void:

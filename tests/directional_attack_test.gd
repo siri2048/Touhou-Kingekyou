@@ -44,7 +44,7 @@ func run() -> void:
 	attack.attack_recovery = 0.0
 	# 此文件专测方向，限频时序由独立测试覆盖。
 	attack.vertical_attack_interval = 0.0
-	# 普通输入仅使用移动键，水平优先；初次出刀也要记录按键时方向。
+	# 空中横移时仍可瞄准上下，所有攻击记录按键时的方向。
 	for direction in [Vector2.UP, Vector2.DOWN]:
 		reset()
 		Input.action_press("move_up" if direction.y < 0 else "move_down")
@@ -61,7 +61,8 @@ func run() -> void:
 			check(attack.current_step == 1 and not attack.knives_in_flight, "竖向刷键始终重复第一段")
 		Input.action_press("move_right")
 		Input.action_press("move_up" if direction.y < 0 else "move_down")
-		check(attack.capture_attack_direction() == Vector2.RIGHT, "同时输入水平键时优先水平攻击")
+		check(attack.capture_attack_direction() == direction, "空中横移时仍可向上或向下攻击")
+		Input.action_release("move_up" if direction.y < 0 else "move_down")
 		attack.advance_combat(attack.attack_duration())
 		attack.request_attack()
 		check(attack.attack_direction == Vector2.RIGHT and attack.current_step == 1, "竖向切回水平从第一段起手")
@@ -105,31 +106,33 @@ func run() -> void:
 		check((box.global_position - axis * segment_half).is_equal_approx(origin)
 			and (box.global_position + axis * segment_half).is_equal_approx(blade_tip)
 			and visual.global_position.is_equal_approx(origin), "四向判定从躯干原点连续延伸到刀尖")
-	# 仅空中向下普攻命中会向上反弹，其他方向保持原速度。
+	# 空中命中保留水平动量，向下命中提供更强的反弹。
 	for direction in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		reset()
 		attack._start_attack(1, direction)
-		for vertical_speed in [-140.0, 160.0]:
+		for vertical_speed in [-330.0, -140.0, 160.0]:
 			actor.velocity = Vector2(80, vertical_speed)
 			actor.dash_time_left = 0.0
-			actor.flight_time_left = 0.5
 			actor.can_cut_jump = true
 			attack._on_hit_confirmed(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position)
-			var expected_speed: float = -220.0 if direction == Vector2.DOWN else vertical_speed
-			check(actor.velocity == Vector2(80, expected_speed), "仅向下普攻命中施加向上速度，横向速度保持原值")
+			var lift := attack.down_attack_bounce_speed if direction == Vector2.DOWN else attack.air_hit_lift_speed
+			var expected_speed := minf(vertical_speed, -lift)
+			check(actor.velocity == Vector2(80, expected_speed), "空中命中反弹保留横向与更强的上升惯性")
 			check(is_equal_approx(actor.dash_time_left, actor.dash_hit_recovery)
-				and actor.flight_time_left == 0.5
-				and actor.can_cut_jump == (direction != Vector2.DOWN),
-				"命中恢复冲刺但不补飞行时间，向下反弹不受跳跃松键截断")
-	# 突刺和飞刀使用共享反馈，即使最近一次普攻向下，也不会触发反弹。
+				and actor.can_cut_jump == (expected_speed == vertical_speed),
+				"命中恢复冲刺，新增的反弹速度不受跳跃松键截断")
+	# 飞刀使用共享反馈，即使最近一次普攻向下，也不会触发反弹。
 	actor.velocity = Vector2(40, 180)
 	attack.play_hit_feedback(actor.global_position, Vector2.DOWN)
 	check(actor.velocity == Vector2(40, 180), "共享反馈不继承向下普攻的反弹")
+	actor._enemy_impulse_left = 0.1
+	attack._on_hit_confirmed(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position)
+	check(actor.velocity == Vector2(40, 180), "空中普攻反弹不会覆盖敌人施加的反冲")
+	actor._enemy_impulse_left = 0.0
 	# 冲刺末尾预输入保存指令方向，松键或换向不会改变结果。
 	for requested in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN, Vector2.ZERO]:
 		reset()
 		actor.is_dashing = true
-		actor.dash_sequence += 1
 		actor.dash_dir = Vector2.DOWN
 		actor.dash_timer = 0.02
 		var actions := {Vector2.RIGHT: "move_right", Vector2.LEFT: "move_left",
@@ -138,7 +141,7 @@ func run() -> void:
 			Input.action_press(actions[requested])
 		attack.request_attack()
 		var expected: Vector2 = requested if requested != Vector2.ZERO else Vector2.DOWN
-		check(inputs.peek(actor).payload.direction == expected, "冲刺攻击缓存包含指令时方向，无方向继承冲刺")
+		check(inputs.peek(actor).payload.direction == expected, "冲刺末尾缓存按键时的攻击方向，无输入时继承冲刺方向")
 		release_movement()
 		Input.action_press("move_left" if expected != Vector2.LEFT else "move_right")
 		actor._tick_dash(0.03)
@@ -180,6 +183,9 @@ func run() -> void:
 	actor.velocity = Vector2(0, 10)
 	actor.move_and_slide()
 	check(actor.is_on_floor(), "地面输入测试确实处于落地状态")
+	attack._start_attack(1, Vector2.RIGHT)
+	attack._on_hit_confirmed(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position)
+	check(is_zero_approx(actor.velocity.y), "地面命中没有空中反弹")
 	for action in ["move_up", "move_down"]:
 		Input.action_press(action)
 		check(attack.capture_attack_direction().y == 0.0, "地面按上下键仍采用水平普攻")

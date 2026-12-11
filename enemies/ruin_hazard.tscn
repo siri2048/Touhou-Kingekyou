@@ -7,10 +7,11 @@
 [sub_resource type="RectangleShape2D" id="BodyShape"]
 size = Vector2(28, 20)
 
-[node name="RuinHazard" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox")]
+[node name="RuinHazard" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
 collision_layer = 4
 script = ExtResource("1")
 hurtbox = NodePath("Hurtbox")
+hit_flash_sprite = NodePath("Sprite")
 
 [node name="Body" type="CollisionShape2D" parent="."]
 position = Vector2(0, -10)

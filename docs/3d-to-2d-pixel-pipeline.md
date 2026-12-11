@@ -258,12 +258,12 @@ powershell -ExecutionPolicy Bypass -File "c:\Users\Cyrilly\Documents\Touhou-King
 
 ### 3. 在 `player/player.gd` 中的完整动画与过渡状态机
 
-目前 [player/player.gd](file:///c:/Users/Cyrilly/Documents/Touhou-Kingekyou/player/player.gd) 已实现完整 12 动画状态机（包含 4 个独立循环态、5 个移动/跳跃过渡态以及 3 段直出攻击态 `attack_1`、`attack_2`、`attack_3`），通过 `BasicAttack.attack_started` 与 `animation_finished` 无缝接续：
+目前 [player/player.gd](file:///c:/Users/Cyrilly/Documents/Touhou-Kingekyou/player/player.gd) 已实现完整 13 动画状态机（包含 `idle` / `walk` / `run` / `jump_rise` / `jump_fall` 5 个循环态、5 个移动/跳跃过渡态以及攻击态 `attack_1`、`attack_2`、保留供历史飞刀测试用的 `attack_3`），通过 `BasicAttack.attack_started`、`attack_windup_started`、`attack_finished` 与 `animation_finished` 无缝接续：
 
-- 地面移动：`idle` ⇄ `idle_to_run`（过渡）⇄ `run` ⇄ `run_to_idle`（过渡）⇄ `idle`
+- 地面移动：`idle` ⇄ `idle_to_run`（过渡）⇄ `walk` / `run`（按水平速度阈值与速率缩放自动切换防滑步）⇄ `run_to_idle`（过渡）⇄ `idle`
 - 空中跳跃：`jump_start`（起跳过渡）→ `jump_rise`（上升独立循环）→ `jump_apex`（过顶过渡）→ `jump_fall`（下落独立循环）→ `jump_land`（落地缓冲过渡）→ `idle` / `run`（落地时若仍在按方向键，`0.10s` 后自动衔接 `run`）
-- 三段普攻：由 `BasicAttack.attack_started(step)` 直接触发 `attack_1` / `attack_2` / `attack_3`（无需额外过渡），攻击或飞刀投出播完后自动回到对应的地面/空中循环态，冲刺可随时取消衔接 `run`。
-- 空中按住 `Space` 开启飞行再度上升时，会自动从 `jump_fall` 切回 `jump_rise` 循环；水平走下平台悬崖时会自动先播 `jump_apex` 再进 `jump_fall`。
+- 普攻姿态：由 `BasicAttack.attack_started(step)` 直接触发 `attack_1` / `attack_2`（当前普通连段为两段循环，`attack_3` 保留给旧旋转飞刀测试）；前摇定格起手帧、后摇定格收招帧，挥砍按 `attack_duration()` 自动缩放播放速度，前摇或格挡打断时立即切回常态。
+- 在地面按 `Space` 起跳，提前松开会缩短跳跃。水平走下平台时会先播 `jump_apex`，再进 `jump_fall`。
 
 如日后新增 `dash`、`attack` 等自定义动作，可在 `_update_animation()` 最前面或空中分支前插入优先级判断并调用 `_play_anim(&"attack", true)`。
 

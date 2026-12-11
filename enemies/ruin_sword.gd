@@ -3,6 +3,10 @@ extends EnemyBase
 enum Phase { IDLE, ALIGN, CHARGE, FLASH, DASH, PARRY_RECOIL, REFLECTED, EMBEDDED }
 
 const ART := preload("res://assets/characters/muramasa.png")
+const AirNavigator := preload("res://enemies/air_navigator.gd")
+const DETECTION_RANGE := 340.0
+const PURSUIT_RANGE := 720.0
+const APPROACH_SPEED := 165.0
 const AFTERIMAGE := preload("res://common/afterimage.gd")
 const FLASH_VFX := preload("res://enemies/muramasa_flash_vfx.gd")
 const DASH_TRAIL := preload("res://enemies/muramasa_dash_trail.gd")
@@ -58,6 +62,9 @@ var _wobble_sign := 1.0
 var _afterimage_clock := 0.0
 var _normal_z_index := 2
 var _active_trail: MeshInstance2D
+var _attack_dir := Vector2.RIGHT
+var _engaged := false
+var _navigator := AirNavigator.new()
 
 
 func _ready() -> void:
@@ -81,6 +88,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_release_trail()
+	_navigator.configure(self, $Body)
 
 
 func _physics_process(delta: float) -> void:
@@ -124,6 +132,35 @@ func _setup_outline() -> void:
 	mat.set_shader_parameter(&"use_8_way", true)
 	outline.material = mat
 	_sprite.add_child(outline)
+func _watch(delta: float) -> void:
+	if _left <= 0.0 and _player_is_alive():
+		var target: Vector2 = target_player.hurtbox.global_position
+		var offset := target - hurtbox.global_position
+		var dist_sq := offset.length_squared()
+		if not _engaged and dist_sq <= DETECTION_RANGE * DETECTION_RANGE:
+			_engaged = true
+		elif _engaged and dist_sq > PURSUIT_RANGE * PURSUIT_RANGE:
+			_engaged = false
+		if _engaged:
+			if absf(offset.y) <= 23.0 and _strike.has_clear_path_to(target):
+				_navigator.clear()
+				_attack_dir = Vector2.LEFT if offset.x < 0.0 else Vector2.RIGHT
+				phase = Phase.CHARGE
+				_left = 0.56
+				return
+			var goal := global_position + offset
+			var waypoint: Variant = _navigator.detour_to(goal, target, delta)
+			var destination: Vector2 = goal if waypoint == null else waypoint
+			var motion := (destination - global_position).limit_length(APPROACH_SPEED * delta)
+			if not motion.is_zero_approx():
+				_attack_dir = motion.normalized()
+				move_and_collide(motion)
+			return
+	else:
+		_engaged = false
+	_navigator.clear()
+	move_and_collide(((_anchor + Vector2(0, -17.0 + sin(_age * 5.0) * 5.0)) - global_position)
+		.limit_length(70.0) * delta)
 
 
 func _tick_idle(_delta: float) -> void:

@@ -2,6 +2,16 @@
 
 [ext_resource type="Script" path="res://ui/time_meter.gd" id="1_time_meter"]
 [ext_resource type="Script" path="res://ui/time_energy_clocks.gd" id="2_clocks"]
+[ext_resource type="Texture2D" path="res://assets/ui/portraits/sakuya_normal_transparent.png" id="3_sakuya_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/portraits/sakuya_hit_transparent.png" id="4_sakuya_hit"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sakuya_normal"]
+atlas = ExtResource("3_sakuya_normal")
+region = Rect2(190, 0, 740, 1402)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sakuya_hit"]
+atlas = ExtResource("4_sakuya_hit")
+region = Rect2(190, 0, 740, 1402)
 
 [sub_resource type="Gradient" id="Gradient_backdrop"]
 offsets = PackedFloat32Array(0, 0.58, 1)
@@ -29,9 +39,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.25, 0.36, 0.47, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_flight_fill"]
-bg_color = Color(0.38, 0.77, 0.94, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dash_fill"]
 bg_color = Color(0.96, 0.73, 0.36, 1)
@@ -67,36 +74,68 @@ clip_contents = true
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_left")
 
-[node name="Keys" type="VBoxContainer" parent="Columns/LeftHUD"]
+[node name="Contents" type="VBoxContainer" parent="Columns/LeftHUD"]
 layout_mode = 0
 anchor_left = 0.09
-anchor_top = 1.0
 anchor_right = 0.91
 anchor_bottom = 1.0
+offset_top = 18.0
 offset_bottom = -26.0
-grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Portrait" type="Control" parent="Columns/LeftHUD/Contents"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Normal" type="TextureRect" parent="Columns/LeftHUD/Contents/Portrait"]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_sakuya_normal")
+expand_mode = 1
+stretch_mode = 4
+
+[node name="Hit" type="TextureRect" parent="Columns/LeftHUD/Contents/Portrait"]
+visible = false
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_sakuya_hit")
+expand_mode = 1
+stretch_mode = 4
+
+[node name="Keys" type="VBoxContainer" parent="Columns/LeftHUD/Contents"]
+layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
 
-[node name="Combat" type="VBoxContainer" parent="Columns/LeftHUD/Keys"]
+[node name="Combat" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="Controls" type="Label" parent="Columns/LeftHUD/Keys/Combat"]
+[node name="Controls" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
 text = "J 攻击    I 弹反"
 autowrap_mode = 3
 
-[node name="ParryStatus" type="Label" parent="Columns/LeftHUD/Keys/Combat"]
+[node name="ParryStatus" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "弹反就绪"
 autowrap_mode = 3
 
-[node name="RiposteStatus" type="Label" parent="Columns/LeftHUD/Keys/Combat"]
+[node name="RiposteStatus" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat"]
 layout_mode = 2
 visible = false
 theme_override_font_sizes/font_size = 17
@@ -104,20 +143,20 @@ theme_override_colors/font_color = Color(1, 0.83, 0.35, 1)
 text = "J 强化反击"
 autowrap_mode = 3
 
-[node name="Skills" type="VBoxContainer" parent="Columns/LeftHUD/Keys"]
+[node name="Skills" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="Knife" type="Label" parent="Columns/LeftHUD/Keys/Skills"]
+[node name="Knife" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills"]
 text = "E  离剑之见"
 autowrap_mode = 3
 
-[node name="Step" type="Label" parent="Columns/LeftHUD/Keys/Skills"]
+[node name="Step" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills"]
 text = "Q  停时瞬步"
 autowrap_mode = 3
 
-[node name="Field" type="Label" parent="Columns/LeftHUD/Keys/Skills"]
+[node name="Field" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills"]
 text = "F  个人空间"
 autowrap_mode = 3
 
@@ -194,46 +233,11 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 13
 
-[node name="FlightHUD" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-script = ExtResource("1_time_meter")
-
-[node name="Header" type="HBoxContainer" parent="Columns/RightHUD/Stats/Meters/FlightHUD"]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Title" type="Label" parent="Columns/RightHUD/Stats/Meters/FlightHUD/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.86, 0.94, 1, 1)
-theme_override_font_sizes/font_size = 17
-text = "飞行"
-
-[node name="TimeLeft" type="Label" parent="Columns/RightHUD/Stats/Meters/FlightHUD/Header"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.83, 0.92, 1)
-theme_override_font_sizes/font_size = 15
-text = "1.2 s"
-
-[node name="TimeBar" type="ProgressBar" parent="Columns/RightHUD/Stats/Meters/FlightHUD"]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-mouse_filter = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_time_track")
-theme_override_styles/fill = SubResource("StyleBoxFlat_flight_fill")
-max_value = 1.2
-step = 0.0
-value = 1.2
-show_percentage = false
-
 [node name="DashHUD" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("1_time_meter")
-shows_dash = true
 
 [node name="Header" type="HBoxContainer" parent="Columns/RightHUD/Stats/Meters/DashHUD"]
 layout_mode = 2

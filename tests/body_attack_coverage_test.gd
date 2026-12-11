@@ -73,25 +73,6 @@ func _run() -> void:
 					"every active slash pose reaches the body: %s step=%d riposte=%s" % [direction, step, riposte])
 				check(hits[1] == 0, "body coverage never hits behind the attack direction")
 	attack.cancel_attack()
-	var thrust := actor.get_node("DashThrust") as DashThrust
-	thrust.set_physics_process(false)
-	thrust.thrust_width = 8.0 # 最窄设置也应覆盖起手身体位置。
-	for direction in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-		front.position = actor.position + direction * 0.5
-		rear.position = actor.position - direction * 0.5
-		await physics_frame
-		await physics_frame
-		hits[0] = 0
-		hits[1] = 0
-		actor.is_dashing = true
-		actor.dash_dir = direction
-		actor.dash_sequence += 1
-		actor.dash_timer = actor.dash_duration
-		actor.dash_started.emit(direction)
-		thrust.request_attack()
-		check(hits[0] == 1 and hits[1] == 0, "narrow thrust reaches the body in direction %s" % direction)
-		thrust.finish()
-		actor.is_dashing = false
 	front.queue_free()
 	rear.queue_free()
 	await process_frame

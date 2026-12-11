@@ -20,9 +20,7 @@ func run() -> void:
 	actor.position = Vector2(0, -2000)
 	actor.set_physics_process(false)
 	var attack := actor.get_node("BasicAttack") as BasicAttack
-	var thrust := actor.get_node("DashThrust") as DashThrust
 	attack.set_physics_process(false)
-	thrust.set_physics_process(false)
 	attack.effect_intensity = 0.0
 	var inputs := root.get_node("InputBuffer")
 	inputs.preinput_window = 0.1
@@ -53,7 +51,7 @@ func run() -> void:
 			check(attack.is_recovering() and not actor.is_dashing, "dash waits through recovery")
 			attack.advance_combat(attack.attack_recovery + 0.001)
 			actor._try_start_dash()
-			check(actor.is_dashing and not thrust.active, "buffered dash starts after recovery")
+			check(actor.is_dashing and not attack.is_attacking, "buffered dash starts after recovery")
 			check(not attack.is_attacking and attack.current_step == step,
 				"completed slash preserves combo offset")
 			check(is_equal_approx(attack._elapsed, attack.attack_duration()), "all five beats completed before dash")

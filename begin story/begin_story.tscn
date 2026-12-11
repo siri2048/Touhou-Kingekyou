@@ -1,0 +1,250 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://begin story/begin_story.gd" id="1_story"]
+
+[sub_resource type="SystemFont" id="Font_chinese"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "PingFang SC")
+
+[sub_resource type="StyleBoxFlat" id="Style_dialogue"]
+bg_color = Color(0.99, 0.97, 0.94, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.74, 0.57, 0.42, 1)
+corner_radius_top_left = 19
+corner_radius_top_right = 19
+corner_radius_bottom_left = 19
+corner_radius_bottom_right = 19
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="Style_name"]
+bg_color = Color(0.39, 0.13, 0.24, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.75, 0.55, 0.42, 1)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_left = 9
+corner_radius_bottom_right = 9
+
+[sub_resource type="StyleBoxFlat" id="Style_menu"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0.99, 0.97, 0.94, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.74, 0.57, 0.42, 1)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_left = 9
+corner_radius_bottom_right = 9
+
+[sub_resource type="StyleBoxFlat" id="Style_menu_hover"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+bg_color = Color(0.99, 0.97, 0.94, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.74, 0.57, 0.42, 1)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_left = 9
+corner_radius_bottom_right = 9
+
+[sub_resource type="StyleBoxFlat" id="Style_next_hover"]
+bg_color = Color(0.48, 0.22, 0.28, 0.10)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[sub_resource type="StyleBoxEmpty" id="Style_clear"]
+
+[sub_resource type="Theme" id="Theme_story"]
+default_font = SubResource("Font_chinese")
+default_font_size = 16
+PopupMenu/colors/font_color = Color(0.16, 0.10, 0.14, 1)
+PopupMenu/colors/font_hover_color = Color(0.27, 0.06, 0.15, 1)
+PopupMenu/constants/v_separation = 10
+PopupMenu/styles/hover = SubResource("Style_next_hover")
+PopupMenu/styles/panel = SubResource("Style_menu_hover")
+
+[node name="BeginStory" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = SubResource("Theme_story")
+script = ExtResource("1_story")
+
+[node name="BlackBackground" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Background" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Sakuya" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+texture_filter = 2
+anchor_left = 0.035
+anchor_top = 0.105
+anchor_right = 0.565
+anchor_bottom = 1.705
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Remilia" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+texture_filter = 2
+anchor_left = 0.424
+anchor_top = 0.135
+anchor_right = 1.024
+anchor_bottom = 1.535
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Meiling" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+texture_filter = 2
+anchor_left = 0.43
+anchor_top = 0.082
+anchor_right = 0.99
+anchor_bottom = 1.722
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Dialogue" type="Panel" parent="."]
+layout_mode = 1
+anchor_left = 0.12
+anchor_top = 0.75
+anchor_right = 0.88
+anchor_bottom = 0.952
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_dialogue")
+
+[node name="NamePlate" type="PanelContainer" parent="Dialogue"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.19
+anchor_right = 0.19
+offset_left = -90.0
+offset_top = -18.0
+offset_right = 90.0
+offset_bottom = 14.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_name")
+
+[node name="SpeakerName" type="Label" parent="Dialogue/NamePlate"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.85, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Line" type="Label" parent="Dialogue"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = 23.0
+offset_right = -30.0
+offset_bottom = -34.0
+theme_override_colors/font_color = Color(0.16, 0.10, 0.14, 1)
+theme_override_constants/line_spacing = 4
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+visible_characters_behavior = 1
+
+[node name="Next" type="Button" parent="Dialogue"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -114.0
+offset_top = -34.0
+offset_right = -17.0
+offset_bottom = -5.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.41, 0.15, 0.25, 1)
+theme_override_colors/font_hover_color = Color(0.27, 0.06, 0.15, 1)
+theme_override_colors/font_pressed_color = Color(0.27, 0.06, 0.15, 1)
+theme_override_styles/normal = SubResource("Style_clear")
+theme_override_styles/hover = SubResource("Style_next_hover")
+theme_override_styles/pressed = SubResource("Style_next_hover")
+text = "继续  ›"
+
+[node name="Menu" type="MenuButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -142.0
+offset_top = 20.0
+offset_right = -22.0
+offset_bottom = 59.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.16, 0.10, 0.14, 1)
+theme_override_colors/font_hover_color = Color(0.27, 0.06, 0.15, 1)
+theme_override_colors/font_pressed_color = Color(0.27, 0.06, 0.15, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("Style_menu")
+theme_override_styles/hover = SubResource("Style_menu_hover")
+theme_override_styles/pressed = SubResource("Style_menu_hover")
+text = "菜单"
+alignment = 1
+flat = false
+
+[node name="SceneFade" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)

@@ -8,8 +8,12 @@ const LIFE_RETURN_SECONDS := 0.45
 @onready var _result: Control = $Result
 @onready var _title: Label = $Result/Center/Card/Copy/Title
 @onready var _life_flight: Control = $LifeFlight
+@onready var _portrait_hit_timer: Timer = $PortraitHitTimer
 @onready var _player: CharacterBody2D = get_tree().get_first_node_in_group(&"player")
-@onready var _keys: VBoxContainer = $"../ScreenLayout/Columns/LeftHUD/Keys"
+@onready var _left_contents: VBoxContainer = $"../ScreenLayout/Columns/LeftHUD/Contents"
+@onready var _normal_portrait: TextureRect = _left_contents.get_node("Portrait/Normal")
+@onready var _hit_portrait: TextureRect = _left_contents.get_node("Portrait/Hit")
+@onready var _keys: VBoxContainer = _left_contents.get_node("Keys")
 @onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
 @onready var _parry_status: Label = _keys.get_node("Combat/ParryStatus")
 @onready var _riposte_status: Label = _keys.get_node("Combat/RiposteStatus")
@@ -35,6 +39,7 @@ var _life_return_start := Vector2.ZERO
 
 
 func _ready() -> void:
+	_portrait_hit_timer.timeout.connect(_set_portrait_hit.bind(false))
 	if is_instance_valid(_player):
 		_player.life_lost.connect(_on_life_lost)
 	if _score_config.load(SCORE_PATH) == OK:
@@ -88,6 +93,8 @@ func _update_life(remaining: int, capacity: int) -> void:
 
 
 func _on_life_lost() -> void:
+	_set_portrait_hit(true)
+	_portrait_hit_timer.start()
 	_update_life(_player.lives_left, _player.life_count)
 	if _player.lives_left == 0:
 		_dock_life_status()
@@ -98,6 +105,11 @@ func _on_life_lost() -> void:
 	_life_status.reset_size()
 	_life_flight_elapsed = 0.0
 	_place_life_above_player()
+
+
+func _set_portrait_hit(show_hit: bool) -> void:
+	_normal_portrait.visible = not show_hit
+	_hit_portrait.visible = show_hit
 
 
 func _advance_life_flight(delta: float) -> void:

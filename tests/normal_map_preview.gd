@@ -225,7 +225,6 @@ func _verify_attack_lights(test_world: Node2D, camera: Camera2D, fixed_torches: 
 	if player == null:
 		return
 	var combat := player.get_node_or_null("BasicAttack") as BasicAttack
-	var thrust := player.get_node_or_null("DashThrust") as DashThrust
 	if combat == null:
 		return
 
@@ -254,21 +253,6 @@ func _verify_attack_lights(test_world: Node2D, camera: Camera2D, fixed_torches: 
 	check(riposte_light != null and riposte_light.color.r > riposte_light.color.b,
 		"Riposte SlashVisual attaches golden PointLight2D")
 	riposte.queue_free()
-
-	# 突刺（蓝白）
-	if thrust != null:
-		player.is_dashing = true
-		player.dash_dir = Vector2.RIGHT
-		player.dash_timer = player.dash_duration
-		player.dash_sequence += 1
-		thrust.request_attack()
-		var thrust_light := thrust.visual.get_node_or_null("AttackPointLight") as PointLight2D if thrust.visual != null else null
-		check(thrust_light != null and thrust_light.color.b > thrust_light.color.r,
-			"ThrustVisual attaches ice-blue PointLight2D")
-		thrust.finish()
-		player.is_dashing = false
-		if is_instance_valid(thrust.visual):
-			thrust.visual.queue_free()
 
 	# 受击爆发 & 完美弹反爆发
 	var impact := load("res://common/attack_impact.tscn").instantiate() as Node2D

@@ -56,7 +56,8 @@ func _run() -> void:
 	attack.request_attack(Vector2.RIGHT)
 	check(not player.riposte_ready and attack.is_attacking and attack._pending_attack == 0.0,
 		"riposte consumes charge and strikes immediately")
-	check(is_equal_approx(attack.visuals[0].slash_scale, attack.slash_scale * attack.riposte_scale_multiplier),
+	check(is_equal_approx(attack.visuals[0].slash_scale,
+		attack.slash_scale * attack.attack_range_scale * attack.riposte_scale_multiplier),
 		"special attack has increased forward reach")
 	check(attack.hitboxes[0].attack_direction == Vector2.RIGHT,
 		"riposte uses the same single-direction rule")
