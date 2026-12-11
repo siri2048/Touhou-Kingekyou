@@ -47,32 +47,57 @@ func check_player() -> void:
 	var original_position := player.position
 	var original_hurtbox := hurtbox.global_position
 	var original_texture := sprite.texture
+	check(is_equal_approx(player.damage_hitstop_duration, 0.07), "damage hitstop defaults to 0.07s")
+	var juice := root.get_node("Juice")
+	player.damage_vignette_inner_radius = 0.5
+	player.damage_vignette_outer_radius = 1.25
 	check(hurtbox.receive_hit(data, other, original_hurtbox, Vector2.LEFT), "the player takes a real hit")
 	var flash: Color = material.get_shader_parameter(&"flash_color")
 	check(amount(sprite) == 1.0 and flash.r > flash.g * 2.0, "the player flashes warm red")
 	check((material.get_shader_parameter(&"hit_recoil") as Vector2).x < 0.0,
 		"the hit offsets the drawn pose in the incoming direction")
-	check(root.get_node("Juice").shake_axis() == Vector2.LEFT, "damage kicks the camera in the incoming direction")
+	check(juice.shake_axis() == Vector2.LEFT, "damage kicks the camera in the incoming direction")
+	check(juice.damage_vignette_strength() > 0.0 and juice._vignette_rect.visible,
+		"taking damage enables the red edge vignette flash")
+	check(is_equal_approx(float(juice._vignette_material.get_shader_parameter(&"inner_radius")), 0.5)
+		and is_equal_approx(float(juice._vignette_material.get_shader_parameter(&"outer_radius")), 1.25),
+		"custom red vignette inner and outer radii are forwarded to the shader")
 	check(player.position == original_position and hurtbox.global_position == original_hurtbox,
 		"visual recoil does not move the character or hitbox")
 	check(sprite.texture == original_texture and flash_is_clear(other.get_node("Sprite")),
 		"the normal sprite material remains attached and only the hit player flashes")
 	await create_timer(0.20).timeout
 	check(flash_is_clear(sprite), "player flash and visual recoil settle to zero")
-	check(not hurtbox.receive_hit(data, other, original_hurtbox) and flash_is_clear(sprite),
+	await create_timer(0.15).timeout
+	check(is_zero_approx(juice.damage_vignette_strength()) and not juice._vignette_rect.visible,
+		"damage vignette fades back to zero and hides itself")
+	check(not hurtbox.receive_hit(data, other, original_hurtbox) and flash_is_clear(sprite)
+		and is_zero_approx(juice.damage_vignette_strength()),
 		"invulnerability rejects damage and its reaction")
 	hurtbox.is_invincible = false
 	player._damage_protection_left = 0.0
 	hurtbox.is_parrying = true
-	check(not hurtbox.receive_hit(data, other, original_hurtbox) and flash_is_clear(sprite),
+	check(not hurtbox.receive_hit(data, other, original_hurtbox) and flash_is_clear(sprite)
+		and is_zero_approx(juice.damage_vignette_strength()),
 		"parries use their own feedback instead of a damage flash")
 	hurtbox.is_parrying = false
+	juice.hitstop_enabled = true
+	player.lives_left = 2
+	check(hurtbox.receive_hit(data, other, original_hurtbox, Vector2.LEFT),
+		"damage hitstop check hit succeeds")
+	check(juice.is_hitstopping() and is_equal_approx(juice.hitstop_remaining, player.damage_hitstop_duration),
+		"taking damage triggers configured 0.07s hitstop")
+	juice.reset_feedback()
+	juice.hitstop_enabled = false
+	player._damage_protection_left = 0.0
+	hurtbox.is_invincible = false
 	player.lives_left = 1
 	hurtbox.receive_hit(data, other, original_hurtbox, Vector2.RIGHT)
 	check(player.is_dead and amount(sprite) == 1.0, "the fatal hit also flashes the player")
 	await create_timer(0.20).timeout
 	check(flash_is_clear(sprite) and sprite.self_modulate != Color.WHITE,
 		"the last hit fades even after player processing stops")
+	juice.reset_feedback()
 	other.queue_free()
 
 

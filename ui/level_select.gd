@@ -14,7 +14,6 @@ var _selected_stage := 0
 
 @onready var _body_font: Font = get_theme_default_font()
 @onready var _bold_font: FontVariation = _make_bold_font()
-@onready var _title_font: SystemFont = _make_title_font()
 @onready var _label_shade: GradientTexture2D = _make_label_shade()
 @onready var _confirm_key: StyleBoxFlat = _make_confirm_key()
 
@@ -65,7 +64,7 @@ func _draw() -> void:
 	draw_line(Vector2(45, 123), Vector2(45, 210), Color("#32dfff"), 2.0, true)
 	draw_string(_body_font, Vector2(67, 141), "关卡选择", HORIZONTAL_ALIGNMENT_LEFT,
 		-1, 17, Color("#a7d0ee"))
-	draw_string(_title_font, Vector2(67, 186), "通往旧地狱", HORIZONTAL_ALIGNMENT_LEFT,
+	draw_string(_bold_font, Vector2(67, 186), "通往旧地狱", HORIZONTAL_ALIGNMENT_LEFT,
 		-1, 42, Color("#eef5ff"))
 	_draw_confirm_hint()
 
@@ -126,12 +125,6 @@ func _make_bold_font() -> FontVariation:
 	var font := FontVariation.new()
 	font.base_font = _body_font
 	font.variation_embolden = 0.6
-	return font
-
-
-func _make_title_font() -> SystemFont:
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["SimSun", "Songti SC", "Noto Serif CJK SC"])
 	return font
 
 

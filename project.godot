@@ -25,6 +25,10 @@ InputBuffer="*res://autoload/input_buffer.tscn"
 window/size/viewport_height=640
 window/stretch/mode="canvas_items"
 
+[gui]
+
+theme/custom_font="res://assets/ui/fonts/noto_sans_sc_regular.otf"
+
 [input]
 
 move_left={

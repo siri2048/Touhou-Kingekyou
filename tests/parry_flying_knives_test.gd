@@ -88,6 +88,26 @@ func run() -> void:
 		"attack after configurable parry_followup_window expires does not launch FlyingKnives")
 	combat.cancel_attack()
 
+	# 6. 弹反蓝环缩放与非线性淡出校验
+	actor._start_parry()
+	var p0: float = actor._parry_ring_progress()
+	var s0: float = actor._parry_ring_scale(p0)
+	var o0: float = actor._parry_ring_opacity(p0)
+	check(is_zero_approx(p0) and s0 > 0.5 and s0 < 1.0 and is_equal_approx(o0, 1.0),
+		"parry ring starts smaller than 1.0 (not 0) with opacity 1.0")
+	actor._physics_process(actor.parry_window * 0.5)
+	var p_mid: float = actor._parry_ring_progress()
+	var s_mid: float = actor._parry_ring_scale(p_mid)
+	var o_mid: float = actor._parry_ring_opacity(p_mid)
+	var linear_mid := lerpf(actor.parry_ring_start_scale, actor.parry_ring_end_scale, 0.5)
+	check(s_mid > linear_mid and s_mid < actor.parry_ring_end_scale,
+		"parry ring scale expands fast at first then slows down (ease-out)")
+	check(o_mid > 0.75 and o_mid < 1.0,
+		"parry ring opacity decays slowly at first and remains clearly visible halfway")
+	actor._physics_process(actor.parry_window * 0.5)
+	check(not actor.hurtbox.is_parrying and is_zero_approx(actor._parry_ring_opacity(1.0)),
+		"parry ring reaches opacity 0.0 when parry window ends")
+
 	print("PARRY FLYING KNIVES: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	await process_frame
