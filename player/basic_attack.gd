@@ -131,6 +131,7 @@ var _cross_hits: Array[Node] = []
 
 
 func _ready() -> void:
+	var body := actor.get_node(^"PhysicsBox") as CollisionShape2D
 	cross_hitbox.owner_actor = actor
 	cross_hitbox.attack_blocked.connect(_on_attack_blocked)
 	cross_hitbox.hit_confirmed.connect(_on_hit_confirmed)
@@ -140,6 +141,8 @@ func _ready() -> void:
 	_setup_slam_hitbox()
 	for i in range(3):
 		hitboxes[i].owner_actor = actor
+		if i < 2:
+			hitboxes[i].set_melee_body(body)
 		hitboxes[i].attack_blocked.connect(_on_attack_blocked)
 		hitboxes[i].hit_confirmed.connect(_on_hit_confirmed)
 		hitboxes[i].clashed.connect(func(_other: Hitbox, _pos: Vector2): _strike_cancelled[i] = true)
@@ -371,6 +374,7 @@ func _setup_slam_hitbox() -> void:
 	_slam_hitbox.collision_mask = 64
 	_slam_hitbox.monitoring = false
 	_slam_hitbox.owner_actor = actor
+	_slam_hitbox.set_melee_body(actor.get_node(^"PhysicsBox") as CollisionShape2D)
 	_slam_hitbox.use_owner_origin = false
 	_slam_hitbox.allows_melee_trade = false
 	_slam_hitbox.attack_direction = Vector2.ZERO

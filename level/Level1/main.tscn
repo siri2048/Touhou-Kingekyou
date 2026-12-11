@@ -1,25 +1,14 @@
 [gd_scene format=4]
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
-<<<<<<< HEAD:Level/Level1/main.tscn
 [ext_resource type="PackedScene" path="res://enemies/enemy_melee.tscn" id="3_melee"]
-[ext_resource type="TileSet" path="res://Level/Level2/dungeon_tileset.tres" id="5_tileset"]
+[ext_resource type="TileSet" path="res://level/Level1/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
 [ext_resource type="PackedScene" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
 [ext_resource type="Script" uid="uid://d2i3x1c8u0mg1" path="res://ui/pixel_vfx_filter.gd" id="9_pixel_vfx_filter"]
 [ext_resource type="Script" uid="uid://037dhwlk3ocf" path="res://ui/vertical_follow_camera.gd" id="10_vertical_camera"]
-[ext_resource type="PackedScene" path="res://tests/normal_map_torch.tscn" id="11_torch"]
-=======
-[ext_resource type="TileSet" uid="uid://dyvx1r7jwhk70" path="res://level/Level1/dungeon_tileset.tres" id="5_tileset"]
-[ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
-[ext_resource type="Script" uid="uid://b7ldjjg0oyixr" path="res://level/Level1/world.gd" id="7_world"]
-[ext_resource type="PackedScene" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
-[ext_resource type="Script" uid="uid://d2i3x1c8u0mg1" path="res://ui/pixel_vfx_filter.gd" id="9_pixel_vfx_filter"]
-[ext_resource type="Script" uid="uid://037dhwlk3ocf" path="res://ui/vertical_follow_camera.gd" id="10_vertical_camera"]
-[ext_resource type="PackedScene" path="res://enemies/ruin_sword.tscn" id="11_ot86b"]
 [ext_resource type="PackedScene" path="res://level/shared/normal_map_torch.tscn" id="11_torch"]
->>>>>>> aa7923c000b72d0e95c1a8e60ff9eb24b5e0437c:level/Level1/main.tscn
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="12_dungeon_diff"]
 [ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="13_dungeon_norm"]
 
@@ -43,19 +32,25 @@ distance = -320.0
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ceiling"]
 size = Vector2(640, 32)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_level_exit"]
+size = Vector2(56, 36)
+
 [sub_resource type="CanvasTexture" id="CanvasTexture_main_props"]
 diffuse_texture = ExtResource("12_dungeon_diff")
 normal_texture = ExtResource("13_dungeon_norm")
 texture_filter = 1
 
-[node name="World" type="Node2D" unique_id=329961337]
+[node name="World" type="Node2D" unique_id=329961337 node_paths=PackedStringArray("level_exit")]
 script = ExtResource("7_world")
 opponent_scene = ExtResource("3_melee")
-enemy_count = 8
+enemy_count = 0
 enemy_lives = 10
 player_lives = 10
 hide_victory_ui = true
 kedama_enabled = true
+kedama_counts = PackedInt32Array(0, 0, 0, 0)
+restore_debug_spawns = false
+level_exit = NodePath("Props/WoodenDoorBottom/LevelExit")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=165963641 node_paths=PackedStringArray("follow_target")]
 script = ExtResource("10_vertical_camera")
@@ -259,6 +254,15 @@ centered = false
 offset = Vector2(-31, -87)
 region_enabled = true
 region_rect = Rect2(257, 372, 62, 87)
+
+[node name="LevelExit" type="Area2D" parent="Props/WoodenDoorBottom"]
+position = Vector2(0, -24)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WoodenDoorBottom/LevelExit"]
+shape = SubResource("RectangleShape2D_level_exit")
 
 [node name="LargeCrateBottom" type="Sprite2D" parent="Props" unique_id=808616900]
 texture_filter = 1

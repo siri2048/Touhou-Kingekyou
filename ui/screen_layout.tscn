@@ -160,6 +160,14 @@ autowrap_mode = 3
 text = "F  个人空间"
 autowrap_mode = 3
 
+[node name="LevelSelect" type="Label" parent="Columns/LeftHUD/Contents/Keys"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
+theme_override_font_sizes/font_size = 16
+text = "Esc 返回选关"
+autowrap_mode = 3
+
 [node name="Playfield" type="Control" parent="Columns" groups=["playfield_frame"]]
 custom_minimum_size = Vector2(640, 0)
 layout_mode = 2

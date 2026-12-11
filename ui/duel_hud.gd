@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const HEART_TEXTURE := preload("res://ui/heart.svg")
 const SCORE_PATH := "user://high_score.cfg"
+const LEVEL_SELECT_SCENE := "res://ui/level_select.tscn"
 const LIFE_FOLLOW_SECONDS := 1.0
 const LIFE_RETURN_SECONDS := 0.45
 
@@ -33,7 +34,8 @@ const LIFE_RETURN_SECONDS := 0.45
 var _score := 0
 var _high_score := 0
 var _score_config := ConfigFile.new()
-var _restart_requested := false
+var _scene_change_requested := false
+var _level_navigation_enabled := false
 var _life_flight_elapsed := -1.0
 var _life_return_start := Vector2.ZERO
 
@@ -166,14 +168,37 @@ func hide_result() -> void:
 	_result.hide()
 
 
+func enable_level_navigation() -> void:
+	_level_navigation_enabled = true
+	_keys.get_node("LevelSelect").show()
+	$Result/Center/Card/Copy/LevelSelect.show()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not _result.visible or _restart_requested or not event.is_action_pressed(&"restart"):
+	if _scene_change_requested:
 		return
-	_restart_requested = true
+	var return_to_select := _level_navigation_enabled and event.is_action_pressed(&"ui_cancel")
+	if not return_to_select and (not _result.visible or not event.is_action_pressed(&"restart")):
+		return
+	_scene_change_requested = true
 	get_viewport().set_input_as_handled()
-	_restart.call_deferred()
+	if return_to_select:
+		_change_scene.call_deferred(LEVEL_SELECT_SCENE)
+	else:
+		_restart.call_deferred()
 
 
 func _restart() -> void:
+	_change_scene()
+
+
+func _change_scene(scene_path := "") -> void:
 	get_node("/root/Juice").reset_feedback()
-	get_tree().reload_current_scene()
+	var was_paused := get_tree().paused
+	get_tree().paused = false
+	var result := get_tree().reload_current_scene() if scene_path.is_empty() \
+		else get_tree().change_scene_to_file(scene_path)
+	if result != OK:
+		get_tree().paused = was_paused
+		_scene_change_requested = false
+		push_error("Could not change level: %s" % error_string(result))

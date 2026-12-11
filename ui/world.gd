@@ -2,12 +2,18 @@ extends Node2D
 
 const KEDAMA_SCENE := preload("res://enemies/kedama.tscn")
 const KEDAMA_DEBUG := preload("res://ui/kedama_debug.tscn")
+const TEST_ENEMY_SCENE := preload("res://enemies/enemy_melee.tscn")
 const RUIN_HAZARD := preload("res://enemies/ruin_hazard.tscn")
 const RUIN_FIGHTER := preload("res://enemies/ruin_fighter.tscn")
 const RUIN_SWORD := preload("res://enemies/ruin_sword.tscn")
 const KEDAMA_LIMIT := 5
+const TEST_ENEMY_LIMIT := 8
+const TERRAIN_MASK := 1
+const SPAWN_CLEARANCE_MASK := TERRAIN_MASK | 2 | 4
 enum Ruin { SPIDER, WISP, BUBBLE, SKELETON, SHIELD, SWORD, FAIRY }
 const KEDAMA_SPAWN_COLUMNS := [65.0, 105.0, 145.0, 185.0, 225.0, 265.0, 85.0, 125.0, 205.0, 285.0]
+const SPAWN_HEIGHT_OFFSETS := [-32.0, 0.0, 32.0, 64.0, 96.0, 128.0, -96.0, -160.0,
+	-224.0, -288.0]
 
 static var _last_debug_counts := PackedInt32Array()
 static var _last_ruin_counts := PackedInt32Array()
@@ -16,7 +22,7 @@ static var _last_wisp_lifetime := 8.0
 @export var opponent_scene: PackedScene
 @export var opponent_spawn := Vector2(-210, 0)
 @export_group("Combat Test")
-@export_range(1, 8, 1) var enemy_count: int = 1
+@export_range(0, TEST_ENEMY_LIMIT, 1) var enemy_count: int = 1
 @export_range(1, 10, 1) var enemy_lives: int = 1
 @export_range(1, 10, 1) var player_lives: int = 1
 ## 击杀全部敌人后隐藏胜利结算弹窗（便于清场后继续调试动作与特效）。
@@ -24,6 +30,8 @@ static var _last_wisp_lifetime := 8.0
 @export var kedama_enabled := false
 @export var kedama_counts := PackedInt32Array([2, 1, 1, 1])
 @export var ruin_counts := PackedInt32Array([0, 0, 0, 0, 0, 0, 0])
+@export var restore_debug_spawns := true
+@export var level_exit: Area2D
 @export_range(0.5, 60.0, 0.5) var wisp_lifetime := 8.0
 
 @onready var _player: CharacterBody2D = $Player
@@ -31,10 +39,13 @@ static var _last_wisp_lifetime := 8.0
 
 var _opponent_defeated := false
 var enemies_remaining: int = 0
+var _level_completed := false
 var _kedama: Array[Kedama] = []
 var _ruin_enemies: Array[EnemyBase] = []
+var _opponents: Array[EnemyBase] = []
 var _refresh_kedama := false
 var _refresh_ruins := false
+var _refresh_test_enemies := false
 
 
 func _ready() -> void:
@@ -42,13 +53,20 @@ func _ready() -> void:
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
 	set_physics_process(false)
+	if level_exit != null:
+		level_exit.body_entered.connect(_on_level_exit_entered)
+		_duel_hud.enable_level_navigation()
 	if kedama_enabled:
 		var debug := KEDAMA_DEBUG.instantiate()
 		add_child(debug)
 		debug.counts_applied.connect(set_kedama_counts)
 		debug.ruins_applied.connect(set_ruin_counts)
-		set_kedama_counts(_last_debug_counts if not _last_debug_counts.is_empty() else kedama_counts)
-		if _last_ruin_counts.is_empty():
+		debug.test_enemy_count_applied.connect(set_test_enemy_count)
+		if restore_debug_spawns and not _last_debug_counts.is_empty():
+			set_kedama_counts(_last_debug_counts)
+		else:
+			set_kedama_counts(kedama_counts)
+		if not restore_debug_spawns or _last_ruin_counts.is_empty():
 			set_ruin_counts(ruin_counts, wisp_lifetime)
 		else:
 			set_ruin_counts(_last_ruin_counts, _last_wisp_lifetime)
@@ -56,14 +74,10 @@ func _ready() -> void:
 		return
 	var spawns := [opponent_spawn, Vector2(210, 0), Vector2(-270, 0), Vector2(270, 0),
 		Vector2(-145, 0), Vector2(145, 0), Vector2(-305, 0), Vector2(305, 0)]
-	enemies_remaining = enemy_count
 	for index in range(enemy_count):
 		var opponent := opponent_scene.instantiate() as EnemyBase
 		opponent.position = spawns[index]
-		if "life_count" in opponent:
-			opponent.life_count = enemy_lives
-		opponent.died.connect(_on_opponent_died)
-		add_child(opponent)
+		_add_opponent(opponent)
 
 
 func set_kedama_counts(counts: PackedInt32Array) -> void:
@@ -72,7 +86,8 @@ func set_kedama_counts(counts: PackedInt32Array) -> void:
 	kedama_counts = counts.duplicate()
 	for kind in range(kedama_counts.size()):
 		kedama_counts[kind] = clampi(kedama_counts[kind], 0, KEDAMA_LIMIT)
-	_last_debug_counts = kedama_counts.duplicate()
+	if restore_debug_spawns:
+		_last_debug_counts = kedama_counts.duplicate()
 	_refresh_kedama = true
 	set_physics_process(true)
 
@@ -84,9 +99,18 @@ func set_ruin_counts(counts: PackedInt32Array, lifetime: float) -> void:
 	for kind in range(ruin_counts.size()):
 		ruin_counts[kind] = clampi(ruin_counts[kind], 0, KEDAMA_LIMIT)
 	wisp_lifetime = clampf(lifetime, 0.5, 60.0)
-	_last_ruin_counts = ruin_counts.duplicate()
-	_last_wisp_lifetime = wisp_lifetime
+	if restore_debug_spawns:
+		_last_ruin_counts = ruin_counts.duplicate()
+		_last_wisp_lifetime = wisp_lifetime
 	_refresh_ruins = true
+	set_physics_process(true)
+
+
+func set_test_enemy_count(count: int) -> void:
+	if not kedama_enabled:
+		return
+	enemy_count = clampi(count, 0, TEST_ENEMY_LIMIT)
+	_refresh_test_enemies = true
 	set_physics_process(true)
 
 
@@ -101,6 +125,38 @@ func _physics_process(_delta: float) -> void:
 	if _refresh_ruins:
 		_refresh_ruins = false
 		_respawn_ruins()
+	if _refresh_test_enemies:
+		_refresh_test_enemies = false
+		_respawn_test_enemies()
+
+
+func _add_opponent(opponent: EnemyBase) -> void:
+	if "life_count" in opponent:
+		opponent.life_count = enemy_lives
+	opponent.died.connect(_on_opponent_died)
+	add_child(opponent)
+	_opponents.append(opponent)
+	enemies_remaining += 1
+
+
+func _respawn_test_enemies() -> void:
+	for opponent in _opponents:
+		if is_instance_valid(opponent) and opponent.state != EnemyBase.State.DEAD:
+			enemies_remaining -= 1
+			remove_child(opponent)
+			opponent.queue_free()
+	_opponents.clear()
+
+	var first_slot := KEDAMA_SPAWN_COLUMNS.size() * 2 - TEST_ENEMY_LIMIT
+	for index in range(enemy_count):
+		var opponent := TEST_ENEMY_SCENE.instantiate() as EnemyBase
+		var body := opponent.get_node(^"CollisionShape2D") as CollisionShape2D
+		var spawn = _find_enemy_spawn(first_slot + index, body)
+		if spawn == null:
+			opponent.free()
+			continue
+		opponent.position = to_local(spawn)
+		_add_opponent(opponent)
 
 
 func _respawn_kedama() -> void:
@@ -131,7 +187,7 @@ func _respawn_kedama() -> void:
 func _respawn_ruins() -> void:
 	for enemy in _ruin_enemies:
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
-			if enemy.is_in_group(&"ruins_opponents"):
+			if enemy.state != EnemyBase.State.DEAD and enemy.is_in_group(&"ruins_opponents"):
 				enemies_remaining -= 1
 			remove_child(enemy)
 			enemy.queue_free()
@@ -173,16 +229,18 @@ func _find_enemy_spawn(slot: int, body: CollisionShape2D, below := 0.0) -> Varia
 	var side := -1.0 if slot % 2 == 0 else 1.0
 	var x: float = side * KEDAMA_SPAWN_COLUMNS[floori(slot * 0.5)]
 	var player_position := _player.global_position
+	var columns := [x, x - 16.0, x + 16.0, x - 32.0, x + 32.0, x - 48.0, x + 48.0,
+		x - 64.0, x + 64.0, player_position.x + side * 32.0, player_position.x]
 	var space := get_world_2d().direct_space_state
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = body.shape
-	query.collision_mask = 1
 	query.margin = 0.5
-	for y_offset in [-32.0, 0.0, 32.0, 64.0, 96.0, 128.0]:
-		for column in [x, x - 16.0, x + 16.0, player_position.x + side * 32.0, player_position.x]:
+	for y_offset in SPAWN_HEIGHT_OFFSETS:
+		for column in columns:
 			var start := Vector2(column, player_position.y + y_offset + below)
 			query.transform = Transform2D(0, start) * body.transform
 			query.motion = Vector2.ZERO
+			query.collision_mask = TERRAIN_MASK
 			if not space.intersect_shape(query, 1).is_empty():
 				continue
 			# 用整个身体找地，避免中心刚好悬在台阶外沿，外侧却插进墙。
@@ -193,6 +251,7 @@ func _find_enemy_spawn(slot: int, body: CollisionShape2D, below := 0.0) -> Varia
 				feet.y += maxf(0.0, safe_fraction * query.motion.y - 1.0)
 			query.motion = Vector2.ZERO
 			query.transform = Transform2D(0, feet) * body.transform
+			query.collision_mask = SPAWN_CLEARANCE_MASK
 			if space.intersect_shape(query, 1).is_empty():
 				return feet
 	return null
@@ -212,10 +271,21 @@ func _queue_result() -> void:
 
 
 func _show_result() -> void:
+	if _level_completed:
+		return
 	if _player.is_dead:
 		_duel_hud.show_result("同归于尽" if _opponent_defeated else "你已倒下")
 	elif _opponent_defeated and not hide_victory_ui:
 		_duel_hud.show_result("敌人已击败")
+
+
+func _on_level_exit_entered(body: Node2D) -> void:
+	if body != _player or _player.is_dead or _level_completed:
+		return
+	_level_completed = true
+	get_node("/root/Juice").reset_feedback()
+	get_tree().paused = true
+	_duel_hud.show_result("关卡完成")
 
 
 func set_invincible_mode(enabled: bool) -> void:

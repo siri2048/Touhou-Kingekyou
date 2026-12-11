@@ -6,6 +6,8 @@ signal clashed(other: Hitbox, hit_pos: Vector2)
 signal attack_blocked(defender: Hurtbox, hit_pos: Vector2)
 signal attack_parried(parrier: Node2D, hit_pos: Vector2)
 
+const MELEE_BODY_GROUP := &"melee_body_hitboxes"
+
 @export var attack_data: AttackData
 var owner_actor: Node2D
 var active: bool = false
@@ -19,6 +21,7 @@ var use_owner_origin := true
 var blocked_by_terrain := true
 var allows_melee_trade := true
 var _hit_targets: Array[Node] = []
+var _melee_body: CollisionShape2D
 
 
 func _ready() -> void:
@@ -35,6 +38,14 @@ func activate(new_data: AttackData = null) -> void:
 
 func deactivate() -> void:
 	active = false
+
+
+func set_melee_body(collider: CollisionShape2D) -> void:
+	_melee_body = collider
+	if collider != null:
+		add_to_group(MELEE_BODY_GROUP)
+	elif is_in_group(MELEE_BODY_GROUP):
+		remove_from_group(MELEE_BODY_GROUP)
 
 
 func _physics_process(_delta: float) -> void:
@@ -77,7 +88,7 @@ func _physics_process(_delta: float) -> void:
 					return
 			_hit_targets.append(target)
 			var hit_pos: Vector2 = area.global_position
-			if area.receive_hit(attack_data, owner_actor, hit_pos, _incoming_direction(), self):
+			if area.receive_hit(attack_data, owner_actor, hit_pos, _incoming_direction(area), self):
 				hit_confirmed.emit(attack_data, target, hit_pos)
 
 
@@ -92,7 +103,8 @@ func _try_lethal_trade(other: Hitbox, hit_pos: Vector2) -> bool:
 	var theirs := other._owner_hurtbox()
 	if own == null or theirs == null or own.is_invincible or theirs.is_invincible:
 		return false
-	if not _target_in_front(theirs) or not other._target_in_front(own):
+	if not (_target_in_front(theirs) or body_hits(theirs)) \
+			or not (other._target_in_front(own) or other.body_hits(own)):
 		return false
 	if not has_clear_path_to(theirs.global_position) or not other.has_clear_path_to(own.global_position):
 		return false
@@ -101,8 +113,9 @@ func _try_lethal_trade(other: Hitbox, hit_pos: Vector2) -> bool:
 	# 同一对判定内先结算两边的伤害，再触发会暂停场景的命中反馈。
 	deactivate()
 	other.deactivate()
-	var landed := theirs.receive_hit(attack_data, owner_actor, hit_pos, _incoming_direction(), self)
-	var counter_landed := own.receive_hit(other.attack_data, other.owner_actor, hit_pos, other._incoming_direction(), other)
+	var landed := theirs.receive_hit(attack_data, owner_actor, hit_pos, _incoming_direction(theirs), self)
+	var counter_landed := own.receive_hit(other.attack_data, other.owner_actor, hit_pos,
+		other._incoming_direction(own), other)
 	if landed:
 		hit_confirmed.emit(attack_data, other.owner_actor, hit_pos)
 	if counter_landed:
@@ -152,7 +165,9 @@ func _target_in_front(area: Area2D) -> bool:
 	return (target - origin).dot(attack_direction) >= 0.0
 
 
-func _incoming_direction() -> Vector2:
+func _incoming_direction(target: Hurtbox) -> Vector2:
+	if not _target_in_front(target):
+		return _attack_origin().direction_to(target.global_position)
 	return attack_direction if impact_direction.is_zero_approx() else impact_direction
 
 
@@ -173,8 +188,26 @@ func _attack_origin() -> Vector2:
 
 
 func _combat_overlaps() -> Array[Area2D]:
-	# 按当前变换查询碰撞；快速转身连段时，Area2D 的重叠缓存可能仍对应上一帧朝向。
-	var shape_node := get_node("CollisionShape2D") as CollisionShape2D
+	var areas: Array[Area2D] = []
+	_collect_overlaps($CollisionShape2D, areas, false)
+	if is_instance_valid(_melee_body) and not _melee_body.disabled:
+		_collect_overlaps(_melee_body, areas, true)
+	return areas
+
+
+func body_hits(target: Hurtbox) -> bool:
+	if not is_instance_valid(_melee_body) or _melee_body.disabled \
+			or (collision_mask & target.collision_layer) == 0:
+		return false
+	var target_shape := target.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if target_shape == null or target_shape.disabled or not target.monitorable:
+		return false
+	return _melee_body.shape.collide(_melee_body.global_transform, target_shape.shape, target_shape.global_transform) \
+		and _can_reach(target, _melee_body, true)
+
+
+func _collect_overlaps(shape_node: CollisionShape2D, areas: Array[Area2D], body: bool) -> void:
+	# 使用当前变换查询，避免转身时沿用上一帧的重叠缓存。
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape_node.shape
 	query.transform = shape_node.global_transform
@@ -182,23 +215,28 @@ func _combat_overlaps() -> Array[Area2D]:
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	query.exclude = [get_rid()]
-	var areas: Array[Area2D] = []
 	for result in get_world_2d().direct_space_state.intersect_shape(query, 64):
 		var area := result.collider as Area2D
-		if area == null or not _target_in_front(area):
+		if area == null or area in areas:
 			continue
-		var target := area.global_position
-		if area is Hitbox:
-			var target_hurtbox: Hurtbox = area._owner_hurtbox()
-			if target_hurtbox != null:
-				target = target_hurtbox.global_position
-		if has_clear_path_to(target) or (area is Hurtbox and area.check_exposed_edges
-				and _can_hit_exposed_edge(area, shape_node)):
+		# 身体补充受击判定，刀刃负责拼刀判定。
+		if (body and not area is Hurtbox) or (not body and not _target_in_front(area)):
+			continue
+		if _can_reach(area, shape_node, body):
 			areas.append(area)
-	return areas
 
 
-func _can_hit_exposed_edge(target: Hurtbox, weapon: CollisionShape2D) -> bool:
+func _can_reach(area: Area2D, shape_node: CollisionShape2D, body: bool) -> bool:
+	var target := area.global_position
+	if area is Hitbox:
+		var target_hurtbox: Hurtbox = area._owner_hurtbox()
+		if target_hurtbox != null:
+			target = target_hurtbox.global_position
+	return has_clear_path_to(target) or (area is Hurtbox and area.check_exposed_edges
+		and _can_hit_exposed_edge(area, shape_node, body))
+
+
+func _can_hit_exposed_edge(target: Hurtbox, weapon: CollisionShape2D, body: bool) -> bool:
 	var collider := target.get_node(^"CollisionShape2D") as CollisionShape2D
 	var rectangle := collider.shape as RectangleShape2D
 	if rectangle == null:
@@ -213,7 +251,7 @@ func _can_hit_exposed_edge(target: Hurtbox, weapon: CollisionShape2D) -> bool:
 			if x == 0.0 and y == 0.0:
 				continue
 			var point := collider.global_transform * (extent * Vector2(x, y))
-			if (point - origin).dot(attack_direction) < 0.0:
+			if not body and (point - origin).dot(attack_direction) < 0.0:
 				continue
 			if weapon.shape.collide(weapon.global_transform, probe, Transform2D(0, point)) \
 					and has_clear_path_to(point):

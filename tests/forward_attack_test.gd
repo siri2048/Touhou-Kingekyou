@@ -36,7 +36,7 @@ func _run() -> void:
 			attack.cancel_attack()
 			attack._vertical_recovery_left = 0.0
 			front.position = actor.position + direction * 50.0
-			behind.position = actor.position - direction * 22.0
+			behind.position = actor.position - direction * (22.0 if direction.x != 0.0 else 64.0)
 			await physics_frame
 			await physics_frame
 			hits[0] = 0
