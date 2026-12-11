@@ -98,8 +98,8 @@ autoplay = "burn"
 
 [node name="FlameLight" type="PointLight2D" parent="."]
 position = Vector2(-0.5, -2)
-color = Color(1, 0.68, 0.34, 1)
-energy = 6.5
+color = Color(1, 0.78, 0.28, 1)
+energy = 5.2
 range_item_cull_mask = 3
 shadow_enabled = true
 shadow_color = Color(0, 0, 0, 0.85)

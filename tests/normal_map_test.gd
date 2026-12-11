@@ -6,7 +6,7 @@ const NormalMapTorchScript := preload("res://tests/normal_map_torch.gd")
 const DEFAULT_CAMERA_POS := Vector2(0.0, -40.0)
 const DEFAULT_CAMERA_ZOOM := Vector2(1.5, 1.5)
 const DEFAULT_LIGHT_HEIGHT := 56.0
-const DEFAULT_LIGHT_ENERGY := 6.5
+const DEFAULT_LIGHT_ENERGY := 5.2
 const DEFAULT_LIGHT_SCALE := 2.3
 
 @export var ambient_color: Color = Color(0.32, 0.35, 0.44, 1.0)
