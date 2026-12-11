@@ -1,6 +1,6 @@
 # 3D 转 2D 像素序列帧与法线贴图全流程调参指南
 
-本文档面向本项目（`Touhou-Kingekyou` / Godot 4.7 Forward+）的完整角色制作管线，涵盖：
+本文档记录本项目的 Forward+ 角色制作管线。命令中的 Windows 路径是示例，Godot 工程版本见 [工程配置](const.md)。
 
 1. **Blender 3D 模型准备与动作导出**（漫反射图集 + OpenGL 2D 法线贴图 + 紧凑裁剪 JSON + GIF 预览）
 2. **Godot 一键批处理导入**（`CanvasTexture` + `AnimationLibrary`）
@@ -269,7 +269,7 @@ powershell -ExecutionPolicy Bypass -File "c:\Users\Cyrilly\Documents\Touhou-King
 
 同时，`_snap_sprite_to_pixel_grid()` 已内建 `mirror_dx = -2.0 * animated_sprite.offset.x if animated_sprite.flip_h else 0.0`：当玩家按右转身（`flip_h = true`）时，会自动抵消紧凑裁剪帧非对称 `offset.x` 引起的横向位移，确保转身时脚底仍在同一条竖直线上，不会左右瞬移。
 
-### 4. 在实际游戏中跑起来（测试场景 & 主场景）
+### 4. 在测试场景与正式关卡中验证
 
 - **法线 + 动作交互测试场景**：在 Godot 中直接运行 `res://tests/normal-map-test.tscn`（`F6`）：
   - **`A / D` + `Space` + 冲刺/攻击/弹反**：直接操控咲夜在带法线砖墙与火把光的地牢里跑跳、贴墙、战斗（`P` 键可切换为自由相机模式）。
@@ -277,23 +277,23 @@ powershell -ExecutionPolicy Bypass -File "c:\Users\Cyrilly\Documents\Touhou-King
   - **`N` 键**：实时一键开关地牢瓦片和玩家角色的全部法线贴图做 A/B 对比（退出时自动恢复）。
   - **`Q / E` 键**：实时调节火把光源高度 `height`。
   - **`C` 键**：切换镜头跟随玩家；滚轮缩放细节看描边和像素网格。
-- **正式关卡场景**：在 Godot 中运行 `res://ui/main.tscn`（`F5`），由于主场景直接复用 `player/player.tscn`，无需任何额外配置即可直接以新贴图游玩，且兼容自动上台阶与数字键 `0` 像素化开关。
+- **正式关卡场景**。在 Godot 中按 `F5` 从标题开始选关，也可打开 `res://level/Level1/main.tscn` 按 `F6` 直进第 1 关。各关直接复用 `player/player.tscn`，支持自动上台阶与数字键 `0` 像素化开关。
 
 ---
 
 ## 五、阶段四：自动化验证与常见问题排错
 
-### 1. 一键回归测试命令（改动模型、贴图或玩家节点后建议全跑一遍）
+### 1. 回归测试与画面预览命令
 
 ```powershell
 $godot = "C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe"
 $proj  = "c:\Users\Cyrilly\Documents\Touhou-Kingekyou"
 
 # 1) 玩家贴图、描边 Shader、帧数与正/反法线极性（+ 输出对比截图到 .godot/vfx_previews/）
-& $godot --headless --path $proj --script res://tests/player_normal_run_test.gd
+& $godot --path $proj --script res://tests/player_normal_run_test.gd
 
 # 2) 地牢场景法线照明与极性预览
-& $godot --headless --path $proj --script res://tests/normal_map_preview.gd
+& $godot --path $proj --script res://tests/normal_map_preview.gd
 
 # 3) <=16px 自动上台阶与视觉平滑回归
 & $godot --headless --path $proj --script res://tests/step_up_test.gd

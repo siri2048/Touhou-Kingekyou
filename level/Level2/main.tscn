@@ -2,13 +2,13 @@
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
 [ext_resource type="PackedScene" path="res://enemies/enemy_melee.tscn" id="3_melee"]
-[ext_resource type="TileSet" path="res://Level/Level2/dungeon_tileset.tres" id="5_tileset"]
+[ext_resource type="TileSet" path="res://level/Level2/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
 [ext_resource type="PackedScene" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
 [ext_resource type="Script" uid="uid://d2i3x1c8u0mg1" path="res://ui/pixel_vfx_filter.gd" id="9_pixel_vfx_filter"]
 [ext_resource type="Script" uid="uid://037dhwlk3ocf" path="res://ui/vertical_follow_camera.gd" id="10_vertical_camera"]
-[ext_resource type="PackedScene" path="res://tests/normal_map_torch.tscn" id="11_torch"]
+[ext_resource type="PackedScene" path="res://level/shared/normal_map_torch.tscn" id="11_torch"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="12_dungeon_diff"]
 [ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="13_dungeon_norm"]
 

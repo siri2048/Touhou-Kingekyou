@@ -4,21 +4,39 @@ enum Kind { SPIDER, WISP, BUBBLE }
 
 const SILK := preload("res://enemies/spider_silk.gd")
 const SPIDER_SHEET := preload("res://assets/characters/ruins/spider.png")
-const WISP_TEXTURE := preload("res://assets/characters/ruins/wisp.png")
+const WISP_TEXTURE := preload("res://assets/characters/floating-flame.png")
 const SPIRIT_COLOR := preload("res://assets/shaders/ruin_wisp.gdshader")
+const FLAME_SHADER := preload("res://assets/shaders/ruin_flame.gdshader")
+const BUBBLE_SHADER := preload("res://assets/shaders/ruin_bubble.gdshader")
 
 @export var kind: Kind = Kind.SPIDER
 @export_range(0.5, 60.0, 0.5) var wisp_lifetime := 8.0
 @export_range(0.5, 10.0, 0.1) var silk_interval := 3.0
+@export_range(1.0, 30.0, 0.5) var flame_fps := 10.0
+@export_range(1.0, 10.0, 0.1) var flame_bloom_boost := 4.8
+@export var wisp_light_color := Color(0.12, 0.52, 0.64, 1.0)
+@export_range(0.0, 12.0, 0.05) var wisp_light_energy := 2.6
+@export_range(0.1, 6.0, 0.05) var wisp_light_scale := 1.4
+@export_range(0.0, 20.0, 0.5) var bubble_distortion_px := 7.5
+@export_range(24.0, 128.0, 2.0) var bubble_diameter := 56.0
+@export_range(0.0, 1.0, 0.05) var wisp_player_bias := 0.48
+@export_range(0.0, 1.0, 0.05) var bubble_player_bias := 0.28
+@export_range(16.0, 128.0, 2.0) var ground_clearance := 58.0
+@export_range(16.0, 128.0, 2.0) var wall_clearance := 46.0
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _contact: Hitbox = $Contact
 
+static var _bubble_quad_texture: ImageTexture
+
 var _origin := Vector2.ZERO
+var _drift_anchor := Vector2.ZERO
 var _age := 0.0
 var _silk_left := 0.8
 var _drift_phase := 0.0
 var _walk_direction := 1.0
+var _flame_light: PointLight2D
+var _bubble_overlay: Sprite2D
 
 
 func prepare_variant() -> void:
@@ -41,23 +59,58 @@ func _ready() -> void:
 	super._ready()
 	process_physics_priority = -1
 	_origin = global_position
+	_drift_anchor = _origin + Vector2(0, -42 if kind == Kind.BUBBLE else -76)
 	_drift_phase = randf() * TAU
 	_sprite.position = $Body.position
-	_sprite.texture = SPIDER_SHEET if kind == Kind.SPIDER else WISP_TEXTURE
-	_sprite.scale = Vector2.ONE * (2.0 if kind == Kind.WISP else 2.5)
-	var material := ShaderMaterial.new()
-	material.shader = SPIRIT_COLOR
-	material.set_shader_parameter("tint_as_flame", kind != Kind.SPIDER)
-	_sprite.material = material
 	if kind == Kind.SPIDER:
+		_sprite.texture = SPIDER_SHEET
+		_sprite.hframes = 1
+		_sprite.vframes = 1
+		_sprite.scale = Vector2.ONE * 2.5
+		var material := ShaderMaterial.new()
+		material.shader = SPIRIT_COLOR
+		material.set_shader_parameter("tint_as_flame", false)
+		_sprite.material = material
 		_sprite.region_enabled = true
 		_sprite.region_rect = Rect2(0, 12, 12, 8)
-	if kind == Kind.WISP:
+	else:
+		_sprite.texture = WISP_TEXTURE
+		_sprite.hframes = 8
+		_sprite.vframes = 1
+		_sprite.frame = 0
+		_sprite.region_enabled = false
+		_sprite.scale = Vector2.ONE * (1.05 if kind == Kind.WISP else 1.15)
+		var flame_mat := ShaderMaterial.new()
+		flame_mat.shader = FLAME_SHADER
+		flame_mat.set_shader_parameter("use_dark_cyan", true)
+		flame_mat.set_shader_parameter("outline_enabled", kind == Kind.WISP)
+		if kind == Kind.BUBBLE:
+			flame_mat.set_shader_parameter("dark_cyan_outer", Color(0.10, 0.48, 0.68))
+			flame_mat.set_shader_parameter("dark_cyan_mid", Color(0.24, 0.78, 1.00))
+			flame_mat.set_shader_parameter("dark_cyan_core", Color(0.42, 1.15, 1.38))
+		flame_mat.set_shader_parameter("bloom_boost", flame_bloom_boost)
+		_sprite.material = flame_mat
+		if kind == Kind.WISP:
+			_flame_light = AttackLight.create(
+				self, wisp_light_color, wisp_light_energy, wisp_light_scale, 32.0, $Body.position
+			)
+		else:
+			_flame_light = AttackLight.create(
+				self, Color(0.28, 0.82, 1.0, 1.0), 1.8, 1.5, 32.0, $Body.position
+			)
+			_setup_bubble_overlay()
+	if kind != Kind.SPIDER:
 		remove_from_group(&"enemies")
+	if kind == Kind.WISP:
 		hurtbox.is_invincible = true
 	else:
 		enable_stomp($Body)
-	if kind != Kind.BUBBLE:
+	if kind == Kind.BUBBLE:
+		rage_reward = 0.0
+		_contact.monitoring = false
+		_contact.monitorable = false
+		$Contact/CollisionShape2D.disabled = true
+	else:
 		var data := AttackData.new()
 		data.is_parryable = false
 		data.is_clashable = false
@@ -79,10 +132,9 @@ func _physics_process(delta: float) -> void:
 	if kind == Kind.SPIDER:
 		_update_spider(elapsed)
 	else:
-		_update_drift()
+		_update_drift(elapsed)
 	_move_at_time_rate(rate)
 	record_stomp_motion()
-	queue_redraw()
 
 
 func _update_spider(delta: float) -> void:
@@ -126,16 +178,74 @@ func _cast_silk() -> void:
 	add_child(silk)
 
 
-func _update_drift() -> void:
+func _update_drift(delta: float) -> void:
 	var is_bubble := kind == Kind.BUBBLE
-	var pace := 0.5 if is_bubble else 1.55
+	var pace := 0.55 if is_bubble else 1.6
+	var max_speed := 26.0 if is_bubble else 92.0
+	var wander_radius := 24.0 if is_bubble else 60.0
+	var player_bias := bubble_player_bias if is_bubble else wisp_player_bias
+	var repulsion := _compute_terrain_repulsion(global_position + $Body.position)
+	if is_instance_valid(target_player) and not target_player.is_dead and player_bias > 0.0:
+		var player_goal := target_player.global_position + Vector2(0, -48)
+		_drift_anchor = _drift_anchor.move_toward(player_goal, max_speed * player_bias * delta)
+	if not repulsion.is_zero_approx():
+		_drift_anchor += repulsion * (max_speed * 0.65 * delta)
 	var phase_angle := _age * pace + _drift_phase
-	var shift := Vector2(sin(phase_angle), sin(phase_angle * 1.37 + 1.4))
-	var goal := _origin + Vector2(0, -42 if is_bubble else -76) + shift * (22.0 if is_bubble else 62.0)
-	velocity = (goal - global_position).limit_length(24.0 if is_bubble else 86.0)
+	var shift := Vector2(
+		sin(phase_angle) * 0.72 + cos(phase_angle * 2.13 + 0.7) * 0.28,
+		sin(phase_angle * 1.37 + 1.4) * 0.72 + cos(phase_angle * 1.79 - 0.5) * 0.28
+	)
+	var goal := _drift_anchor + shift * wander_radius + repulsion * (36.0 if is_bubble else 72.0)
+	velocity = (goal - global_position).limit_length(max_speed)
 	_sprite.position.y = $Body.position.y + sin(_age * 8.0) * 1.5
+	_sprite.frame = int(floor(_age * flame_fps)) % 8
+	if _flame_light != null:
+		_flame_light.position = _sprite.position
+	if _bubble_overlay != null:
+		_bubble_overlay.position = _sprite.position
 	if not is_bubble:
 		_sprite.modulate.a = minf(1.0, (wisp_lifetime - _age) / 0.4)
+		if _flame_light != null:
+			_flame_light.energy = wisp_light_energy * _sprite.modulate.a
+
+
+func _compute_terrain_repulsion(center: Vector2) -> Vector2:
+	var space := get_world_2d().direct_space_state
+	var repulsion := Vector2.ZERO
+	var probes := [
+		[Vector2.DOWN, ground_clearance, 1.35],
+		[Vector2.UP, wall_clearance, 1.0],
+		[Vector2.LEFT, wall_clearance, 1.0],
+		[Vector2.RIGHT, wall_clearance, 1.0],
+	]
+	for probe in probes:
+		var dir: Vector2 = probe[0]
+		var dist: float = probe[1]
+		var weight: float = probe[2]
+		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(center, center + dir * dist, 1))
+		if not hit.is_empty():
+			var hit_dist := center.distance_to(hit.position)
+			var strength := clampf((dist - hit_dist) / dist, 0.0, 1.0)
+			repulsion -= dir * (strength * weight)
+	return repulsion
+
+
+func _setup_bubble_overlay() -> void:
+	if _bubble_quad_texture == null:
+		var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		image.fill(Color.WHITE)
+		_bubble_quad_texture = ImageTexture.create_from_image(image)
+	_bubble_overlay = Sprite2D.new()
+	_bubble_overlay.name = "BubbleOverlay"
+	_bubble_overlay.texture = _bubble_quad_texture
+	_bubble_overlay.position = $Body.position
+	_bubble_overlay.scale = Vector2.ONE * (bubble_diameter * 0.5)
+	_bubble_overlay.z_index = 1
+	var bubble_mat := ShaderMaterial.new()
+	bubble_mat.shader = BUBBLE_SHADER
+	bubble_mat.set_shader_parameter("distortion_px", bubble_distortion_px)
+	_bubble_overlay.material = bubble_mat
+	add_child(_bubble_overlay)
 
 
 func take_damage(data: AttackData, attacker: Node2D) -> void:
@@ -163,17 +273,3 @@ func die() -> void:
 
 func _on_contact_hit(_data: AttackData, _victim: Node2D, _point: Vector2) -> void:
 	_contact._hit_targets.clear()
-
-
-func _draw() -> void:
-	if kind == Kind.SPIDER:
-		return
-	var center: Vector2 = $Body.position
-	var color := Color(0.13, 1.15, 1.35, 0.3)
-	if kind == Kind.WISP:
-		color.a *= _sprite.modulate.a
-		draw_circle(center, 15.0 + sin(_age * 9.0) * 2.0, color)
-	else:
-		draw_circle(center, 23.0, Color(0.1, 0.52, 0.75, 0.21))
-		draw_arc(center, 22.0, 0, TAU, 36, Color(0.46, 1.1, 1.42, 0.85), 1.6, true)
-		draw_arc(center, 18.0, PI * 1.06, PI * 1.66, 12, Color(0.84, 1.2, 1.45), 2.0, true)

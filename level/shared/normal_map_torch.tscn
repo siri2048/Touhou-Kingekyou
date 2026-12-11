@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://tests/normal_map_torch.gd" id="1_torch_script"]
+[ext_resource type="Script" path="res://level/shared/normal_map_torch.gd" id="1_torch_script"]
 [ext_resource type="Texture2D" uid="uid://bh2q1cgxuyewy" path="res://assets/torch.png" id="2_torch_tex"]
 [ext_resource type="Texture2D" path="res://assets/torch_normal.png" id="3_torch_normal"]
 
@@ -98,8 +98,8 @@ autoplay = "burn"
 
 [node name="FlameLight" type="PointLight2D" parent="."]
 position = Vector2(-0.5, -2)
-color = Color(1, 0.68, 0.34, 1)
-energy = 6.5
+color = Color(1, 0.78, 0.28, 1)
+energy = 5.2
 range_item_cull_mask = 3
 shadow_enabled = true
 shadow_color = Color(0, 0, 0, 0.85)

@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rn11n8loin6q"
-path="res://.godot/imported/floating-flame.png-f00f51412b261f597ae0dd527664b95d.ctex"
+path="res://.godot/imported/floating-flame.png-cca430ab34494cc2296d660abfdfa294.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/floating-flame.png"
-dest_files=["res://.godot/imported/floating-flame.png-f00f51412b261f597ae0dd527664b95d.ctex"]
+source_file="res://assets/characters/floating-flame.png"
+dest_files=["res://.godot/imported/floating-flame.png-cca430ab34494cc2296d660abfdfa294.ctex"]
 
 [params]
 
