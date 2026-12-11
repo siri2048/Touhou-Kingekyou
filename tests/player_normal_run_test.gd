@@ -223,7 +223,7 @@ func _run() -> void:
 			and jump_seq.has(&"jump_fall") and jump_seq.has(&"jump_land") and jump_seq[-1] == &"idle",
 			"Holding Space allows a full jump and landing animation cycle (seq=%s)" % [jump_seq])
 
-		# Re-pressing Space during the fall neither reverses it nor restarts takeoff.
+		# Second Space in midair triggers double jump; a third Space during the fall neither reverses it nor queues a ground jump.
 		_send_key_action(&"jump", KEY_SPACE, true)
 		await _physics_steps(10)
 		_send_key_action(&"jump", KEY_SPACE, false)
@@ -233,12 +233,21 @@ func _run() -> void:
 				break
 		check(not player.is_on_floor() and anim_player.current_animation == &"jump_fall",
 			"The second Space press starts from the airborne falling pose")
+		_send_key_action(&"jump", KEY_SPACE, true)
+		await _physics_steps(2)
+		check(not player.is_on_floor() and player.velocity.y < 0.0 and player.air_jumps_left == 0,
+			"Pressing Space in midair triggers the double jump once")
+		_send_key_action(&"jump", KEY_SPACE, false)
+		for _i in range(60):
+			await physics_frame
+			if not player.is_on_floor() and anim_player.current_animation == &"jump_fall":
+				break
 		var fall_origin_y := player.global_position.y
 		_send_key_action(&"jump", KEY_SPACE, true)
 		await _physics_steps(3)
 		check(player.global_position.y > fall_origin_y and player.velocity.y >= 0.0
 			and (anim_player.current_animation == &"jump_fall" or player.is_on_floor()),
-			"Holding Space after a midair press leaves the player falling or landed")
+			"Holding Space after exhausting double jump leaves the player falling or landed")
 		for _i in range(90):
 			await physics_frame
 			if player.is_on_floor() and anim_player.current_animation == &"idle":

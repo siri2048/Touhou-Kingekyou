@@ -94,7 +94,13 @@ signal died
 
 # 跳跃。
 @export_group("Jump")
+## 地面起跳的初速度（负值向上，px/s）。
 @export var jump_velocity: float = -300.0
+## 空中二段跳初速度相对地面起跳速度的倍率。
+@export_range(0.5, 1.5, 0.02) var double_jump_velocity_scale: float = 0.92
+## 离地后允许额外起跳的次数（1 表示二段跳，0 表示禁用空中跳）。
+@export_range(0, 3, 1) var max_air_jumps: int = 1
+## 提前松开跳跃键时保留的上升速度比例（可变跳高）。
 @export var jump_cut: float = 0.45
 
 # 冲刺：按住方向键瞄准，长按冲刺键可持续突进。
@@ -152,6 +158,9 @@ var base_gravity: float = ProjectSettings.get_setting("physics/2d/default_gravit
 # 运行时状态。
 var jump_buffer_timer: float = 0.0
 var _ground_jump_requested := false
+var _air_jump_requested := false
+var air_jumps_left: int = 0
+var _air_jumped_this_frame := false
 var _web_hold_left := 0.0
 var _enemy_impulse_left := 0.0
 var _movement_frame := -1
@@ -204,6 +213,7 @@ func _ready():
 	hurtbox.parried.connect(_on_parried)
 	_sprite_offset = animated_sprite.position
 	dash_time_left = dash_capacity
+	air_jumps_left = max_air_jumps
 	get_node("/root/InputBuffer").register_actor(self)
 	if juice != null:
 		juice.actions_flushed.connect(_on_actions_flushed)
@@ -224,9 +234,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"parry") and not event.is_echo():
 		_start_parry()
-	# 在收到按键时判断落地，避免落地前一瞬的空中输入排成跳跃。
-	if is_on_floor() and event.is_action_pressed(&"jump"):
-		_ground_jump_requested = true
+	# 在收到按键时判断落地，避免落地前一瞬的空中输入排成地面跳跃。
+	if event.is_action_pressed(&"jump") and not event.is_echo():
+		if is_on_floor():
+			_ground_jump_requested = true
+		else:
+			_air_jump_requested = true
 
 
 ## 顿帧期间按下的输入，在冻结结束后按批次一次性送达。
@@ -235,8 +248,11 @@ func _on_actions_flushed(actions: Array) -> void:
 		return
 	if actions.has(&"parry"):
 		_start_parry()
-	if is_on_floor() and actions.has(&"jump"):
-		_ground_jump_requested = true
+	if actions.has(&"jump"):
+		if is_on_floor():
+			_ground_jump_requested = true
+		else:
+			_air_jump_requested = true
 
 
 func _start_parry() -> void:
@@ -414,6 +430,7 @@ func _physics_process(delta):
 	if _web_hold_left > 0.0:
 		_web_hold_left = maxf(0.0, _web_hold_left - delta)
 		_ground_jump_requested = false
+		_air_jump_requested = false
 		return
 	# 冲刺覆盖常规运动，期间忽略重力与转向，只按冲刺速度移动。
 	_tick_dash(delta)
@@ -421,7 +438,12 @@ func _physics_process(delta):
 		dash_buffer_timer -= delta
 	var ground_jump_pressed := _ground_jump_requested
 	_ground_jump_requested = false
+	var air_jump_pressed := _air_jump_requested
+	_air_jump_requested = false
+	_air_jumped_this_frame = false
 	var was_on_floor := is_on_floor()
+	if was_on_floor:
+		air_jumps_left = max_air_jumps
 	jump_buffer_timer = maxf(0.0, jump_buffer_timer - delta) if was_on_floor else 0.0
 	var attack := $BasicAttack as BasicAttack
 	var attack_in_progress := attack.locks_movement()
@@ -438,13 +460,13 @@ func _physics_process(delta):
 		is_wall_sliding = false
 		jump_buffer_timer = 0.0
 		if ground_jump_pressed and not attack_in_progress:
-			_handle_jump(true)
+			_handle_jump(true, false)
 		_try_start_dash()
 	else:
 		var air_attack := not was_on_floor and attack_requested
 		_apply_gravity(delta, air_attack and not attack.is_recovering())
 		_handle_wall_slide(air_attack)
-		_handle_jump(ground_jump_pressed)
+		_handle_jump(ground_jump_pressed, air_jump_pressed)
 		_handle_horizontal(delta, air_attack)
 		_try_start_dash()
 	var pre_pos := global_position
@@ -452,6 +474,7 @@ func _physics_process(delta):
 	move_and_slide()
 	_try_step_up(was_on_floor, pre_pos, pre_vel, delta)
 	if not was_on_floor and is_on_floor():
+		air_jumps_left = max_air_jumps
 		attack.notify_landed()
 	_movement_frame = Engine.get_physics_frames()
 	_movement_origin = pre_pos
@@ -493,6 +516,7 @@ func _try_stomp(previous_feet: Vector2) -> void:
 	_interrupt_dash_on_hit()
 	velocity.y = -235.0 * bounce
 	can_cut_jump = false
+	air_jumps_left = max_air_jumps
 
 
 func _apply_gravity(delta: float, soften_fall: bool = false) -> void:
@@ -512,7 +536,7 @@ func _apply_gravity(delta: float, soften_fall: bool = false) -> void:
 			velocity.y = minf(velocity.y + gravity_step, fall_limit)
 
 
-func _handle_jump(ground_jump_pressed: bool) -> void:
+func _handle_jump(ground_jump_pressed: bool, air_jump_pressed: bool = false) -> void:
 	if is_on_floor() and (ground_jump_pressed or jump_buffer_timer > 0.0):
 		jump_buffer_timer = 0.0
 		# 空格也可用来瞄准向上冲刺。
@@ -520,6 +544,14 @@ func _handle_jump(ground_jump_pressed: bool) -> void:
 		if not aiming_up_dash:
 			velocity.y = jump_velocity
 			can_cut_jump = true
+	elif not is_on_floor() and air_jump_pressed and air_jumps_left > 0:
+		var aiming_up_dash := _dash_pressed() and _can_dash() and _get_dash_direction().y < 0.0
+		if not aiming_up_dash:
+			air_jumps_left -= 1
+			velocity.y = jump_velocity * double_jump_velocity_scale
+			can_cut_jump = true
+			is_wall_sliding = false
+			_air_jumped_this_frame = true
 
 	# 可变跳高：提前松开跳跃键可缩短跳跃。
 	# 只截断真正跳跃的上升速度，向上冲刺后松键不能削掉冲刺保留的上升惯性。
@@ -965,6 +997,11 @@ func _update_animation(was_on_floor: bool = true) -> void:
 			return
 
 	if not on_floor:
+		if _air_jumped_this_frame:
+			_was_rising_airborne = true
+			if not _play_anim(&"jump_start", true, true):
+				_play_anim(&"jump_rise", false, true)
+			return
 		var rise_thresh := -apex_speed_threshold * 0.35
 		if was_on_floor:
 			if velocity.y < 0.0:
