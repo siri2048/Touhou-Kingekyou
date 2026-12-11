@@ -120,7 +120,10 @@ func _run() -> void:
 	_check(not actor.is_dead and is_zero_approx(actor.get_node("BasicAttack")._parry_followup_left), "parry followup consumes window and defeats the enemy")
 	await _restart()
 
-	await _wait_for_windup(0.068)
+	var basic_attack := actor.get_node(^"BasicAttack") as BasicAttack
+	# 从敌人的出刀时刻倒推，给玩家留出输入缓冲、前摇和首拍触及对手的时间。
+	var trade_lead := basic_attack.attack_buffer + basic_attack.attack_windup + basic_attack.frame_duration
+	await _wait_for_windup(trade_lead)
 	_key(KEY_J, true)
 	await physics_frame
 	await physics_frame

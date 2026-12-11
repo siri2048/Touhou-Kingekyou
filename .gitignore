@@ -2,3 +2,5 @@
 .godot/
 /android/
 .workbuddy/
+__pycache__/
+.DS_Store

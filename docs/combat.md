@@ -158,18 +158,18 @@ Hitbox 沿挥砍线段的 10%–100% 移动，Godot 用默认宽 22.5 的胶囊�
 
 ## 验证
 
-Godot 4.7.2 回归检查：
+在仓库根目录运行战斗回归。
 
-```powershell
-& 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --headless --path . --script res://tests/combat_test.gd
+```sh
+godot --headless --path . --script res://tests/combat_test.gd
 ```
 
 `tests/basic_attack_phase_test.gd` 使用实际玩家与刀盾骷髅场景，覆盖移动锁定、前摇取消、挥砍中受击、格挡后停止攻击动画，以及普通连段的循环。`tests/dash_chain_frame_test.gd` 验证末尾冲刺预输入等到收招后才执行。轨迹参考记录可用 `.\tests\generate_meac_reference.ps1` 重新生成。
 
-真实图形检查：
+图形模式可检查刀光、喷气和粒子的实际渲染。
 
-```powershell
-& 'C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe' --path . --script res://tests/combat_vfx_preview.gd
+```sh
+godot --path . --script res://tests/combat_vfx_preview.gd
 ```
 
 `.godot/vfx_previews/slash_progression.png` 展示从挥出到停手淡出的过程；`afterimages.png` 是冲刺残影逐帧生长的四帧，`dash_jet.png` 是冲刺喷气（气波 + 粒子 + 竖线）的四帧；`color_left.png`、`color_right.png` 是最大命中提亮的左右镜像对照；其余截图展示实际命中、路径粒子、角色移动后留在原地的拖尾和最终回收。
@@ -185,7 +185,7 @@ Godot 4.7.2 回归检查：
 图形预览：`--path . --script res://tests/cross_finisher_preview.gd`，输出 `.godot/cross_finisher_preview.png`。
 
 
-## 第三段：共轴旋转双飞刀（替换 X 形斩）
+## 共轴旋转双飞刀（独立测试）
 
 旧第三段保留为独立测试可触发的 `FlyingKnives` 实体。两把刀相差 180°，共享物理轴心、飞行状态、命中间隔和目标去重表，各自拥有刀刃、拖尾与 Hitbox。
 
@@ -230,7 +230,7 @@ Godot 4.7.2 回归检查：
 
 ### 导出参数清理
 
-`AttackData` 删除不再生效的 `hitstop_duration`、`shake_intensity`，以及尚无读取方的 `rage_gain`。命中顿帧仍由 `BasicAttack.hitstop_duration` 调整，命中震屏仍由 `BasicAttack.hit_shake_intensity` / `hit_shake_duration` 调整。未来实现命中怒气时再接入相应数据；`docs/doc.md` 中的原始接口草案与历史会话记录不代表当前全部已实现参数。
+`AttackData` 删除了 `hitstop_duration`、`shake_intensity` 和 `rage_gain`。命中顿帧由 `BasicAttack.hitstop_duration` 调整，命中震屏由 `BasicAttack.hit_shake_intensity` / `hit_shake_duration` 调整。早期接口可查阅 [Game Jam 策划归档](archive/game-jam-plan.md)。
 
 其余导出变量仍用于运行逻辑或动画轨道；旧 X 斩参数此前已不再导出。当前场景、资源没有上述三个已删除字段的序列化残留。
 
