@@ -1,4 +1,4 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://dyvx1r7jwhk70"]
 
 [ext_resource type="Texture2D" uid="uid://c5r2k72fuot8n" path="res://assets/dungeon-tileset.png" id="1_xeojp"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="2_48nuj"]
