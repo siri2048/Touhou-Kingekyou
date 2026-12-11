@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://ui/level_select.tscn" id="1_level_select"]
+[ext_resource type="Script" path="exit_map.gd" id="2_exit_map"]
+
+[node name="LevelSelect" instance=ExtResource("1_level_select")]
+script = ExtResource("2_exit_map")
+
+[node name="ArrivalFade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

@@ -47,6 +47,11 @@ func _visible_playfield(world: Node2D) -> Rect2:
 	return root.get_canvas_transform().affine_inverse() * rect
 
 
+func _wall_rect(world: Node2D, path: NodePath) -> Rect2:
+	var collider := world.get_node(path) as CollisionShape2D
+	return collider.global_transform * collider.shape.get_rect()
+
+
 func _check_follow_bounds(world: Node2D, camera: Camera2D, player: CharacterBody2D) -> void:
 	player.set_physics_process(false)
 	var right_wall := world.get_node("StaticBody2D2/CollisionShape2D") as CollisionShape2D
@@ -121,13 +126,17 @@ func _check_guarded_door() -> void:
 	var player := world.get_node("Player") as CharacterBody2D
 	player.set_physics_process(false)
 	var shaft_rect := _visible_playfield(world)
-	check(shaft_rect.position.x >= -326.001 and is_equal_approx(shaft_rect.end.x, 325.0),
+	var shaft_left := _wall_rect(world, ^"StaticBody2D/CollisionShape2D").end.x
+	var shaft_right := _wall_rect(world, ^"StaticBody2D2/CollisionShape2D").position.x
+	check(shaft_rect.position.x >= shaft_left - 0.001 and is_equal_approx(shaft_rect.end.x, shaft_right),
 		"level one's right wall bounds the initial shaft")
 	world.set("_door_guards_remaining", 0)
 	player.global_position = world.get_node("GuardedDoor").global_position
-	check(world._try_use_door(), "guarded door teleports the player")
+	check(world._can_use_door(), "the guarded door is available once its guards are defeated")
+	world._teleport_player(world.get_node("GuardedDoorArrival").global_position)
 	var arrival_rect := _visible_playfield(world)
-	check(is_equal_approx(arrival_rect.position.x, 3232.0)
+	var arrival_left := _wall_rect(world, ^"StaticBody2D6/CollisionShape2D").end.x
+	check(is_equal_approx(arrival_rect.position.x, arrival_left)
 		and is_equal_approx(arrival_rect.get_center().y, player.global_position.y),
 		"teleport immediately applies the arrival room framing")
 	player.position = Vector2(3900.0, 1120.0)
@@ -137,8 +146,8 @@ func _check_guarded_door() -> void:
 	player.position.x = 4220.0
 	camera._process(0.0)
 	var right_edge := _visible_playfield(world).end.x
-	check(is_equal_approx(right_edge, 4386.0),
-		"the east passage camera stops at StaticBody2D5 (right edge %.1f, expected 4386.0)" % right_edge)
+	var east_wall := _wall_rect(world, ^"StaticBody2D5/CollisionShape2D").position.x
+	check(is_equal_approx(right_edge, east_wall), "the east passage camera stops at StaticBody2D5")
 	var wall := StaticBody2D.new()
 	wall.position = Vector2(4310.0, 1120.0)
 	var collider := CollisionShape2D.new()
@@ -152,19 +161,50 @@ func _check_guarded_door() -> void:
 		"a newly added static body becomes the nearest wall automatically")
 	collider.disabled = true
 	camera._process(0.0)
-	check(is_equal_approx(_visible_playfield(world).end.x, 4386.0),
+	check(is_equal_approx(_visible_playfield(world).end.x, east_wall),
 		"a disabled collision shape releases the camera limit")
 	collider.disabled = false
 	wall.free()
 	camera._process(0.0)
-	check(is_equal_approx(_visible_playfield(world).end.x, 4386.0),
+	check(is_equal_approx(_visible_playfield(world).end.x, east_wall),
 		"removing the static body restores the original wall limit")
 	player.position = Vector2(3800.0, 350.0)
 	camera._process(0.0)
-	check(is_equal_approx(_visible_playfield(world).end.x, 3875.0),
+	var high_wall := _wall_rect(world, ^"StaticBody2D4/CollisionShape2D").position.x
+	check(is_equal_approx(_visible_playfield(world).end.x, high_wall),
 		"the higher passage uses its nearer static wall")
+	_check_lower_passage(world, camera, player)
 	world.queue_free()
 	await process_frame
+
+
+func _check_lower_passage(world: Node2D, camera: Camera2D, player: CharacterBody2D) -> void:
+	var tile_center := Vector2(114.5, 151.5) * 32.0
+	world._teleport_player(tile_center)
+	var previous_x := _visible_playfield(world).get_center().x
+	var largest_step := 0.0
+	var tracking_error := 0.0
+	for x in range(int(tile_center.x), 3100, -8):
+		player.position.x = x
+		camera._process(0.0)
+		var center_x := _visible_playfield(world).get_center().x
+		largest_step = maxf(largest_step, absf(center_x - previous_x))
+		tracking_error = maxf(tracking_error, absf(center_x - player.position.x))
+		previous_x = center_x
+	check(tracking_error < 0.01 and largest_step <= 8.01,
+		"lower passage tracks left from tile (114, 151) (error %.1f, largest step %.1f)"
+		% [tracking_error, largest_step])
+
+	player.position.x = 2020.0
+	camera._process(0.0)
+	var lower_left := _wall_rect(world, ^"StaticBody2D9/CollisionShape2D").end.x
+	check(is_equal_approx(_visible_playfield(world).position.x, lower_left),
+		"lower passage camera still stops at the actual left wall")
+	player.position.x = 4520.0
+	camera._process(0.0)
+	var lower_right := _wall_rect(world, ^"StaticBody2D7/CollisionShape2D").position.x
+	check(is_equal_approx(_visible_playfield(world).end.x, lower_right),
+		"lower passage camera still stops at the actual right wall")
 
 
 func _run() -> void:
