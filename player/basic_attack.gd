@@ -3,12 +3,14 @@ extends Node2D
 
 const IMPACT_SCENE := preload("res://common/attack_impact.tscn")
 const SLASH_SCENE := preload("res://player/slash_effect.tscn")
+const DIVE_SLAM_VFX := preload("res://player/dive_slam_vfx.gd")
 const RIPOSTE_PALETTE := preload("res://assets/vfx/riposte_palette.tres")
 
 signal attack_started(step: int)
 signal attack_finished(step: int)
 signal attack_windup_started(step: int)
 signal attack_interrupted
+signal dive_slam_triggered(impact_position: Vector2)
 
 @export_group("Basic Attack")
 ## 普攻范围总倍率，同时缩放挥砍判定、刀光和第三段飞刀的尺寸与投掷距离。
@@ -48,6 +50,11 @@ var dash_end_attack_buffer_window: float:
 @export_group("Vertical Attack")
 ## 上下普攻结束到下一次竖向出刀之间的间隔；可以预输入，但不会提前释放。
 @export_range(0.0, 0.5, 0.005) var vertical_attack_interval: float = 0.1
+@export_group("Dive Slam")
+## 空中向正下方冲刺时，落地前按下攻击键可触发下砸落地特效与伤害的时间窗口（秒）。
+@export_range(0.0, 1.0, 0.01, "suffix:s") var slam_preland_window: float = 0.25
+## 砸地冲击波的攻击参数；留空时复用普攻 AttackData。
+@export var slam_attack_data: AttackData
 @export_group("Flying Knife Finisher")
 ## 飞刀出程占地图可见半宽的比例，与刀身和判定尺寸分开调整。
 @export_range(0.1, 1.0, 0.05) var knife_distance_scale: float = 1.0
@@ -90,6 +97,9 @@ var _recovery_left := 0.0
 var _vertical_recovery_left: float = 0.0
 var _vertical_pending: bool = false
 var _vertical_pending_direction := Vector2.UP
+var _slam_window_left: float = 0.0
+var _slam_hitbox_left: float = 0.0
+var _slam_hitbox: Hitbox
 var _strike_cancelled: Array[bool] = [false, false, false]
 ## 出刀前的缓冲倒计时。此时尚未生成刀光，冲刺可以直接领取攻击输入，无需销毁挥砍特效。
 var _pending_attack: float = 0.0
@@ -119,6 +129,7 @@ func _ready() -> void:
 	cross_hitbox.clashed.connect(func(_other: Hitbox, _pos: Vector2): _strike_cancelled[2] = true)
 	cross_hitbox.attack_parried.connect(func(_other: Node2D, _pos: Vector2): _strike_cancelled[2] = true)
 	cross_hitbox.set_physics_process(false)
+	_setup_slam_hitbox()
 	for i in range(3):
 		hitboxes[i].owner_actor = actor
 		hitboxes[i].attack_blocked.connect(_on_attack_blocked)
@@ -204,6 +215,7 @@ func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
 	if _pending_attack > 0.0 and not actor.is_dashing:
 		return
 	if actor.is_dashing:
+		var arm_slam: bool = not actor.is_on_floor() and actor.dash_dir.y > 0.99 and slam_preland_window > 0.0
 		# 起步阶段的输入仍优先转为突刺；之后仅在末尾窗口缓存冲刺结束后的普攻。
 		var thrust := actor.get_node_or_null("DashThrust") as DashThrust
 		var time_until_end: float = actor.dash_time_until_end()
@@ -213,6 +225,8 @@ func request_attack(direction: Vector2 = Vector2.ZERO) -> void:
 				and time_until_end <= dash_end_attack_buffer_window + 0.000001:
 			inputs.enqueue(actor, &"attack", time_until_end + inputs.preinput_window,
 				{"combo_offset": _dash_combo_offset, "direction": direction})
+		if arm_slam:
+			_slam_window_left = slam_preland_window
 		return
 	if is_winding_up():
 		return
@@ -265,6 +279,11 @@ func locks_movement() -> bool:
 	return is_attacking or has_pending_attack() or is_recovering()
 
 
+## 空中前摇与挥舞期间阻止下落；后摇及未攻击时恢复正常下落。
+func suspends_fall() -> bool:
+	return (is_attacking and not knives_in_flight) or has_pending_attack()
+
+
 func interrupt_windup() -> void:
 	if has_pending_attack():
 		cancel_attack()
@@ -314,6 +333,10 @@ func cancel_attack() -> void:
 	_pending_attack = 0.0
 	_windup_left = 0.0
 	_recovery_left = 0.0
+	_slam_window_left = 0.0
+	_slam_hitbox_left = 0.0
+	if is_instance_valid(_slam_hitbox):
+		_slam_hitbox.deactivate()
 	inputs.clear(actor)
 	_dash_combo_offset = 0
 	current_step = 0
@@ -353,7 +376,58 @@ func _finish_swing() -> void:
 	attack_finished.emit(current_step)
 
 
+func _setup_slam_hitbox() -> void:
+	var shape_node := CollisionShape2D.new()
+	shape_node.name = "CollisionShape2D"
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(108.0, 36.0)
+	shape_node.shape = rect
+	_slam_hitbox = Hitbox.new()
+	_slam_hitbox.name = "DiveSlamHitbox"
+	_slam_hitbox.position = Vector2(0.0, -18.0)
+	_slam_hitbox.collision_layer = 8
+	_slam_hitbox.collision_mask = 64
+	_slam_hitbox.monitoring = false
+	_slam_hitbox.owner_actor = actor
+	_slam_hitbox.use_owner_origin = false
+	_slam_hitbox.allows_melee_trade = false
+	_slam_hitbox.attack_direction = Vector2.ZERO
+	_slam_hitbox.add_child(shape_node)
+	add_child(_slam_hitbox)
+	_slam_hitbox.set_physics_process(false)
+	_slam_hitbox.hit_confirmed.connect(_on_slam_hit_confirmed)
+
+
+func _on_slam_hit_confirmed(_data: AttackData, _target: Node2D, hit_pos: Vector2) -> void:
+	play_hit_feedback(hit_pos, Vector2.UP)
+
+
+func notify_landed() -> void:
+	if _slam_window_left <= 0.0 or actor.is_dead:
+		_slam_window_left = 0.0
+		return
+	_slam_window_left = 0.0
+	var impact_pos := actor.global_position
+	var vfx := DIVE_SLAM_VFX.new()
+	vfx.effect_intensity = effect_intensity
+	vfx.global_position = impact_pos
+	get_tree().current_scene.add_child(vfx)
+	var data: AttackData = slam_attack_data if slam_attack_data != null else attack_data
+	if data != null and is_instance_valid(_slam_hitbox):
+		_slam_hitbox.activate(data)
+		_slam_hitbox_left = 0.08
+		_slam_hitbox._physics_process(0.0)
+	juice.shake(2.2, 0.12, Vector2.DOWN)
+	dive_slam_triggered.emit(impact_pos)
+
+
 func advance_combat(delta: float) -> void:
+	_slam_window_left = maxf(0.0, _slam_window_left - delta)
+	if _slam_hitbox_left > 0.0 and is_instance_valid(_slam_hitbox):
+		_slam_hitbox._physics_process(0.0)
+		_slam_hitbox_left = maxf(0.0, _slam_hitbox_left - delta)
+		if _slam_hitbox_left <= 0.0:
+			_slam_hitbox.deactivate()
 	if knives_in_flight:
 		_vertical_recovery_left = maxf(0.0, _vertical_recovery_left - delta)
 		return

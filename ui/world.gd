@@ -216,3 +216,23 @@ func _show_result() -> void:
 		_duel_hud.show_result("同归于尽" if _opponent_defeated else "你已倒下")
 	elif _opponent_defeated and not hide_victory_ui:
 		_duel_hud.show_result("敌人已击败")
+
+
+func set_invincible_mode(enabled: bool) -> void:
+	if is_instance_valid(_player):
+		_player.invincible_mode = enabled
+
+
+func toggle_invincible_mode() -> void:
+	if is_instance_valid(_player):
+		set_invincible_mode(not _player.invincible_mode)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo and (
+				key.keycode == KEY_8 or key.physical_keycode == KEY_8
+				or key.keycode == KEY_KP_8 or key.physical_keycode == KEY_KP_8):
+			toggle_invincible_mode()
+			get_viewport().set_input_as_handled()

@@ -157,71 +157,269 @@ func _check_skeletons() -> void:
 	var shield := _spawn_fighter(1, Vector2(0, 0))
 	shield.set_physics_process(false)
 	shield._facing = 1.0
+	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/idle.png")
+		and shield.hit_flash_sprite.hframes == 4
+		and not shield._held_weapon.visible and not shield._shield.visible,
+		"the shield skeleton uses the new idle sprite sheet")
+	check(shield.hit_flash_sprite.material is ShaderMaterial
+		and (shield.hit_flash_sprite.material as ShaderMaterial).shader == load("res://assets/shaders/pixel_outline_flash.gdshader"),
+		"the shield skeleton uses the player-matching outline flash shader")
+	shield._begin_windup(shield.Strike.RUSH)
+	shield._begin_swing()
+	check(is_zero_approx(shield.velocity.x), "shield skeleton swing does not lunge forward")
 	check(not shield.hurtbox.receive_hit(AttackData.new(), player, shield.hurtbox.global_position, Vector2.LEFT)
 		and not shield.can_be_stomped(3.0), "the shield blocks frontal damage and frontal stomps")
+	check(shield.phase == shield.AttackPhase.CHASE and not shield.weapon.active and shield._guard_flash > 0.0,
+		"blocking a hit resets the shield skeleton state machine out of attack")
+	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/shield.png"),
+		"blocking a frontal hit switches the shield skeleton to shield.png")
+	check(get_nodes_in_group(&"shield_block_effects").size() >= 1,
+		"blocking spawns a ShieldBlockVfx semi-ellipse effect")
 	check(shield.hurtbox.receive_hit(AttackData.new(), player, shield.hurtbox.global_position, Vector2.RIGHT)
 		and shield.state == EnemyBase.State.DEAD, "a back strike kills a guarded skeleton")
+	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/death.png")
+		and is_equal_approx(shield.hit_flash_sprite.modulate.a, 1.0),
+		"killing the shield skeleton plays death.png without fading out")
+	shield.set_physics_process(true)
+	for _frame in range(32):
+		if not is_instance_valid(shield):
+			break
+		await physics_frame
+	var pixel_effects := get_nodes_in_group(&"pixel_death_effects")
+	check(not is_instance_valid(shield) and pixel_effects.size() >= 1,
+		"shield skeleton converts into pixel death particles on finish")
+	if not pixel_effects.is_empty():
+		var death_fx: Node = pixel_effects.back()
+		var death_particles := death_fx.get_node_or_null("PixelDeathParticles") as GPUParticles2D
+		check(death_fx.pixel_count > 0 and death_particles != null
+			and death_particles.one_shot and death_particles.emitting,
+			"pixel death VFX emits GPU particles for extracted opaque pixels")
+		death_fx.queue_free()
 	await process_frame
+
+	var reactive_shield := _spawn_fighter(1, Vector2(0, 0))
+	reactive_shield._facing = 1.0
+	_place_player(Vector2(45, 0))
+	reactive_shield._begin_windup(reactive_shield.Strike.RUSH)
+	var player_attack := player.get_node(^"BasicAttack") as BasicAttack
+	player_attack.set_physics_process(true)
+	player_attack.request_attack(Vector2.LEFT)
+	await _frames(3)
+	check(reactive_shield.phase == reactive_shield.AttackPhase.CHASE
+		and reactive_shield._guard_flash > 0.0
+		and reactive_shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/shield.png"),
+		"shield skeleton cancels windup into guard when player is about to hit it")
+	player_attack.cancel_attack()
+	player_attack.set_physics_process(false)
+	reactive_shield.queue_free()
+	await process_frame
+
 	shield = _spawn_fighter(1, Vector2(0, 0))
 	shield._facing = 1.0
 	_place_player(Vector2(0, -63))
 	await _frames(6)
 	check(shield._strike == shield.Strike.UPPERCUT and shield.phase == shield.AttackPhase.WINDUP,
 		"the shield skeleton can aim above itself")
+	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/attack.png")
+		and shield.hit_flash_sprite.hframes == 8 and shield.hit_flash_sprite.frame <= 5,
+		"shield windup plays the attack.png preparation frames")
 	shield._begin_swing()
+	shield._update_pose()
+	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/attack.png")
+		and shield.hit_flash_sprite.frame >= 6,
+		"shield swing plays the attack.png strike frames")
 	_key(KEY_I)
 	shield.weapon.parry_by(player.hurtbox)
 	check(shield.state == EnemyBase.State.STAGGERED and shield.hurtbox.receive_hit(AttackData.new(), player,
 		shield.hurtbox.global_position, Vector2.LEFT), "the shield opens to frontal damage after a parry")
+	shield.queue_free()
+	await process_frame
+
+	var parried_shield := _spawn_fighter(1, Vector2(0, 0))
+	parried_shield.set_physics_process(false)
+	parried_shield._facing = 1.0
+	parried_shield.on_parried(player)
+	check(parried_shield.state == EnemyBase.State.STAGGERED
+		and parried_shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/take_hit.png")
+		and parried_shield.hit_flash_sprite.frame >= 2,
+		"parry stagger switches the shield skeleton to take_hit.png")
+	parried_shield.queue_free()
 	await process_frame
 
 
 func _check_sword() -> void:
+	for node in get_nodes_in_group(&"pixel_death_effects"):
+		node.queue_free()
+	await process_frame
+
 	_place_player(Vector2(4, 0))
 	player.animated_sprite.flip_h = true
+	var offscreen_sword: EnemyBase = SWORD.instantiate()
+	offscreen_sword.position = Vector2(-450, 0)
+	arena.add_child(offscreen_sword)
+	await _frames(4)
+	check(offscreen_sword.phase == offscreen_sword.Phase.IDLE
+		and offscreen_sword.get_node("Sprite").texture == load("res://assets/characters/muramasa.png")
+		and offscreen_sword.z_index > -80,
+		"the reworked ancient sword uses muramasa.png, starts idle offscreen above walls")
+	var outline_node := offscreen_sword.get_node_or_null("Sprite/Outline") as Sprite2D
+	check(outline_node != null and outline_node.material is ShaderMaterial
+		and (outline_node.material as ShaderMaterial).shader == load("res://assets/shaders/cyan_outline_unshaded.gdshader"),
+		"the sword has an unshaded cyan outline shader")
+	var y_before: float = offscreen_sword.position.y
+	await _frames(10)
+	var idle_ghosts := get_nodes_in_group(&"afterimages")
+	check(offscreen_sword.phase == offscreen_sword.Phase.IDLE
+		and not is_equal_approx(offscreen_sword.position.y, y_before)
+		and idle_ghosts.size() >= 1
+		and is_equal_approx(idle_ghosts[0].initial_opacity, 0.8)
+		and idle_ghosts[0].opacity() < 0.8,
+		"the offscreen sword bobs vertically and always spawns fading 0.8-opacity cyan afterimages")
+	offscreen_sword.queue_free()
+	await process_frame
+
 	var sword: EnemyBase = SWORD.instantiate()
 	sword.position = Vector2(-136, 0)
 	arena.add_child(sword)
-	await _frames(8)
-	check(sword.phase == sword.Phase.CHARGE and sword.parries == 0, "the ancient sword starts with a gold charge")
-	for _frame in range(65):
+	await _frames(3)
+	check(sword.phase == sword.Phase.ALIGN and sword._side == -1.0,
+		"entering the screen triggers alignment on the closer left side")
+
+	var saw_charge := false
+	var saw_flash := false
+	var charge_start_x := 0.0
+	var max_pull_x := 0.0
+	for _frame in range(95):
 		await physics_frame
-		if sword.phase == sword.Phase.THRUST and sword.position.x > -85.0:
+		if sword.phase == sword.Phase.CHARGE:
+			if not saw_charge:
+				saw_charge = true
+				charge_start_x = sword.position.x
+				max_pull_x = charge_start_x
+			else:
+				max_pull_x = minf(max_pull_x, sword.position.x)
+		if sword.phase == sword.Phase.FLASH:
+			saw_flash = true
 			break
+	check(saw_charge and max_pull_x < charge_start_x - 10.0,
+		"the sword pulls backward nonlinearly during charge")
+	var flash_fx: Node = null
+	var flash_spawn_pos := Vector2.ZERO
+	if not get_nodes_in_group(&"muramasa_flash_effects").is_empty():
+		flash_fx = get_nodes_in_group(&"muramasa_flash_effects").back()
+		flash_spawn_pos = flash_fx.global_position
+	check(saw_flash and flash_fx != null and flash_fx.circle_radius > 0.0
+		and flash_fx.cylinder_length > flash_fx.circle_radius * 8.0,
+		"charge finishes with the MEAC LightEff1 flash VFX (solid circle + ultra-long horizontal cylinder)")
+
+	for _frame in range(25):
+		await physics_frame
+		if sword.phase == sword.Phase.DASH:
+			break
+	check(sword.phase == sword.Phase.DASH and sword.dash_speed >= 1500.0,
+		"the sword launches an even faster high-speed dash")
+	await _frames(2)
+	check((not is_instance_valid(flash_fx) or flash_fx.global_position.is_equal_approx(flash_spawn_pos)),
+		"the flash VFX flashes in place without moving with the dashing sword")
+	check(get_nodes_in_group(&"muramasa_dash_trails").size() >= 1
+		and get_nodes_in_group(&"afterimages").size() >= 2,
+		"dashing produces dense cyan Sprite2D afterimages and a MEAC dash trail")
+
+	for _frame in range(30):
+		if sword.position.x > -140.0:
+			break
+		await physics_frame
 	_key(KEY_I)
-	for _frame in range(32):
+	for _frame in range(25):
 		await physics_frame
 		if sword.parries == 1:
 			break
-	check(sword.parries == 1 and sword.phase == sword.Phase.RECOIL,
-		"the first live parry deflects the thrust into a slowing recoil")
+	check(sword.parries == 1 and sword.phase == sword.Phase.PARRY_RECOIL,
+		"the first live parry deflects the sword into parry recoil")
+
 	player.hurtbox.is_parrying = false
-	for _frame in range(85):
+	var wobble_ok := true
+	for _frame in range(60):
 		await physics_frame
-		if sword.phase == sword.Phase.CUT:
+		if sword.phase == sword.Phase.PARRY_RECOIL:
+			var axis: float = (sword._player_aim_pos() - (sword.global_position + sword.hurtbox.position)).angle()
+			if absf(angle_difference(sword._facing_angle, axis)) > deg_to_rad(20.5):
+				wobble_ok = false
+		if sword.phase == sword.Phase.CHARGE:
 			break
-	check(sword.phase == sword.Phase.CUT and sword._attack_dir == Vector2.DOWN,
-		"after the recoil, the sword attacks downward")
+	check(wobble_ok and sword.phase == sword.Phase.CHARGE and sword.position.x < player.position.x,
+		"recoil wobbles within +/-20 deg around player direction and returns to the same side")
+
+	for _frame in range(70):
+		await physics_frame
+		if sword.phase == sword.Phase.FLASH:
+			break
+	check(sword.phase == sword.Phase.FLASH, "second attack shows the parry flash before dashing")
+	for _frame in range(25):
+		await physics_frame
+		if sword.phase == sword.Phase.DASH:
+			break
+	check(sword.phase == sword.Phase.DASH, "second dash starts after parry recoil charge")
+
+	for _frame in range(25):
+		if sword.global_position.distance_to(player.global_position) <= 140.0:
+			break
+		await physics_frame
 	_key(KEY_I)
-	for _frame in range(30):
+	for _frame in range(25):
 		await physics_frame
 		if sword.parries == 2:
 			break
 	check(sword.parries == 2 and sword.phase == sword.Phase.REFLECTED,
-		"the second live parry turns the blade against enemies")
+		"the second live parry reflects the sword backward")
+
 	var victims: Array[EnemyBase] = []
-	for distance in [55.0, 113.0]:
-		var point: Vector2 = sword.position + sword._attack_dir * distance
+	for distance in [55.0, 110.0]:
+		var point: Vector2 = sword.position + sword._dash_dir * distance
 		var victim := _spawn_hazard(0, point)
 		victim.set_physics_process(false)
 		victims.append(victim)
-	await _frames(38)
+	for _frame in range(40):
+		await physics_frame
+		if sword.phase == sword.Phase.EMBEDDED:
+			break
 	check(not is_instance_valid(victims[0]) and not is_instance_valid(victims[1]),
-		"the reflected sword hits multiple enemies on its path")
-	check(sword.phase == sword.Phase.EMBEDDED and absf(sword.position.x) > 195.0,
-		"the reflected sword stops embedded in the wall")
-	await _frames(76)
-	check(not is_instance_valid(sword), "the embedded sword eventually clears the encounter")
+		"the reflected sword kills enemies along its path")
+	check(sword.phase == sword.Phase.EMBEDDED and absf(sword.position.x) > 220.0
+		and sword.z_index < -80,
+		"the reflected sword embeds into the wall with z_index behind SolidBlocks")
+	for _frame in range(75):
+		await physics_frame
+		if not is_instance_valid(sword):
+			break
+	var death_fx_nodes := get_nodes_in_group(&"pixel_death_effects")
+	check(not is_instance_valid(sword) and death_fx_nodes.size() >= 1,
+		"the embedded sword pauses then shatters into pixel GPU particles")
+	for node in death_fx_nodes:
+		node.queue_free()
+	await process_frame
+
+	# 未弹反分支：第一次飞到屏幕另一侧并保持水平进行第二次冲刺，第二次未弹反则飞出屏幕后释放。
+	_place_player(Vector2(4, 0))
+	player.hurtbox.is_invincible = true
+	var unparried: EnemyBase = SWORD.instantiate()
+	unparried.position = Vector2(-136, 0)
+	arena.add_child(unparried)
+	var reached_opposite_align := false
+	for _frame in range(180):
+		await physics_frame
+		if is_instance_valid(unparried) and unparried.attack_index == 1 and unparried.phase == unparried.Phase.ALIGN:
+			reached_opposite_align = true
+			break
+	check(reached_opposite_align and unparried._side == 1.0,
+		"an unparried first dash crosses to the opposite edge and aligns horizontally")
+	for _frame in range(220):
+		await physics_frame
+		if not is_instance_valid(unparried):
+			break
+	check(not is_instance_valid(unparried) and get_nodes_in_group(&"pixel_death_effects").is_empty(),
+		"an unparried second dash flies off-screen and frees itself cleanly")
+	player.hurtbox.is_invincible = false
 
 
 func _check_fairy() -> void:

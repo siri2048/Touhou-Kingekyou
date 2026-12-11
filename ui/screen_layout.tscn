@@ -141,6 +141,14 @@ offset_top = 26.0
 mouse_filter = 2
 theme_override_constants/separation = 18
 
+[node name="InvincibleStatus" type="Label" parent="Columns/RightHUD/Stats"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
+theme_override_font_sizes/font_size = 17
+text = "无敌模式已开启"
+autowrap_mode = 3
+
 [node name="Scores" type="VBoxContainer" parent="Columns/RightHUD/Stats"]
 layout_mode = 2
 mouse_filter = 2

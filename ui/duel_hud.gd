@@ -24,6 +24,7 @@ const LIFE_RETURN_SECONDS := 0.45
 @onready var _life_anchor: Marker2D = _player.get_node("LifeHudAnchor") if is_instance_valid(_player) else null
 @onready var _energy_label: Label = _stats.get_node("Meters/TimeEnergy/EnergyLabel")
 @onready var _clocks: Control = _stats.get_node("Meters/TimeEnergy/Clocks")
+@onready var _invincible_label: Label = _stats.get_node_or_null("InvincibleStatus") as Label
 
 var _score := 0
 var _high_score := 0
@@ -45,6 +46,8 @@ func _process(delta: float) -> void:
 	_advance_life_flight(delta)
 	if not is_instance_valid(_player):
 		return
+	if _invincible_label != null:
+		_invincible_label.visible = _player.invincible_mode
 	_update_life(_player.lives_left, _player.life_count)
 	var remaining: float = _player.parry_cooldown_left
 	_parry_status.text = "弹反就绪" if remaining <= 0.0 else "弹反冷却 %.1f s" % remaining

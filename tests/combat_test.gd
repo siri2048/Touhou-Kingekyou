@@ -251,8 +251,12 @@ func _test_hits() -> void:
 	await physics_frame
 	combat.request_attack()
 	check(combat.hitboxes[0].active and combat.visuals[0].source_tick == 21, "no preparation before damage is enabled")
-	check(combat.visuals[0].mesh != null and combat.visuals[0].get_node_or_null("Sword") == null,
-		"first active frame renders only a slash, without a sword")
+	var sword := combat.visuals[0].get_node_or_null("Sword") as Sprite2D
+	check(combat.visuals[0].mesh != null and sword != null and sword.visible
+		and sword.texture == load("res://assets/vfx/aqua_knife.png")
+		and is_equal_approx(absf(sword.scale.x), absf(sword.scale.y))
+		and sword.position.is_equal_approx(combat.visuals[0].center_offset + combat.visuals[0].main_vector * combat.visuals[0].slash_scale),
+		"first active frame renders tip-aligned non-stretched Aqua knife alongside slash")
 	combat.advance_combat(0.06)
 	check(hits == 1, "actual downward sword sweep hits dummy")
 	check(dummy.animation_player.current_animation == "hit_front" and dummy.sprite.frame == 5, "front hit restarts frame 6")

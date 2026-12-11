@@ -8,6 +8,9 @@ const SWEEP_PARTICLES := preload("res://common/sweep_particles.tscn")
 const AttackLightHelper := preload("res://common/attack_light.gd")
 const PLAYBACK_TICKS := TerraBladeSwing.TICK_COUNT - TerraBladeSwing.FIRST_ACTIVE_TICK
 const DEFAULT_SLASH_SCALE := 1.2
+const KNIFE_TEXTURE := preload("res://assets/vfx/aqua_knife.png")
+const KNIFE_TIP_OFFSET := Vector2(22.0, 0.0)
+const BASE_KNIFE_SLASH_SCALE := 0.7
 
 @export_range(0.0, 1.0) var phase: float = 0.0:
 	set(value):
@@ -39,10 +42,13 @@ var released: bool = false
 var trail_opacity: float = 1.0
 var emitted_particle_count: int = 0
 var _fade_elapsed: float = 0.0
+var _blade_fade_duration: float = 0.2
 var _history_elapsed: float = 0.0
 var _last_emitted_tick: int = TerraBladeSwing.FIRST_ACTIVE_TICK - 1
 var _tail_history := PackedVector2Array()
 var _particles: GPUParticles2D
+var sword_sprite: Sprite2D
+var _hide_sword: bool = false
 var light_color: Color = Color(0.28, 0.78, 1.0, 1.0)
 var _base_light_energy: float = 0.0
 var _light: PointLight2D
@@ -74,6 +80,13 @@ func _ready() -> void:
 		_particles.visibility_rect.size * size_ratio)
 	add_child(_particles)
 	_light = AttackLightHelper.create(self, light_color, 0.0, 1.35 * size_ratio, 34.0)
+	sword_sprite = Sprite2D.new()
+	sword_sprite.name = "Sword"
+	sword_sprite.texture = KNIFE_TEXTURE
+	sword_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sword_sprite.offset = KNIFE_TIP_OFFSET
+	sword_sprite.z_index = 1
+	add_child(sword_sprite)
 	swing = TerraBladeSwing.new()
 	if symmetric_sweep:
 		# 起手位于攻击轴负侧，收刀落在镜像角度；当前轨迹总计少扫约四十二度。
@@ -88,11 +101,13 @@ func _ready() -> void:
 
 
 func start(duration: float, glow_energy: float) -> void:
+	_hide_sword = glow_energy <= 0.0
 	(material as ShaderMaterial).set_shader_parameter("energy", glow_energy)
 	_base_light_energy = clampf(glow_energy / 3.2, 0.0, 2.0) * 3.4
 	if _light != null:
 		_light.color = light_color
 		_light.energy = _base_light_energy
+	_update_sword_pose()
 	animation_player.speed_scale = 0.25 / duration
 	animation_player.play("slash")
 	animation_player.advance(0.0)
@@ -130,6 +145,8 @@ func release() -> void:
 	follow_actor = null
 	animation_player.pause()
 	_tail_history = _current_history()
+	_blade_fade_duration = _compute_blade_fade_duration()
+	_update_sword_pose()
 
 
 func advance_tail(delta: float) -> void:
@@ -146,6 +163,7 @@ func advance_tail(delta: float) -> void:
 	trail_opacity = pow(1.0 - clampf(_fade_elapsed / fade_duration, 0.0, 1.0), 1.6)
 	(material as ShaderMaterial).set_shader_parameter("trail_opacity", trail_opacity)
 	_update_light()
+	_update_sword_pose()
 	_build_history_mesh(_tail_history)
 	# 继续保留节点，直到其世界空间的路径粒子播放完毕。
 	if _fade_elapsed >= maxf(fade_duration, 0.45):
@@ -160,6 +178,7 @@ func flash_hit() -> void:
 func advance_feedback(delta: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta / 0.085)
 	(material as ShaderMaterial).set_shader_parameter("hit_flash", hit_flash)
+	_update_sword_pose()
 
 
 func is_active_pose() -> bool:
@@ -173,8 +192,49 @@ func _apply_pose() -> void:
 	main_vector = raw_vector_at(source_tick) * Vector2(1.0, direction)
 	center_offset = _center_at(source_tick)
 	_update_light()
+	_update_sword_pose()
 	_build_history_mesh(_current_history())
 	_emit_sweep_particles()
+
+
+func _update_sword_pose() -> void:
+	if sword_sprite == null:
+		return
+	var blade_alpha := _blade_opacity()
+	var show_blade := not _hide_sword and cross_lane == 0.0 and blade_alpha > 0.001 and main_vector.length_squared() > 0.0001
+	sword_sprite.visible = show_blade
+	if not show_blade:
+		return
+	sword_sprite.position = center_offset + main_vector * slash_scale
+	sword_sprite.rotation = main_vector.angle() + PI
+	var uniform_scale := slash_scale / BASE_KNIFE_SLASH_SCALE
+	sword_sprite.scale = Vector2(uniform_scale, uniform_scale * direction)
+	var tint := Color.WHITE.lerp(Color(1.35, 1.55, 1.8, 1.0), hit_flash)
+	tint.a = blade_alpha
+	sword_sprite.modulate = tint
+
+
+func _compute_blade_fade_duration() -> float:
+	if _tail_history.is_empty():
+		return 0.0
+	var tip := raw_vector_at(source_tick)
+	var first_distinct := -1
+	for i in range(_tail_history.size()):
+		if not _tail_history[i].is_equal_approx(tip):
+			first_distinct = i
+			break
+	if first_distinct == -1:
+		return 0.0
+	var collapse_duration := float(_tail_history.size() - first_distinct) / TerraBladeSwing.AI_RATE
+	return minf(fade_duration, collapse_duration)
+
+
+func _blade_opacity() -> float:
+	if not released:
+		return 1.0
+	if _blade_fade_duration <= 0.0001:
+		return 0.0
+	return pow(1.0 - clampf(_fade_elapsed / _blade_fade_duration, 0.0, 1.0), 1.6)
 
 
 func _update_light() -> void:

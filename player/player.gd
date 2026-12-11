@@ -123,6 +123,7 @@ var _enemy_impulse_left := 0.0
 var _movement_frame := -1
 var _movement_origin := Vector2.ZERO
 var is_dead: bool = false
+var invincible_mode: bool = false
 var life_count: int = 1
 var lives_left: int = 1
 var _damage_protection_left: float = 0.0
@@ -231,7 +232,7 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 
 
 func _on_damaged(_data: AttackData, _attacker: Node2D, _hit_pos: Vector2) -> void:
-	if is_dead or _damage_protection_left > 0.0:
+	if is_dead or invincible_mode or _damage_protection_left > 0.0:
 		return
 	($BasicAttack as BasicAttack).interrupt_windup()
 	# 只中断普通冲刺和突刺。停时瞬步由 TimeArts 管理，受击时继续完成其施法。
@@ -363,11 +364,20 @@ func _physics_process(delta):
 		_enemy_impulse_left = maxf(0.0, _enemy_impulse_left - delta)
 		_apply_gravity(delta)
 	elif attack.locks_movement() or Input.is_action_just_pressed(&"attack"):
-		# 锁住主动走动、起跳和飞行，保留空中的重力与外部反冲。
+		# 锁住主动走动、起跳和飞行；前摇与挥舞期间禁止空中下落，保留上升惯性与后摇下落。
 		velocity.x = 0.0
 		is_wall_sliding = false
 		jump_buffer_timer = 0.0
-		_apply_gravity(delta)
+		var suspend_fall: bool = attack.suspends_fall() or (
+			not attack.locks_movement() and not attack.knives_in_flight
+			and Input.is_action_just_pressed(&"attack")
+		)
+		if suspend_fall:
+			if velocity.y < 0.0:
+				_apply_gravity(delta)
+			velocity.y = minf(velocity.y, 0.0)
+		else:
+			_apply_gravity(delta)
 		_try_start_dash()
 	else:
 		_apply_gravity(delta)
@@ -381,6 +391,8 @@ func _physics_process(delta):
 	var pre_vel := velocity
 	move_and_slide()
 	_try_step_up(was_on_floor, pre_pos, pre_vel, delta)
+	if not was_on_floor and is_on_floor():
+		attack.notify_landed()
 	_movement_frame = Engine.get_physics_frames()
 	_movement_origin = pre_pos
 	_try_stomp(pre_pos)
