@@ -15,14 +15,38 @@ signal life_lost
 signal died
 
 @export_group("Defense")
-@export_range(0.05, 0.5, 0.01) var parry_window: float = 0.18
-@export_range(0.0, 3.0, 0.05) var parry_cooldown: float = 0.6
+## 弹反判定窗口时长（秒）。
+@export_range(0.05, 0.5, 0.01, "suffix:s") var parry_window: float = 0.18
+## 弹反失败后的冷却时间（秒）；弹反成功会立即重置冷却。
+@export_range(0.0, 3.0, 0.05, "suffix:s") var parry_cooldown: float = 0.6
+## 弹反蓝色圆环在第一帧的起始缩放倍率（基准半径 35 px）。
+@export_range(0.5, 2.0, 0.05) var parry_ring_start_scale: float = 0.85
+## 弹反蓝色圆环在窗口结束时的目标缩放倍率。
+@export_range(1.0, 3.0, 0.05) var parry_ring_end_scale: float = 1.35
+## 弹反蓝色圆环放大的先快后慢缓出幂次；越大前期扩张越快。
+@export_range(1.0, 8.0, 0.5) var parry_ring_scale_power: float = 3.0
+## 弹反蓝色圆环透明度的先慢后快淡出幂次；越大前半段越清晰。
+@export_range(1.0, 8.0, 0.5) var parry_ring_fade_power: float = 2.5
 
 @export_group("Damage Feedback")
+## 受击时角色精灵红闪与回弹复位的持续时长（秒）。
 @export_range(0.0, 0.5, 0.01, "suffix:s") var damage_flash_duration: float = 0.16
+## 受击时角色精灵沿受击方向的瞬间视觉位移距离（像素）。
 @export_range(0.0, 12.0, 0.5, "suffix:px") var damage_visual_recoil: float = 4.0
+## 受击时镜头的震屏幅度（像素）。
 @export_range(0.0, 8.0, 0.1, "suffix:px") var damage_shake_intensity: float = 2.8
+## 受击时镜头的震屏持续时长（秒）。
 @export_range(0.0, 0.5, 0.01, "suffix:s") var damage_shake_duration: float = 0.15
+## 受击时触发的全屏顿帧时长（秒），默认与普攻命中顿帧一致（0.07s），设为 0 关闭。
+@export_range(0.0, 0.5, 0.005, "suffix:s") var damage_hitstop_duration: float = 0.07
+## 受击时屏幕四周红边闪烁的最大不透明度（由外向内递减）。
+@export_range(0.0, 1.0, 0.02) var damage_vignette_strength: float = 0.34
+## 受击时屏幕四周红边闪烁的淡出时长（秒）。
+@export_range(0.0, 1.5, 0.02, "suffix:s") var damage_vignette_duration: float = 0.25
+## 受击红边开始显现的内半径（0 为画面中心，1 为边缘中点；越大红边越贴近外缘）。
+@export_range(0.0, 1.0, 0.02) var damage_vignette_inner_radius: float = 0.62
+## 受击红边达到最大强度的外半径（1 为边缘中点，约 1.41 为四角；越大过渡越柔和）。
+@export_range(0.2, 1.8, 0.02) var damage_vignette_outer_radius: float = 1.15
 
 # 平台跳跃角色控制器。
 # 所有移动共用 CharacterBody2D 的速度，通过计时器和状态标记协调：
@@ -247,7 +271,10 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 	var direction := DamageReaction.hit_direction(self, attacker, hurtbox.impact_direction)
 	_damage_reaction.play(animated_sprite, direction, DAMAGE_FLASH_COLOR, damage_flash_duration, damage_visual_recoil)
 	if juice != null:
+		juice.hitstop(damage_hitstop_duration)
 		juice.shake(damage_shake_intensity, damage_shake_duration, direction)
+		juice.flash_damage_vignette(damage_vignette_strength, damage_vignette_duration,
+			damage_vignette_inner_radius, damage_vignette_outer_radius)
 	($BasicAttack as BasicAttack).interrupt_windup()
 	# 普通冲刺受击中断，停时瞬步由 TimeArts 管理。
 	_interrupt_dash_on_hit()
@@ -316,9 +343,28 @@ func _disable_after_death() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 
 
+func _parry_ring_progress() -> float:
+	if parry_window <= 0.0:
+		return 1.0
+	return clampf(1.0 - _parry_time / parry_window, 0.0, 1.0)
+
+
+func _parry_ring_scale(progress: float) -> float:
+	var eased := 1.0 - pow(1.0 - progress, parry_ring_scale_power)
+	return lerpf(parry_ring_start_scale, parry_ring_end_scale, eased)
+
+
+func _parry_ring_opacity(progress: float) -> float:
+	return maxf(0.0, 1.0 - pow(progress, parry_ring_fade_power))
+
+
 func _draw() -> void:
 	if is_instance_valid(hurtbox) and hurtbox.is_parrying:
-		draw_arc(hurtbox.position, 35.0, 0.0, TAU, 40, Color(0.48, 1.2, 1.4, 0.9), 2.0, true)
+		var progress := _parry_ring_progress()
+		var radius := 35.0 * _parry_ring_scale(progress)
+		var opacity := _parry_ring_opacity(progress)
+		if opacity > 0.001:
+			draw_arc(hurtbox.position, radius, 0.0, TAU, 40, Color(0.48, 1.2, 1.4, opacity), 2.0, true)
 
 
 func _process(delta: float) -> void:
@@ -350,7 +396,7 @@ func _physics_process(delta):
 		_parry_time = maxf(0.0, _parry_time - delta)
 		if _parry_time == 0.0:
 			hurtbox.is_parrying = false
-			queue_redraw()
+		queue_redraw()
 	get_node("/root/InputBuffer").tick(self, delta)
 	if _web_hold_left > 0.0:
 		_web_hold_left = maxf(0.0, _web_hold_left - delta)

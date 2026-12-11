@@ -18,6 +18,7 @@ signal action_buffered(action: StringName)
 ## 冻结期间需要缓存的动作，覆盖玩家在暂停时可以发出的指令。
 const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash", &"jump", &"parry",
 	&"suspend_knives", &"time_step", &"private_square"]
+const DAMAGE_VIGNETTE_SHADER := preload("res://assets/shaders/damage_vignette.gdshader")
 
 @export var hitstop_enabled: bool = true
 @export var screen_shake_enabled: bool = true
@@ -38,6 +39,14 @@ var _shake_clock: float = 0.0
 ## 镜头位移的单位轴向；零向量表示沿两个轴抖动。
 var _shake_axis := Vector2.ZERO
 
+var _vignette_layer: CanvasLayer
+var _vignette_rect: ColorRect
+var _vignette_material: ShaderMaterial
+var _vignette_remaining: float = 0.0
+var _vignette_duration: float = 0.0
+var _vignette_peak: float = 0.0
+var _vignette_current: float = 0.0
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -45,6 +54,7 @@ func _ready() -> void:
 	# 冲刺可能在玩家的 _physics_process 中暂停场景，使后续攻击控制器无法读到按键；
 	# 因此采样必须安排在最后，才能保留触发冻结这一帧的输入。
 	process_physics_priority = 100
+	_setup_damage_vignette()
 
 
 # 顿帧管理。
@@ -94,11 +104,32 @@ func shake_axis() -> Vector2:
 	return _shake_axis
 
 
+func flash_damage_vignette(strength: float = 0.34, duration: float = 0.25,
+		inner_radius: float = 0.62, outer_radius: float = 1.15) -> void:
+	if strength <= 0.0 or duration <= 0.0:
+		return
+	_sync_vignette_rect()
+	if is_instance_valid(_vignette_material):
+		var inner := clampf(inner_radius, 0.0, 1.0)
+		var outer := maxf(clampf(outer_radius, 0.2, 1.8), inner + 0.01)
+		_vignette_material.set_shader_parameter(&"inner_radius", inner)
+		_vignette_material.set_shader_parameter(&"outer_radius", outer)
+	_vignette_peak = maxf(_vignette_current, clampf(strength, 0.0, 1.0))
+	_vignette_duration = maxf(_vignette_remaining, duration)
+	_vignette_remaining = _vignette_duration
+	_set_vignette_strength(_vignette_peak)
+
+
+func damage_vignette_strength() -> float:
+	return _vignette_current
+
+
 # 逐帧更新。
 
 func _process(delta: float) -> void:
 	_tick_hitstop(delta)
 	_tick_shake(delta)
+	_tick_vignette(delta)
 
 
 func _physics_process(_delta: float) -> void:
@@ -170,10 +201,86 @@ func _restore_camera() -> void:
 	_shake_axis = Vector2.ZERO
 
 
+func _setup_damage_vignette() -> void:
+	_vignette_layer = CanvasLayer.new()
+	_vignette_layer.name = "DamageVignetteLayer"
+	_vignette_layer.layer = 5
+	_vignette_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_vignette_layer)
+
+	_vignette_rect = ColorRect.new()
+	_vignette_rect.name = "DamageVignette"
+	_vignette_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette_rect.visible = false
+	_vignette_rect.anchor_left = 0.0
+	_vignette_rect.anchor_top = 0.0
+	_vignette_rect.anchor_right = 1.0
+	_vignette_rect.anchor_bottom = 1.0
+	_vignette_rect.offset_left = 0.0
+	_vignette_rect.offset_top = 0.0
+	_vignette_rect.offset_right = 0.0
+	_vignette_rect.offset_bottom = 0.0
+	_vignette_material = ShaderMaterial.new()
+	_vignette_material.shader = DAMAGE_VIGNETTE_SHADER
+	_vignette_material.set_shader_parameter(&"strength", 0.0)
+	_vignette_rect.material = _vignette_material
+	_vignette_layer.add_child(_vignette_rect)
+
+
+func _sync_vignette_rect() -> void:
+	if not is_instance_valid(_vignette_rect):
+		return
+	var playfield := get_tree().get_first_node_in_group(&"playfield_frame") as Control
+	if is_instance_valid(playfield) and playfield.is_visible_in_tree():
+		var rect := playfield.get_global_rect()
+		if rect.size.x > 0.0 and rect.size.y > 0.0:
+			_vignette_rect.anchor_left = 0.0
+			_vignette_rect.anchor_top = 0.0
+			_vignette_rect.anchor_right = 0.0
+			_vignette_rect.anchor_bottom = 0.0
+			_vignette_rect.position = rect.position
+			_vignette_rect.size = rect.size
+			return
+	_vignette_rect.anchor_left = 0.0
+	_vignette_rect.anchor_top = 0.0
+	_vignette_rect.anchor_right = 1.0
+	_vignette_rect.anchor_bottom = 1.0
+	_vignette_rect.offset_left = 0.0
+	_vignette_rect.offset_top = 0.0
+	_vignette_rect.offset_right = 0.0
+	_vignette_rect.offset_bottom = 0.0
+
+
+func _set_vignette_strength(value: float) -> void:
+	_vignette_current = clampf(value, 0.0, 1.0)
+	if is_instance_valid(_vignette_material):
+		_vignette_material.set_shader_parameter(&"strength", _vignette_current)
+	if is_instance_valid(_vignette_rect):
+		_vignette_rect.visible = _vignette_current > 0.001
+
+
+func _tick_vignette(delta: float) -> void:
+	if _vignette_remaining <= 0.0:
+		return
+	_sync_vignette_rect()
+	_vignette_remaining = maxf(0.0, _vignette_remaining - delta)
+	if _vignette_remaining <= 0.0 or _vignette_duration <= 0.0:
+		_vignette_peak = 0.0
+		_set_vignette_strength(0.0)
+		return
+	var progress := clampf(1.0 - _vignette_remaining / _vignette_duration, 0.0, 1.0)
+	var envelope := pow(1.0 - progress, 1.8)
+	_set_vignette_strength(_vignette_peak * envelope)
+
+
 func reset_feedback() -> void:
 	_restore_camera()
 	shake_remaining = 0.0
 	hitstop_remaining = 0.0
+	_vignette_remaining = 0.0
+	_vignette_duration = 0.0
+	_vignette_peak = 0.0
+	_set_vignette_strength(0.0)
 	_buffered.clear()
 	if _owns_pause:
 		_owns_pause = false

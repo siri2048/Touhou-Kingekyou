@@ -35,7 +35,9 @@ func _run() -> void:
 	check(hearts.get_child_count() == 3 and hearts.get_child(2).visible, "HUD shows one heart per life")
 	var data := AttackData.new()
 	data.damage = 1000
+	var juice := root.get_node("Juice")
 	player.hurtbox.receive_hit(data, enemy, player.position)
+	check(juice.is_hitstopping(), "taking damage activates hitstop")
 	check(player.lives_left == 2 and not player.is_dead, "one lethal hit consumes exactly one test life")
 	check(life_status.get_parent() == world.get_node("DuelHUD/LifeFlight"), "life text moves into the playfield immediately")
 	check(hearts.get_parent() == life and not hearts.get_child(2).visible, "hearts stay in the sidebar and update immediately")
@@ -43,6 +45,7 @@ func _run() -> void:
 	check(player.lives_left == 2, "same contact during protection does not consume extra lives")
 	check(died_count[0] == 0 and not world.get_node("DuelHUD/Result").visible,
 		"remaining lives keep the game running")
+	juice.reset_feedback()
 	for _frame in range(16):
 		await physics_frame
 	check(hearts.get_child(1).visible and not hearts.get_child(2).visible, "one point of damage removes one heart")
@@ -55,6 +58,7 @@ func _run() -> void:
 	player._parry_time = 0.0
 	player.hurtbox.receive_hit(data, enemy, player.position)
 	check(player.lives_left == 1 and not player.is_dead, "second hit leaves one life")
+	juice.reset_feedback()
 	for _frame in range(16):
 		await physics_frame
 	player.hurtbox.receive_hit(data, enemy, player.position)
