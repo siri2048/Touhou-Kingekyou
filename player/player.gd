@@ -7,6 +7,7 @@ const STEP_FORWARD_MIN := 1.0
 const STEP_UP_CLEARANCE := 1.0
 const STEP_HEIGHT_EPSILON := 0.05
 const STEP_MIN_HEIGHT := 0.05
+const JUMP_APEX_PLAYBACK_SPEED := 2.0
 
 ## 冲刺实际触发时发出，供攻击控制器取消前摇并记录连段位置。
 signal dash_started(direction: Vector2)
@@ -154,6 +155,7 @@ var _web_hold_left := 0.0
 var _enemy_impulse_left := 0.0
 var _movement_frame := -1
 var _movement_origin := Vector2.ZERO
+var _movement_end := Vector2.ZERO
 var is_dead: bool = false
 var invincible_mode: bool = false
 var life_count: int = 1
@@ -191,7 +193,6 @@ var _step_visual_start_y: float = 0.0
 var _step_visual_elapsed: float = 0.0
 # 动画状态追踪：区分一次性过渡动画与循环态，避免过渡播放被打断或接续丢帧。
 var _anim_transition: StringName = &""
-var _was_rising_airborne: bool = false
 var _walk_settle_window := Vector2.ZERO
 
 
@@ -205,6 +206,8 @@ func _ready():
 	if juice != null:
 		juice.actions_flushed.connect(_on_actions_flushed)
 	if animation_player != null:
+		# 先写入当前动画帧的裁剪偏移，再由角色对齐绘制位置。
+		animation_player.process_priority = process_priority - 1
 		animation_player.animation_finished.connect(_on_animation_finished)
 	var basic_attack := get_node_or_null("BasicAttack") as BasicAttack
 	if basic_attack != null:
@@ -376,7 +379,14 @@ func _process(delta: float) -> void:
 # 例如角色横坐标为 12.37 时，若直接绘制，像素会偏离场景网格，产生相对背景漂浮的观感。
 func _snap_sprite_to_pixel_grid():
 	var mirror_dx: float = -2.0 * animated_sprite.offset.x if animated_sprite.flip_h else 0.0
-	var target := global_position + _sprite_offset + Vector2(mirror_dx, _step_visual_offset_y)
+	var body_position := global_position
+	var clip := animation_player.current_animation if animation_player != null else &""
+	if (clip == &"jump_fall" or clip == &"jump_land") \
+			and _movement_frame == Engine.get_physics_frames() \
+			and body_position == _movement_end and _movement_origin.y < _movement_end.y:
+		# 快速下落时在两个物理位置间插值，再做像素对齐。瞬移后的坐标直接使用。
+		body_position.y = lerpf(_movement_origin.y, _movement_end.y, Engine.get_physics_interpolation_fraction())
+	var target := body_position + _sprite_offset + Vector2(mirror_dx, _step_visual_offset_y)
 	if not snap_to_pixel_grid:
 		animated_sprite.global_position = target
 		return
@@ -442,6 +452,7 @@ func _physics_process(delta):
 		attack.notify_landed()
 	_movement_frame = Engine.get_physics_frames()
 	_movement_origin = pre_pos
+	_movement_end = global_position
 	_try_stomp(pre_pos)
 	_update_animation(was_on_floor)
 	if not is_dashing:
@@ -946,35 +957,21 @@ func _update_animation(was_on_floor: bool = true) -> void:
 			return
 
 	if not on_floor:
-		var rise_thresh := -apex_speed_threshold * 0.35
-		if was_on_floor:
-			if velocity.y < 0.0:
-				_was_rising_airborne = true
-				if not _play_anim(&"jump_start", true):
-					_play_anim(&"jump_rise")
-			else:
-				_was_rising_airborne = false
-				if not _play_anim(&"jump_apex", true):
-					_play_anim(&"jump_fall")
-			return
-
-		if velocity.y < rise_thresh:
-			_was_rising_airborne = true
-			if _anim_transition == &"jump_start":
+		if was_on_floor and velocity.y < 0.0:
+			if not _play_anim(&"jump_start", true):
+				_play_anim(&"jump_rise")
+		elif not was_on_floor and velocity.y < -apex_speed_threshold * 0.35:
+			if _anim_transition != &"jump_start":
+				_play_anim(&"jump_rise")
+		elif was_on_floor or _anim_transition != &"jump_apex":
+			# 只有从上升姿势过渡时才播过顶，并在明显下坠前播完。
+			var previous := animation_player.current_animation
+			if not was_on_floor and (previous == &"jump_start" or previous == &"jump_rise") \
+					and _play_anim(&"jump_apex", true, false, JUMP_APEX_PLAYBACK_SPEED):
 				return
-			_play_anim(&"jump_rise")
-		else:
-			if _was_rising_airborne:
-				_was_rising_airborne = false
-				if not _play_anim(&"jump_apex", true):
-					_play_anim(&"jump_fall")
-			elif _anim_transition == &"jump_apex":
-				return
-			else:
-				_play_anim(&"jump_fall")
+			_play_anim(&"jump_fall")
 		return
 
-	_was_rising_airborne = false
 	if not was_on_floor:
 		if _play_anim(&"jump_land", true):
 			return

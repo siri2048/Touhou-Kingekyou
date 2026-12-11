@@ -263,7 +263,7 @@ powershell -ExecutionPolicy Bypass -File "c:\Users\Cyrilly\Documents\Touhou-King
 - 地面移动：`idle` ⇄ `idle_to_run`（过渡）⇄ `walk` / `run`（按水平速度阈值与速率缩放自动切换防滑步）⇄ `run_to_idle`（过渡）⇄ `idle`
 - 空中跳跃：`jump_start`（起跳过渡）→ `jump_rise`（上升独立循环）→ `jump_apex`（过顶过渡）→ `jump_fall`（下落独立循环）→ `jump_land`（落地缓冲过渡）→ `idle` / `run`（落地时若仍在按方向键，`0.10s` 后自动衔接 `run`）
 - 普攻姿态：由 `BasicAttack.attack_started(step)` 直接触发 `attack_1` / `attack_2`（当前普通连段为两段循环，`attack_3` 保留给旧旋转飞刀测试）；前摇定格起手帧、后摇定格收招帧，挥砍按 `attack_duration()` 自动缩放播放速度，前摇或格挡打断时立即切回常态。
-- 在地面按 `Space` 起跳，提前松开会缩短跳跃。水平走下平台时会先播 `jump_apex`，再进 `jump_fall`。
+- 在地面按 `Space` 起跳，提前松开会缩短跳跃。顶点过渡以 2 倍速播放，水平走下平台时直接进入 `jump_fall`。
 
 如日后新增 `dash`、`attack` 等自定义动作，可在 `_update_animation()` 最前面或空中分支前插入优先级判断并调用 `_play_anim(&"attack", true)`。
 
