@@ -1,4 +1,3 @@
-class_name NormalMapTorch
 extends Node2D
 
 ## 带 8 帧火把动画与焰心点光源的可复用测试火把节点。
