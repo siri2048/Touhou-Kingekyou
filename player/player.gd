@@ -7,6 +7,7 @@ const STEP_FORWARD_MIN := 1.0
 const STEP_UP_CLEARANCE := 1.0
 const STEP_HEIGHT_EPSILON := 0.05
 const STEP_MIN_HEIGHT := 0.05
+const JUMP_APEX_PLAYBACK_SPEED := 2.0
 
 ## 冲刺实际触发时发出，供攻击控制器取消前摇并记录连段位置。
 signal dash_started(direction: Vector2)
@@ -27,6 +28,8 @@ signal died
 @export_range(1.0, 8.0, 0.5) var parry_ring_scale_power: float = 3.0
 ## 弹反蓝色圆环透明度的先慢后快淡出幂次；越大前半段越清晰。
 @export_range(1.0, 8.0, 0.5) var parry_ring_fade_power: float = 2.5
+## 弹反成功后进入无特效自动弹反状态的持续时长（秒）；期间再次弹反会重置计时。
+@export_range(0.0, 1.0, 0.01, "suffix:s") var auto_parry_window: float = 0.2
 
 @export_group("Damage Feedback")
 ## 受击时角色精灵红闪与回弹复位的持续时长（秒）。
@@ -92,7 +95,13 @@ signal died
 
 # 跳跃。
 @export_group("Jump")
+## 地面起跳的初速度（负值向上，px/s）。
 @export var jump_velocity: float = -300.0
+## 空中二段跳初速度相对地面起跳速度的倍率。
+@export_range(0.5, 1.5, 0.02) var double_jump_velocity_scale: float = 0.92
+## 离地后允许额外起跳的次数（1 表示二段跳，0 表示禁用空中跳）。
+@export_range(0, 3, 1) var max_air_jumps: int = 1
+## 提前松开跳跃键时保留的上升速度比例（可变跳高）。
 @export var jump_cut: float = 0.45
 
 # 冲刺：按住方向键瞄准，长按冲刺键可持续突进。
@@ -150,10 +159,14 @@ var base_gravity: float = ProjectSettings.get_setting("physics/2d/default_gravit
 # 运行时状态。
 var jump_buffer_timer: float = 0.0
 var _ground_jump_requested := false
+var _air_jump_requested := false
+var air_jumps_left: int = 0
+var _air_jumped_this_frame := false
 var _web_hold_left := 0.0
 var _enemy_impulse_left := 0.0
 var _movement_frame := -1
 var _movement_origin := Vector2.ZERO
+var _movement_end := Vector2.ZERO
 var is_dead: bool = false
 var invincible_mode: bool = false
 var life_count: int = 1
@@ -161,6 +174,7 @@ var lives_left: int = 1
 var _damage_protection_left: float = 0.0
 var _damage_reaction := DamageReaction.new()
 var _parry_time: float = 0.0
+var _auto_parry_time: float = 0.0
 var parry_cooldown_left: float = 0.0
 
 # 冲刺与贴墙状态。
@@ -191,7 +205,6 @@ var _step_visual_start_y: float = 0.0
 var _step_visual_elapsed: float = 0.0
 # 动画状态追踪：区分一次性过渡动画与循环态，避免过渡播放被打断或接续丢帧。
 var _anim_transition: StringName = &""
-var _was_rising_airborne: bool = false
 var _walk_settle_window := Vector2.ZERO
 
 
@@ -201,10 +214,13 @@ func _ready():
 	hurtbox.parried.connect(_on_parried)
 	_sprite_offset = animated_sprite.position
 	dash_time_left = dash_capacity
+	air_jumps_left = max_air_jumps
 	get_node("/root/InputBuffer").register_actor(self)
 	if juice != null:
 		juice.actions_flushed.connect(_on_actions_flushed)
 	if animation_player != null:
+		# 先写入当前动画帧的裁剪偏移，再由角色对齐绘制位置。
+		animation_player.process_priority = process_priority - 1
 		animation_player.animation_finished.connect(_on_animation_finished)
 	var basic_attack := get_node_or_null("BasicAttack") as BasicAttack
 	if basic_attack != null:
@@ -221,9 +237,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"parry") and not event.is_echo():
 		_start_parry()
-	# 在收到按键时判断落地，避免落地前一瞬的空中输入排成跳跃。
-	if is_on_floor() and event.is_action_pressed(&"jump"):
-		_ground_jump_requested = true
+	# 在收到按键时判断落地，避免落地前一瞬的空中输入排成地面跳跃。
+	if event.is_action_pressed(&"jump") and not event.is_echo():
+		if is_on_floor():
+			_ground_jump_requested = true
+		else:
+			_air_jump_requested = true
 
 
 ## 顿帧期间按下的输入，在冻结结束后按批次一次性送达。
@@ -232,8 +251,11 @@ func _on_actions_flushed(actions: Array) -> void:
 		return
 	if actions.has(&"parry"):
 		_start_parry()
-	if is_on_floor() and actions.has(&"jump"):
-		_ground_jump_requested = true
+	if actions.has(&"jump"):
+		if is_on_floor():
+			_ground_jump_requested = true
+		else:
+			_air_jump_requested = true
 
 
 func _start_parry() -> void:
@@ -253,6 +275,9 @@ func _start_parry() -> void:
 func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void:
 	time_arts.reward_parry()
 	parry_cooldown_left = 0.0
+	if auto_parry_window > 0.0:
+		_auto_parry_time = auto_parry_window
+		hurtbox.is_parrying = true
 	var basic_attack := get_node_or_null("BasicAttack") as BasicAttack
 	if basic_attack != null:
 		basic_attack.notify_parry_success()
@@ -288,6 +313,8 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 	is_dead = true
 	hurtbox.is_invincible = true
 	hurtbox.is_parrying = false
+	_parry_time = 0.0
+	_auto_parry_time = 0.0
 	velocity = Vector2.ZERO
 	is_dashing = false
 	animated_sprite.self_modulate = Color(0.48, 0.48, 0.54)
@@ -359,7 +386,7 @@ func _parry_ring_opacity(progress: float) -> float:
 
 
 func _draw() -> void:
-	if is_instance_valid(hurtbox) and hurtbox.is_parrying:
+	if is_instance_valid(hurtbox) and _parry_time > 0.0:
 		var progress := _parry_ring_progress()
 		var radius := 35.0 * _parry_ring_scale(progress)
 		var opacity := _parry_ring_opacity(progress)
@@ -376,7 +403,14 @@ func _process(delta: float) -> void:
 # 例如角色横坐标为 12.37 时，若直接绘制，像素会偏离场景网格，产生相对背景漂浮的观感。
 func _snap_sprite_to_pixel_grid():
 	var mirror_dx: float = -2.0 * animated_sprite.offset.x if animated_sprite.flip_h else 0.0
-	var target := global_position + _sprite_offset + Vector2(mirror_dx, _step_visual_offset_y)
+	var body_position := global_position
+	var clip := animation_player.current_animation if animation_player != null else &""
+	if (clip == &"jump_fall" or clip == &"jump_land") \
+			and _movement_frame == Engine.get_physics_frames() \
+			and body_position == _movement_end and _movement_origin.y < _movement_end.y:
+		# 快速下落时在两个物理位置间插值，再做像素对齐。瞬移后的坐标直接使用。
+		body_position.y = lerpf(_movement_origin.y, _movement_end.y, Engine.get_physics_interpolation_fraction())
+	var target := body_position + _sprite_offset + Vector2(mirror_dx, _step_visual_offset_y)
 	if not snap_to_pixel_grid:
 		animated_sprite.global_position = target
 		return
@@ -392,15 +426,21 @@ func _physics_process(delta):
 		if _damage_protection_left == 0.0:
 			hurtbox.is_invincible = false
 	parry_cooldown_left = maxf(0.0, parry_cooldown_left - delta)
+	var was_manual_parry := _parry_time > 0.0
+	var was_parry_timed := was_manual_parry or _auto_parry_time > 0.0
 	if _parry_time > 0.0:
 		_parry_time = maxf(0.0, _parry_time - delta)
-		if _parry_time == 0.0:
-			hurtbox.is_parrying = false
+	if _auto_parry_time > 0.0:
+		_auto_parry_time = maxf(0.0, _auto_parry_time - delta)
+	if was_parry_timed and _parry_time == 0.0 and _auto_parry_time == 0.0:
+		hurtbox.is_parrying = false
+	if was_manual_parry:
 		queue_redraw()
 	get_node("/root/InputBuffer").tick(self, delta)
 	if _web_hold_left > 0.0:
 		_web_hold_left = maxf(0.0, _web_hold_left - delta)
 		_ground_jump_requested = false
+		_air_jump_requested = false
 		return
 	# 冲刺覆盖常规运动，期间忽略重力与转向，只按冲刺速度移动。
 	_tick_dash(delta)
@@ -408,7 +448,12 @@ func _physics_process(delta):
 		dash_buffer_timer -= delta
 	var ground_jump_pressed := _ground_jump_requested
 	_ground_jump_requested = false
+	var air_jump_pressed := _air_jump_requested
+	_air_jump_requested = false
+	_air_jumped_this_frame = false
 	var was_on_floor := is_on_floor()
+	if was_on_floor:
+		air_jumps_left = max_air_jumps
 	jump_buffer_timer = maxf(0.0, jump_buffer_timer - delta) if was_on_floor else 0.0
 	var attack := $BasicAttack as BasicAttack
 	var attack_in_progress := attack.locks_movement()
@@ -425,13 +470,13 @@ func _physics_process(delta):
 		is_wall_sliding = false
 		jump_buffer_timer = 0.0
 		if ground_jump_pressed and not attack_in_progress:
-			_handle_jump(true)
+			_handle_jump(true, false)
 		_try_start_dash()
 	else:
 		var air_attack := not was_on_floor and attack_requested
 		_apply_gravity(delta, air_attack and not attack.is_recovering())
 		_handle_wall_slide(air_attack)
-		_handle_jump(ground_jump_pressed)
+		_handle_jump(ground_jump_pressed, air_jump_pressed)
 		_handle_horizontal(delta, air_attack)
 		_try_start_dash()
 	var pre_pos := global_position
@@ -439,9 +484,11 @@ func _physics_process(delta):
 	move_and_slide()
 	_try_step_up(was_on_floor, pre_pos, pre_vel, delta)
 	if not was_on_floor and is_on_floor():
+		air_jumps_left = max_air_jumps
 		attack.notify_landed()
 	_movement_frame = Engine.get_physics_frames()
 	_movement_origin = pre_pos
+	_movement_end = global_position
 	_try_stomp(pre_pos)
 	_update_animation(was_on_floor)
 	if not is_dashing:
@@ -480,6 +527,7 @@ func _try_stomp(previous_feet: Vector2) -> void:
 	_interrupt_dash_on_hit()
 	velocity.y = -235.0 * bounce
 	can_cut_jump = false
+	air_jumps_left = max_air_jumps
 
 
 func _apply_gravity(delta: float, soften_fall: bool = false) -> void:
@@ -499,7 +547,7 @@ func _apply_gravity(delta: float, soften_fall: bool = false) -> void:
 			velocity.y = minf(velocity.y + gravity_step, fall_limit)
 
 
-func _handle_jump(ground_jump_pressed: bool) -> void:
+func _handle_jump(ground_jump_pressed: bool, air_jump_pressed: bool = false) -> void:
 	if is_on_floor() and (ground_jump_pressed or jump_buffer_timer > 0.0):
 		jump_buffer_timer = 0.0
 		# 空格也可用来瞄准向上冲刺。
@@ -507,6 +555,14 @@ func _handle_jump(ground_jump_pressed: bool) -> void:
 		if not aiming_up_dash:
 			velocity.y = jump_velocity
 			can_cut_jump = true
+	elif not is_on_floor() and air_jump_pressed and air_jumps_left > 0:
+		var aiming_up_dash := _dash_pressed() and _can_dash() and _get_dash_direction().y < 0.0
+		if not aiming_up_dash:
+			air_jumps_left -= 1
+			velocity.y = jump_velocity * double_jump_velocity_scale
+			can_cut_jump = true
+			is_wall_sliding = false
+			_air_jumped_this_frame = true
 
 	# 可变跳高：提前松开跳跃键可缩短跳跃。
 	# 只截断真正跳跃的上升速度，向上冲刺后松键不能削掉冲刺保留的上升惯性。
@@ -919,7 +975,13 @@ func _update_animation(was_on_floor: bool = true) -> void:
 
 	if is_dashing:
 		_anim_transition = &""
-		if not _play_anim(&"run"):
+		var dash_anim := &"run"
+		if is_zero_approx(dash_dir.x):
+			if dash_dir.y < 0.0:
+				dash_anim = &"jump_rise"
+			elif dash_dir.y > 0.0:
+				dash_anim = &"jump_fall"
+		if not _play_anim(dash_anim):
 			_play_anim(&"idle")
 		return
 
@@ -946,35 +1008,25 @@ func _update_animation(was_on_floor: bool = true) -> void:
 			return
 
 	if not on_floor:
-		var rise_thresh := -apex_speed_threshold * 0.35
-		if was_on_floor:
-			if velocity.y < 0.0:
-				_was_rising_airborne = true
-				if not _play_anim(&"jump_start", true):
-					_play_anim(&"jump_rise")
-			else:
-				_was_rising_airborne = false
-				if not _play_anim(&"jump_apex", true):
-					_play_anim(&"jump_fall")
+		if _air_jumped_this_frame:
+			if not _play_anim(&"jump_start", true, true):
+				_play_anim(&"jump_rise", false, true)
 			return
-
-		if velocity.y < rise_thresh:
-			_was_rising_airborne = true
-			if _anim_transition == &"jump_start":
+		if was_on_floor and velocity.y < 0.0:
+			if not _play_anim(&"jump_start", true):
+				_play_anim(&"jump_rise")
+		elif not was_on_floor and velocity.y < -apex_speed_threshold * 0.35:
+			if _anim_transition != &"jump_start":
+				_play_anim(&"jump_rise")
+		elif was_on_floor or _anim_transition != &"jump_apex":
+			# 只有从上升姿势过渡时才播过顶，并在明显下坠前播完。
+			var previous := animation_player.current_animation
+			if not was_on_floor and (previous == &"jump_start" or previous == &"jump_rise") \
+					and _play_anim(&"jump_apex", true, false, JUMP_APEX_PLAYBACK_SPEED):
 				return
-			_play_anim(&"jump_rise")
-		else:
-			if _was_rising_airborne:
-				_was_rising_airborne = false
-				if not _play_anim(&"jump_apex", true):
-					_play_anim(&"jump_fall")
-			elif _anim_transition == &"jump_apex":
-				return
-			else:
-				_play_anim(&"jump_fall")
+			_play_anim(&"jump_fall")
 		return
 
-	_was_rising_airborne = false
 	if not was_on_floor:
 		if _play_anim(&"jump_land", true):
 			return

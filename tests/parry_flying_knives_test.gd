@@ -89,6 +89,8 @@ func run() -> void:
 	combat.cancel_attack()
 
 	# 6. 弹反蓝环缩放与非线性淡出校验
+	actor._auto_parry_time = 0.0
+	actor.hurtbox.is_parrying = false
 	actor._start_parry()
 	var p0: float = actor._parry_ring_progress()
 	var s0: float = actor._parry_ring_scale(p0)

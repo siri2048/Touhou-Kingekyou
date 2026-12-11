@@ -36,6 +36,9 @@ func run() -> void:
 			actor._try_start_dash()
 			actor.dash_buffer_timer = 0.0
 			check(actor.is_dashing and actor.dash_dir.is_equal_approx(expected), "实际冲刺使用归一化方向")
+			actor._update_animation(false)
+			var expected_anim := &"jump_rise" if (x == 0 and y < 0) else (&"jump_fall" if (x == 0 and y > 0) else &"run")
+			check(actor.animation_player.current_animation == expected_anim, "冲刺方向 (%d, %d) 播放 %s 动画" % [x, y, expected_anim])
 			actor._tick_dash(0.01)
 			check(is_equal_approx(actor.velocity.length(), actor.dash_speed), "斜向总速度与轴向相同")
 			attack.request_attack()

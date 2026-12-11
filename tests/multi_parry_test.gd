@@ -82,10 +82,28 @@ func _run() -> void:
 	check(parries[0] == 5 and enemies[3].state == EnemyBase.State.STAGGERED,
 		"same window parries a later fourth attack without pressing again")
 	juice.reset_feedback()
-	actor._physics_process(actor.parry_window)
-	check(not actor.hurtbox.is_parrying, "original window still expires on time")
+	check(is_equal_approx(actor.auto_parry_window, 0.2), "auto_parry_window defaults to 0.2s")
+	actor._physics_process(0.18)
+	check(actor._parry_time == 0.0 and actor._auto_parry_time > 0.0 and actor.hurtbox.is_parrying,
+		"after manual parry window ends, silent auto-parry stays active within 0.2s")
 	enemies[3].weapon.activate()
 	enemies[3].weapon._physics_process(0.0)
-	check(actor.is_dead, "attack after window expiry still deals lethal damage")
+	check(parries[0] == 6 and enemies[3].state == EnemyBase.State.STAGGERED
+		and is_equal_approx(actor._auto_parry_time, actor.auto_parry_window),
+		"auto-parry triggers on hit and resets the 0.2s timer")
+	juice.reset_feedback()
+	actor._physics_process(0.15)
+	enemies[3].weapon.activate()
+	enemies[3].weapon._physics_process(0.0)
+	check(parries[0] == 7 and enemies[3].state == EnemyBase.State.STAGGERED
+		and is_equal_approx(actor._auto_parry_time, actor.auto_parry_window),
+		"chained hits keep resetting auto-parry continuously")
+	juice.reset_feedback()
+	actor._physics_process(actor.auto_parry_window)
+	check(actor._auto_parry_time == 0.0 and not actor.hurtbox.is_parrying,
+		"auto-parry expires after 0.2s without attacks")
+	enemies[3].weapon.activate()
+	enemies[3].weapon._physics_process(0.0)
+	check(actor.is_dead, "attack after auto-parry expiry still deals lethal damage")
 	print("MULTI PARRY: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

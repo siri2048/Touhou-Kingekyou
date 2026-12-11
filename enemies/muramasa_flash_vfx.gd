@@ -5,8 +5,8 @@ const SOFT_TEX := preload("res://assets/vfx/meac/light_point_soft.png")
 
 ## 原地单次闪光（不跟随古剑位移），复刻 MEAC LightEff1（高光实心圆 + 横向超长圆柱）。
 @export_range(0.05, 1.0, 0.01) var duration: float = 0.18
-@export var flash_color: Color = Color(1.0, 0.16, 0.14, 1.0)
-@export var core_color: Color = Color(2.2, 0.38, 0.32, 1.0)
+@export var flash_color: Color = Color(1.0, 0.76, 0.18, 1.0)
+@export var core_color: Color = Color(2.3, 1.85, 0.65, 1.0)
 @export_range(1.0, 40.0, 0.5) var peak_circle_radius: float = 8.0
 @export_range(20.0, 400.0, 4.0) var peak_cylinder_length: float = 144.0
 @export_range(0.5, 12.0, 0.1) var peak_cylinder_half_height: float = 1.6
@@ -72,9 +72,9 @@ func _advance_shape() -> void:
 	var sw := maxf(soft_size.x, 1.0)
 	var sh := maxf(soft_size.y, 1.0)
 	_bar_bloom.scale = Vector2((bar_half_len * 2.1 * bloom_scale) / sw, (maxf(_bar_half_h, 0.6) * 2.2 * bloom_scale) / sh)
-	_bar_bloom.modulate = Color(flash_color.r * 1.45, flash_color.g * 0.75, flash_color.b * 0.72, bloom_alpha * 0.85 * _bloom_alpha)
+	_bar_bloom.modulate = Color(flash_color.r * 1.45, flash_color.g * 1.35, flash_color.b * 1.0, bloom_alpha * 0.85 * _bloom_alpha)
 	_circle_bloom.scale = Vector2((circle_radius * 2.5 * bloom_scale) / sw, (circle_radius * 2.5 * bloom_scale) / sh)
-	_circle_bloom.modulate = Color(flash_color.r * 1.55, flash_color.g * 0.88, flash_color.b * 0.85, bloom_alpha * _bloom_alpha)
+	_circle_bloom.modulate = Color(flash_color.r * 1.55, flash_color.g * 1.42, flash_color.b * 1.05, bloom_alpha * _bloom_alpha)
 	queue_redraw()
 
 
@@ -82,9 +82,9 @@ func _draw() -> void:
 	if _bloom_alpha <= 0.01:
 		return
 	var half_len := cylinder_length * 0.5
-	var glow_col := Color(flash_color.r * 1.65, flash_color.g * 0.94, flash_color.b * 0.86, 0.48 * _bloom_alpha)
-	var bar_core_col := Color(core_color.r * 0.95, core_color.g * 0.9, core_color.b * 0.88, _bloom_alpha)
-	var circle_halo_col := Color(flash_color.r * 1.7, flash_color.g, flash_color.b * 0.86, 0.48 * _bloom_alpha)
+	var glow_col := Color(flash_color.r * 1.6, flash_color.g * 1.45, flash_color.b * 1.05, 0.48 * _bloom_alpha)
+	var bar_core_col := Color(core_color.r * 0.95, core_color.g * 0.95, core_color.b * 0.92, _bloom_alpha)
+	var circle_halo_col := Color(flash_color.r * 1.65, flash_color.g * 1.5, flash_color.b * 1.1, 0.48 * _bloom_alpha)
 	var circle_core_col := Color(core_color.r, core_color.g, core_color.b, _bloom_alpha)
 
 	if half_len > 0.5 and _bar_half_h > 0.15:

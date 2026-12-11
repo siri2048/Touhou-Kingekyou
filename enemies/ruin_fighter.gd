@@ -4,9 +4,11 @@ enum Kind { SKELETON, SHIELD, FAIRY }
 enum Strike { RUSH, UPPERCUT, HEAVY, SWEEP }
 
 const WAVE := preload("res://enemies/ruin_wave.gd")
-const FAIRY := preload("res://assets/characters/ruins/fairy.png")
-const FAIRY_WEAPONS := [preload("res://assets/characters/ruins/long-sword.png"),
-	preload("res://assets/characters/ruins/club.png")]
+const FAIRY_IDLE := preload("res://assets/characters/old-capital-fairy/self.png")
+const FAIRY_WALK := preload("res://assets/characters/old-capital-fairy/walk.png")
+const FAIRY_FLY := preload("res://assets/characters/old-capital-fairy/fly.png")
+const FAIRY_ATTACK := preload("res://assets/characters/old-capital-fairy/attack.png")
+const FAIRY_WEAPON := preload("res://assets/characters/old-capital-fairy/weapon.png")
 const SWORD_IDLE := preload("res://assets/characters/sword-skeleton/idle.png")
 const SWORD_WALK := preload("res://assets/characters/sword-skeleton/walk.png")
 const SWORD_ATTACK := preload("res://assets/characters/sword-skeleton/attack.png")
@@ -25,6 +27,13 @@ const SHIELD_BLOCK_VFX := preload("res://enemies/shield_block_vfx.gd")
 const PIXEL_DEATH_VFX := preload("res://enemies/sprite_pixel_death_vfx.gd")
 const SKELETON_SPRITE_SCALE := 1.25
 const SKELETON_SPRITE_OFFSET_Y := -31.25
+const FAIRY_SPRITE_SCALE := 1.75
+const FAIRY_SPRITE_OFFSET_Y := -36.75 # -42.0 * 0.5 * 1.75
+const FAIRY_SHEET_COLS := 4
+const FAIRY_SHEET_ROWS := 2
+const FAIRY_WEAPON_SCALE := 1.5
+const FAIRY_WEAPON_HANDLE_OFFSET := Vector2(17.5, -10.0)
+const FAIRY_WEAPON_REST_ANGLE := -0.511
 const SHIELD_FACE_OFFSET := Vector2(36.25, -38.125)
 const SHIELD_GUARD_DURATION := 0.36
 const SKELETON_DEATH_DURATION := 0.42
@@ -51,7 +60,6 @@ var _sweep_next := false
 var _guard_flash := 0.0
 var _art_time := 0.0
 var _death_time := 0.0
-var _using_club := false
 var custom_windup_glint := false
 var _tip_glow: Node2D
 var _tip_glow_material: ShaderMaterial
@@ -88,11 +96,13 @@ func _ready() -> void:
 		_shield.visible = false
 		_setup_tip_glow()
 	else:
-		hit_flash_sprite.texture = FAIRY
-		hit_flash_sprite.scale = Vector2.ONE * 4.0
-		_held_weapon.texture = FAIRY_WEAPONS.pick_random()
-		_using_club = _held_weapon.texture == FAIRY_WEAPONS[1]
-		_held_weapon.scale = Vector2.ONE * 3.5
+		_set_sprite_sheet(FAIRY_IDLE, 1, 0, 1)
+		hit_flash_sprite.scale = Vector2.ONE * FAIRY_SPRITE_SCALE
+		hit_flash_sprite.position = Vector2(0.0, FAIRY_SPRITE_OFFSET_Y)
+		_held_weapon.texture = FAIRY_WEAPON
+		_held_weapon.offset = FAIRY_WEAPON_HANDLE_OFFSET
+		_held_weapon.scale = Vector2.ONE * FAIRY_WEAPON_SCALE
+		_held_weapon.visible = true
 		_shield.visible = false
 	enable_stomp($CollisionShape2D)
 
@@ -250,8 +260,7 @@ func on_parried(parrier: Node2D) -> void:
 		return
 	parry_stagger_duration = 1.55 if kind == Kind.FAIRY else 1.25
 	super.on_parried(parrier)
-	if _is_skeleton_sheet():
-		_update_skeleton_pose()
+	_update_pose()
 
 
 func die() -> void:
@@ -296,14 +305,14 @@ func _skeleton_death_tex() -> Texture2D:
 	return SWORD_DEATH if kind == Kind.SKELETON else SHIELD_DEATH
 
 
-func _set_sprite_sheet(tex: Texture2D, count: int, frame_idx: int) -> void:
+func _set_sprite_sheet(tex: Texture2D, h_count: int, frame_idx: int, v_count: int = 1) -> void:
 	if hit_flash_sprite.texture != tex:
 		hit_flash_sprite.texture = tex
-	if hit_flash_sprite.hframes != count:
-		hit_flash_sprite.hframes = count
-	if hit_flash_sprite.vframes != 1:
-		hit_flash_sprite.vframes = 1
-	hit_flash_sprite.frame = clampi(frame_idx, 0, count - 1)
+	if hit_flash_sprite.hframes != h_count:
+		hit_flash_sprite.hframes = h_count
+	if hit_flash_sprite.vframes != v_count:
+		hit_flash_sprite.vframes = v_count
+	hit_flash_sprite.frame = clampi(frame_idx, 0, h_count * v_count - 1)
 
 
 func _setup_tip_glow() -> void:
@@ -393,9 +402,77 @@ func _update_skeleton_pose() -> void:
 	_update_tip_glow()
 
 
+func _update_fairy_pose() -> void:
+	_shield.visible = false
+	hit_flash_sprite.position = Vector2(0.0, FAIRY_SPRITE_OFFSET_Y)
+	hit_flash_sprite.flip_h = _facing > 0.0
+	hit_flash_sprite.rotation = -_facing * 0.22 if state == State.STAGGERED else 0.0
+	hit_flash_sprite.modulate.a = 1.0
+
+	var airborne := not is_on_floor()
+	var walking := not airborne and absf(velocity.x) > 10.0
+	var windup_progress := 0.0
+	var swing_progress := 0.0
+	if state == State.STAGGERED:
+		_set_sprite_sheet(FAIRY_IDLE, 1, 0, 1)
+	elif phase == AttackPhase.WINDUP:
+		windup_progress = 1.0 - clampf(_phase_time / maxf(_windup_total, 0.01), 0.0, 1.0)
+		_set_sprite_sheet(FAIRY_ATTACK, FAIRY_SHEET_COLS, mini(4, int(windup_progress * 5.0)), FAIRY_SHEET_ROWS)
+	elif phase == AttackPhase.SWING:
+		swing_progress = 1.0 - clampf(_phase_time / maxf(_swing_total, 0.01), 0.0, 1.0)
+		_set_sprite_sheet(FAIRY_ATTACK, FAIRY_SHEET_COLS, 5 + mini(2, int(swing_progress * 3.0)), FAIRY_SHEET_ROWS)
+	elif airborne:
+		_set_sprite_sheet(FAIRY_FLY, FAIRY_SHEET_COLS, int(_art_time * 12.0) % 8, FAIRY_SHEET_ROWS)
+	elif walking:
+		_set_sprite_sheet(FAIRY_WALK, FAIRY_SHEET_COLS, int(_art_time * 10.0) % 8, FAIRY_SHEET_ROWS)
+	else:
+		_set_sprite_sheet(FAIRY_IDLE, 1, 0, 1)
+
+	_held_weapon.visible = state != State.DEAD
+	var target_angle := 0.0
+	if state == State.STAGGERED:
+		_held_weapon.position = Vector2(_facing * 14.0, -24.0)
+		target_angle = Vector2(_facing * 0.65, 1.0).angle()
+	elif phase == AttackPhase.WINDUP:
+		if _strike == Strike.UPPERCUT:
+			_held_weapon.position = Vector2(_facing * 14.0, -24.0)
+			target_angle = Vector2(_facing * 0.8, 0.65).angle()
+		else:
+			_held_weapon.position = Vector2(
+				-_facing * lerpf(6.0, 14.0, windup_progress),
+				lerpf(-40.0, -48.0, windup_progress)
+			)
+			target_angle = Vector2(-_facing * lerpf(0.55, 0.95, windup_progress), -1.0).angle()
+	elif phase == AttackPhase.SWING:
+		if _strike == Strike.HEAVY:
+			var arc := lerpf(-1.2, 0.55, smoothstep(0.0, 0.78, swing_progress))
+			var dir := Vector2(cos(arc) * _facing, sin(arc))
+			_held_weapon.position = Vector2(_facing * 14.0, -34.0) + dir * 6.0
+			target_angle = dir.angle()
+		elif _strike == Strike.UPPERCUT:
+			var arc := lerpf(0.35, -1.55, smoothstep(0.0, 0.75, swing_progress))
+			var dir := Vector2(cos(arc) * _facing, sin(arc))
+			_held_weapon.position = Vector2(_facing * 14.0, -38.0)
+			target_angle = dir.angle()
+		else:
+			var arc := lerpf(-0.45, 0.25, smoothstep(0.0, 0.8, swing_progress))
+			var dir := Vector2(cos(arc) * _facing, sin(arc))
+			_held_weapon.position = Vector2(_facing * 18.0, -34.0)
+			target_angle = dir.angle()
+	else:
+		var bob := sin(_art_time * 12.0) * 1.5 if walking else (sin(_art_time * 14.0) * 2.0 if airborne else 0.0)
+		var sway := sin(_art_time * 10.0) * 0.14 if walking else (sin(_art_time * 12.0) * 0.1 if airborne else 0.0)
+		_held_weapon.position = Vector2(_facing * 20.0, -39.0 + bob)
+		target_angle = Vector2(_facing * 0.65, -1.0).angle() + _facing * sway
+	_held_weapon.rotation = target_angle - FAIRY_WEAPON_REST_ANGLE
+
+
 func _update_pose() -> void:
 	if _is_skeleton_sheet():
 		_update_skeleton_pose()
+		return
+	if kind == Kind.FAIRY:
+		_update_fairy_pose()
 		return
 	var center := hurtbox.position
 	var walking := absf(velocity.x) > 10.0
@@ -425,16 +502,10 @@ func _draw() -> void:
 	if state == State.DEAD:
 		return
 	var center := hurtbox.position
-	if kind == Kind.FAIRY:
-		_draw_wings(center)
-		if _using_club and _held_weapon.visible:
-			var head := _held_weapon.position + Vector2(0, -15).rotated(_held_weapon.rotation)
-			for x in [-7, 0, 7]:
-				draw_line(head + Vector2(x, 0), head + Vector2(x * 1.4, -6), Color("#9298a2"), 2.0)
 	if _guard_flash > 0.0 and kind != Kind.SHIELD:
 		draw_arc(center + Vector2(_facing * 18, 0), 17, 0, TAU, 28, Color(0.7, 1.2, 1.7), 2.0, true)
 	if state == State.STAGGERED:
-		draw_arc(center + Vector2(0, -31), 10, 0, TAU, 18, Color(1.25, 0.8, 0.24), 2.0, true)
+		draw_arc(center + Vector2(0, -38 if kind == Kind.FAIRY else -31), 10, 0, TAU, 18, Color(1.25, 0.8, 0.24), 2.0, true)
 		return
 
 
@@ -444,10 +515,3 @@ func _strike_color() -> Color:
 	if _strike == Strike.HEAVY:
 		return Color(1.4, 1.05, 0.3)
 	return Color(1.26, 1.28, 1.45)
-
-
-func _draw_wings(center: Vector2) -> void:
-	var wing_span := 41.0 + sin(_art_time * 16.0) * 7.0
-	for side in [-1, 1]:
-		draw_colored_polygon(PackedVector2Array([center, center + Vector2(side * wing_span, -29),
-			center + Vector2(side * 30, 2), center + Vector2(side * 13, 11)]), Color(0.39, 0.75, 1.0, 0.49))

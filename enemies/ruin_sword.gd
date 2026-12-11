@@ -37,8 +37,8 @@ const BLADE_HALF_WIDTH := 8.0
 
 @export_group("Muramasa Flash")
 @export_range(0.05, 1.0, 0.01) var flash_duration: float = 0.18
-@export var flash_color: Color = Color(1.0, 0.16, 0.14, 1.0)
-@export var flash_core_color: Color = Color(2.2, 0.38, 0.32, 1.0)
+@export var flash_color: Color = Color(1.0, 0.76, 0.18, 1.0)
+@export var flash_core_color: Color = Color(2.3, 1.85, 0.65, 1.0)
 @export_range(1.0, 40.0, 0.5) var flash_circle_radius: float = 8.0
 @export_range(20.0, 400.0, 4.0) var flash_cylinder_length: float = 144.0
 @export_range(0.5, 12.0, 0.1) var flash_cylinder_half_height: float = 1.6

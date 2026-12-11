@@ -402,9 +402,11 @@ func _check_sword() -> void:
 	var tip_glow := sword.get_node_or_null("TipGlow") as Node2D
 	check(sword.phase == sword.Phase.ALIGN and sword._side == -1.0 and sword.align_speed >= 600.0
 		and sword.flash_duration <= 0.22 and sword.flash_circle_radius > 0.0
-		and sword.flash_cylinder_length > 0.0 and sword.flash_color.r > sword.flash_color.b * 4.0
+		and sword.flash_cylinder_length > 0.0
+		and sword.flash_color.r >= 0.85 and sword.flash_color.g >= 0.6
+		and sword.flash_color.g > sword.flash_color.b * 2.5
 		and tip_glow != null and not tip_glow.visible,
-		"entering the screen triggers fast alignment, exposes flash parameters, and hides TipGlow")
+		"entering the screen triggers fast alignment, exposes gold flash parameters, and hides TipGlow")
 
 	var min_screen_fraction := 1.0
 	var saw_charge := false
@@ -434,9 +436,10 @@ func _check_sword() -> void:
 	check(saw_flash and flash_fx != null and flash_fx.duration <= 0.22
 		and flash_fx.circle_radius > 0.0 and flash_fx.circle_radius <= 10.0
 		and flash_fx.cylinder_length <= 180.0 and flash_fx.cylinder_length > flash_fx.circle_radius * 8.0
-		and flash_fx._circle_bloom.modulate.r > flash_fx._circle_bloom.modulate.b * 4.0
+		and flash_fx._circle_bloom.modulate.r > flash_fx._circle_bloom.modulate.b * 3.0
+		and flash_fx._circle_bloom.modulate.g > flash_fx._circle_bloom.modulate.b * 2.5
 		and flash_spawn_pos.distance_to(sword._blade_tip_position()) <= 1.5,
-		"charge finishes with a compact single red flash VFX at the sword tip")
+		"charge finishes with a compact single gold parry flash VFX at the sword tip")
 
 	for _frame in range(25):
 		await physics_frame
@@ -606,13 +609,29 @@ func _check_sword() -> void:
 func _check_fairy() -> void:
 	_place_player(Vector2(58, 0))
 	var fairy := _spawn_fighter(2, Vector2(0, 0))
+	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/self.png")
+		and fairy.hit_flash_sprite.hframes == 1 and fairy.hit_flash_sprite.vframes == 1
+		and fairy._held_weapon.texture == load("res://assets/characters/old-capital-fairy/weapon.png"),
+		"old capital fairy uses self.png and weapon.png on spawn")
 	await _frames(4)
 	check(fairy._strike == fairy.Strike.HEAVY and fairy._windup_total > 0.8,
 		"the fairy starts with the slower gold heavy strike")
+	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/attack.png")
+		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2
+		and fairy.hit_flash_sprite.frame <= 4 and fairy.hit_flash_sprite.flip_h,
+		"fairy heavy windup plays attack.png preparation frames facing right")
 	fairy._begin_swing()
+	fairy._update_pose()
+	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/attack.png")
+		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2
+		and fairy.hit_flash_sprite.frame >= 5,
+		"fairy heavy swing plays attack.png strike frames")
 	_key(KEY_I)
 	fairy.weapon.parry_by(player.hurtbox)
 	check(fairy.state == EnemyBase.State.STAGGERED, "parrying the heavy strike stuns the fairy")
+	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/self.png")
+		and fairy.hit_flash_sprite.hframes == 1 and fairy.hit_flash_sprite.vframes == 1,
+		"parried fairy switches back to self.png during stagger")
 	fairy.state = EnemyBase.State.IDLE
 	fairy.set_physics_process(false)
 	_place_player(Vector2(143, 0))
@@ -640,6 +659,24 @@ func _check_fairy() -> void:
 	fairy._update_attack(1.0 / 60.0)
 	check(fairy._strike == fairy.Strike.UPPERCUT and fairy._windup_total <= 0.15,
 		"the fairy's anti-air has a short windup")
+	fairy.state = EnemyBase.State.IDLE
+	fairy.phase = fairy.AttackPhase.CHASE
+	fairy.velocity = Vector2(-120.0, 0.0)
+	fairy._facing = -1.0
+	fairy._update_pose()
+	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/walk.png")
+		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2
+		and not fairy.hit_flash_sprite.flip_h,
+		"grounded moving fairy plays 4x2 walk.png facing left")
+	_place_player(Vector2(1000, 0))
+	fairy.position = Vector2(0, -120)
+	fairy.velocity = Vector2(-120.0, -40.0)
+	fairy.set_physics_process(true)
+	await physics_frame
+	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/fly.png")
+		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2,
+		"airborne fairy plays 4x2 fly.png")
+	fairy.queue_free()
 
 
 func _place_player(point: Vector2) -> void:
