@@ -1,5 +1,6 @@
-"""Generate an OpenGL (+Y up) pixel-art normal map for assets/dungeon_32px.png."""
+"""Generate OpenGL (+Y up) normal maps for the dungeon atlases."""
 
+import argparse
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -181,11 +182,11 @@ def gen_archway(patch: np.ndarray) -> np.ndarray:
 	)
 
 
-def gen_crates(patch: np.ndarray) -> np.ndarray:
+def gen_crates(patch: np.ndarray, seam_thresh: float = 24.0) -> np.ndarray:
 	opaque = patch[..., 3] > 10
 	lum = compute_luminance(patch[..., :3])
 	l_norm = normalize_luminance(lum, opaque)
-	seam = (~opaque) | (lum <= 24.0)
+	seam = (~opaque) | (lum <= seam_thresh)
 	h_plank = bevel_profile(ndimage.distance_transform_edt(~seam), radius=2.2)
 	h_sil = bevel_profile(ndimage.distance_transform_edt(opaque), radius=3.0)
 	l_cap = ndimage.gaussian_filter(np.minimum(l_norm, 0.65) + 0.15 * np.maximum(0.0, l_norm - 0.65), sigma=0.5)
@@ -225,6 +226,15 @@ def gen_banners(patch: np.ndarray) -> np.ndarray:
 	height = np.where(opaque, 0.65 * folds + 0.35 * h_sil, 0.0)
 	n = height_to_normal(height, strength=2.0)
 	return np.where(opaque[..., None], n, flat_normal_field(*opaque.shape))
+
+
+def gen_metal(patch: np.ndarray, bevel_radius: float = 2.0) -> np.ndarray:
+	opaque = patch[..., 3] > 10
+	lum = normalize_luminance(compute_luminance(patch[..., :3]), opaque)
+	rim = bevel_profile(ndimage.distance_transform_edt(opaque), radius=bevel_radius)
+	height = np.where(opaque, 0.8 * rim + 0.2 * lum, 0.0)
+	normals = height_to_normal(ndimage.gaussian_filter(height, sigma=0.5), strength=2.6)
+	return np.where(opaque[..., None], normals, flat_normal_field(*opaque.shape))
 
 
 def place_region(normals: np.ndarray, covered: np.ndarray, img: np.ndarray, r0: int, r1: int, c0: int, c1: int, fn, *args) -> None:
@@ -271,8 +281,42 @@ def encode_normal_map(normals: np.ndarray, opaque: np.ndarray) -> np.ndarray:
 	return np.concatenate([rgb, alpha], axis=-1)
 
 
-def main() -> None:
-	root = Path(__file__).resolve().parent.parent
+def generate_resized_atlas(root: Path) -> None:
+	assets = root / "assets"
+	diffuse_path = assets / "dungeon-tileset-32px.png"
+	normal_path = assets / "dungeon-tileset-32px-normal.png"
+	with Image.open(assets / "dungeon-tileset.png") as source:
+		assert source.width % 16 == 0 and source.height % 16 == 0
+		diffuse = source.convert("RGBA").resize(
+			(source.width * 2, source.height * 2), Image.Resampling.NEAREST
+		)
+	img = np.array(diffuse)
+	opaque = img[..., 3] > 10
+	normals = flat_normal_field(*opaque.shape)
+	covered = np.zeros_like(opaque)
+	columns = diffuse.width // TILE_SIZE
+
+	# Keep adjacent tiles together so brickwork, ladders and doors share continuous relief.
+	place_region(normals, covered, img, 0, 8, 0, columns, gen_brick_wall, 24.0)
+	place_region(normals, covered, img, 8, 12, 0, columns, gen_crates, 50.0)
+	place_region(normals, covered, img, 9, 10, 11, 12, gen_metal)  # Key
+	place_region(normals, covered, img, 12, 16, 0, columns, gen_metal)
+	place_region(normals, covered, img, 12, 13, 10, 11, gen_crates, 50.0)  # Barrel
+	place_region(normals, covered, img, 12, 13, 11, 13, gen_pots)
+	place_region(normals, covered, img, 15, 16, 7, 13, gen_metal, 3.5)  # Saw blades
+
+	# The lamp's bright center has no stone relief.
+	lamp = img[32:96, 320:384]
+	lamp_normals = normals[32:96, 320:384]
+	lamp_normals[compute_luminance(lamp[..., :3]) > 180] = (0.0, 0.0, 1.0)
+
+	assert not np.any(opaque & (~covered)), "The atlas contains opaque pixels outside the normal map regions."
+	diffuse.save(diffuse_path)
+	Image.fromarray(encode_normal_map(normals, opaque)).save(normal_path)
+	print(f"Saved {diffuse_path.name} and {normal_path.name} ({diffuse.width}x{diffuse.height})")
+
+
+def generate_reference_atlas(root: Path) -> None:
 	src_path = root / "assets" / "dungeon_32px.png"
 	dst_path = root / "assets" / "dungeon_32px_normal.png"
 
@@ -338,6 +382,17 @@ def main() -> None:
 	print(f"  Polarity left_wall R={left_wall[..., 0].mean():.1f} (expect < 115)")
 	print(f"  Polarity right_wall R={right_wall[..., 0].mean():.1f} (expect > 140)")
 	print(f"  Polarity pillar R left={pillar_left[..., 0].mean():.1f} (<110) right={pillar_right[..., 0].mean():.1f} (>145)")
+
+
+def main() -> None:
+	parser = argparse.ArgumentParser(description=__doc__)
+	parser.add_argument("--atlas", choices=("dungeon_32px", "dungeon-tileset"), default="dungeon_32px")
+	args = parser.parse_args()
+	root = Path(__file__).resolve().parent.parent
+	if args.atlas == "dungeon-tileset":
+		generate_resized_atlas(root)
+	else:
+		generate_reference_atlas(root)
 
 
 if __name__ == "__main__":
