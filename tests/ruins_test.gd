@@ -1,6 +1,7 @@
 extends SceneTree
 
 const HAZARD := preload("res://enemies/ruin_hazard.tscn")
+const SpiderSilk := preload("res://enemies/spider_silk.gd")
 const FIGHTER := preload("res://enemies/ruin_fighter.tscn")
 const SWORD := preload("res://enemies/ruin_sword.tscn")
 const PLAYER := preload("res://player/player.tscn")
@@ -74,11 +75,10 @@ func _check_debug() -> void:
 func _check_spider_ai() -> void:
 	_place_player(Vector2(208, 0))
 	var spider := _spawn_hazard(0, Vector2(-90, -0.1))
-	var body_nodes := spider.get_child_count()
 	spider._silk_left = 0.0
 	await _frames(25)
 	check(spider.position.x > -82.0 and spider._silk_windup_left == 0.0
-		and spider.get_child_count() == body_nodes, "the spider patrols without casting at a distant player")
+		and _silk_threads(spider).is_empty(), "the spider patrols without casting at a distant player")
 
 	_place_player(Vector2(-140, 0))
 	spider._silk_left = 10.0
@@ -104,10 +104,11 @@ func _check_spider_ai() -> void:
 	player.velocity.y = 210.0
 	await _frames(2)
 	check(spider._silk_windup_left > 0.0 and spider.velocity.x == 0.0
-		and spider.get_child_count() == body_nodes, "the spider telegraphs silk as a player falls into range")
+		and _silk_threads(spider).is_empty(), "the spider telegraphs silk as a player falls into range")
 	_place_player(Vector2(spider.position.x - 72.0, 0))
 	await _frames(35)
-	check(spider.get_child_count() == body_nodes + 1 and spider.get_child(body_nodes).end_x > 0.0
+	var threads := _silk_threads(spider)
+	check(threads.size() == 1 and threads[0].end_x > 0.0
 		and spider._silk_left > 0.0, "the silk fires right after the player crosses behind during windup")
 	check(player._web_hold_left == 0.0, "rightward silk does not catch a player on the left")
 	spider.queue_free()
@@ -134,7 +135,7 @@ func _check_hazards() -> void:
 	spider.set_physics_process(false)
 	player.position = Vector2(18, -110)
 	await _frames(3)
-	check(spider._cast_silk() and spider.get_child_count() == 5, "the spider anchors silk to the wall on the right")
+	check(spider._cast_silk() and _silk_threads(spider).size() == 1, "the spider anchors silk to the wall on the right")
 	await _frames(18)
 	player.position.y = -78.0
 	player.velocity = Vector2(40, 620)
@@ -168,7 +169,9 @@ func _check_hazards() -> void:
 	_place_player(Vector2(370, 0))
 	await _frames(2)
 	var wall_distance := 251.0 - left_spider.global_position.x
-	check(left_spider._cast_silk() and is_equal_approx(left_spider.get_child(4).end_x, wall_distance),
+	var cast_left: bool = left_spider._cast_silk()
+	var left_threads := _silk_threads(left_spider)
+	check(cast_left and left_threads.size() == 1 and is_equal_approx(left_threads[0].end_x, wall_distance),
 		"leftward silk reaches the first wall in front even with no wall behind")
 	await _frames(16)
 	check(player._web_hold_left == 0.0, "leftward silk does not catch a player on the right")
@@ -648,6 +651,14 @@ func _place_player(point: Vector2) -> void:
 	player._damage_protection_left = 0.0
 	player._enemy_impulse_left = 0.0
 	player._web_hold_left = 0.0
+
+
+func _silk_threads(spider: EnemyBase) -> Array[SpiderSilk]:
+	var threads: Array[SpiderSilk] = []
+	for child in spider.get_children():
+		if child is SpiderSilk:
+			threads.append(child)
+	return threads
 
 
 func _spawn_hazard(kind: int, point: Vector2, lifetime := 8.0) -> EnemyBase:

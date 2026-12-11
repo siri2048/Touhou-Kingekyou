@@ -85,6 +85,10 @@ func _ready() -> void:
 		_sprite.material = material
 		_sprite.region_enabled = true
 		_sprite.region_rect = Rect2(0, 12, 12, 8)
+		var bloom_control := BloomControl.new()
+		bloom_control.name = "BloomControl"
+		bloom_control.bloom_enabled = false
+		_sprite.add_child(bloom_control)
 	else:
 		_sprite.texture = WISP_TEXTURE
 		_sprite.hframes = 8
@@ -352,5 +356,10 @@ func _draw() -> void:
 	var charge := 1.0 - _silk_windup_left / SILK_WINDUP
 	var cue_center := SPIDER_MOUTH + Vector2(0, -12)
 	var direction := -1.0 if _sprite.flip_h else 1.0
-	var cue_tip := cue_center + Vector2(direction * lerpf(8.0, 24.0, charge), 0)
-	draw_line(cue_center, cue_tip, Color(0.72, 0.88, 1.0, lerpf(0.6, 1.0, charge)), 2.0, true)
+	var cue_length := direction * lerpf(8.0, 24.0, charge)
+	var cue := PackedVector2Array([
+		cue_center,
+		cue_center + Vector2(cue_length * 0.5, 1.5),
+		cue_center + Vector2(cue_length, 0),
+	])
+	draw_polyline(cue, Color(SILK.THREAD_COLOR, lerpf(0.5, 0.85, charge)), 1.0, true)
