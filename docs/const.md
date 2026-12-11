@@ -14,6 +14,14 @@
 * **`project.godot` 与场景隔离：** 修改物理层、输入映射、Autoload 或窗口设置前先与团队同步；尽量避免随意打开并保存他人负责的 `.tscn`，防止无关的节点序列化重排冲突。
 * **资源命名**。新资源优先用小写下划线，例如 `sakuya_run_atlas.png`。引用现有的 `level/`、`begin story/` 等路径时，沿用仓库里的大小写与空格。预览图（`*_preview.gif` / `*_4x.png`）放在 `assets/` 之外。
 
+### 界面字体
+
+`project.godot` 的 `gui/theme/custom_font` 指向项目随附的 [Noto Sans SC Regular](../assets/ui/fonts/noto_sans_sc_regular.otf)。标题、开场、选关、战斗 HUD、结算和调试界面都继承这套字体。字体资源关闭了系统字体回退，发行包应随附 [SIL OFL 许可证](../assets/ui/fonts/noto_sans_sc_ofl.txt)。
+
+首次打开项目时先等待资源导入完成。如果编辑器启动时提示无法载入全局字体，导入完成后重启编辑器即可应用。
+
+新增界面沿用项目默认字体，场景仍可设置字号、颜色和间距。需要在脚本里绘制文字时，使用对应 `Control` 的 `get_theme_default_font()` 获取字体。选关地图用这个方式取得普通字体，并用 `FontVariation` 加粗。
+
 ---
 
 ## 2. 物理碰撞层（Collision Layers，严禁修改编号）

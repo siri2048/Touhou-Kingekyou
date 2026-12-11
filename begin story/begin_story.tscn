@@ -1,9 +1,6 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://begin story/begin_story.gd" id="1_story"]
-
-[sub_resource type="SystemFont" id="Font_chinese"]
-font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "PingFang SC")
 
 [sub_resource type="StyleBoxFlat" id="Style_dialogue"]
 bg_color = Color(0.99, 0.97, 0.94, 0.72)
@@ -74,7 +71,6 @@ corner_radius_bottom_right = 6
 [sub_resource type="StyleBoxEmpty" id="Style_clear"]
 
 [sub_resource type="Theme" id="Theme_story"]
-default_font = SubResource("Font_chinese")
 default_font_size = 16
 PopupMenu/colors/font_color = Color(0.16, 0.10, 0.14, 1)
 PopupMenu/colors/font_hover_color = Color(0.27, 0.06, 0.15, 1)
