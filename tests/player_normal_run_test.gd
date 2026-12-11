@@ -31,6 +31,7 @@ func _run() -> void:
 
 	var player := world.get_node_or_null("Player") as CharacterBody2D
 	var sprite := player.get_node_or_null("Sprite") as Sprite2D if player != null else null
+	var sprite_origin := sprite.position if sprite != null else Vector2.ZERO
 	var anim_player := player.get_node_or_null("AnimationPlayer") as AnimationPlayer if player != null else null
 	var phys_box := player.get_node_or_null("PhysicsBox") as CollisionShape2D if player != null else null
 	var hurt_box := player.get_node_or_null("Hurtbox") as Area2D if player != null else null
@@ -139,7 +140,6 @@ func _run() -> void:
 				break
 		player.velocity = Vector2.ZERO
 		player.set("_anim_transition", &"")
-		player.set("_was_rising_airborne", false)
 		anim_player.play(&"idle")
 		await _physics_steps(4)
 		var settled_pos: Vector2 = player.global_position
@@ -210,10 +210,15 @@ func _run() -> void:
 
 		# Holding Space through the entire jump still allows the player to land.
 		var jump_seq: Array[StringName] = []
+		var highest_y := player.global_position.y
+		var descent_before_fall := INF
 		_send_key_action(&"jump", KEY_SPACE, true)
 		for _i in range(85):
 			await physics_frame
 			var cur := anim_player.current_animation
+			highest_y = minf(highest_y, player.global_position.y)
+			if cur == &"jump_fall" and is_inf(descent_before_fall):
+				descent_before_fall = player.global_position.y - highest_y
 			if jump_seq.is_empty() or jump_seq[-1] != cur:
 				jump_seq.append(cur)
 			if player.is_on_floor() and cur == &"idle" and jump_seq.has(&"jump_land"):
@@ -222,6 +227,8 @@ func _run() -> void:
 		check(player.is_on_floor() and jump_seq.has(&"jump_start") and jump_seq.has(&"jump_rise") and jump_seq.has(&"jump_apex")
 			and jump_seq.has(&"jump_fall") and jump_seq.has(&"jump_land") and jump_seq[-1] == &"idle",
 			"Holding Space allows a full jump and landing animation cycle (seq=%s)" % [jump_seq])
+		check(descent_before_fall < 12.0,
+			"Jump switches to the falling pose near the apex (%.1f px of descent)" % descent_before_fall)
 
 		# Second Space in midair triggers double jump; a third Space during the fall neither reverses it nor queues a ground jump.
 		_send_key_action(&"jump", KEY_SPACE, true)
@@ -286,14 +293,57 @@ func _run() -> void:
 				if child is SlashVisual or child is FlyingKnives:
 					child.queue_free()
 
+		# Walk off an isolated ledge and check the first airborne animation.
+		var ledge := StaticBody2D.new()
+		ledge.position = Vector2(2048, 0)
+		var ledge_collision := CollisionShape2D.new()
+		var ledge_shape := RectangleShape2D.new()
+		ledge_shape.size = Vector2(96, 16)
+		ledge_collision.shape = ledge_shape
+		ledge.add_child(ledge_collision)
+		world.add_child(ledge)
+		player.global_position = ledge.position + Vector2(0, -20)
+		player.velocity = Vector2.ZERO
+		await _physics_steps(20)
+		check(player.is_on_floor(), "Player settles onto the test ledge")
+		Input.action_press(&"move_right")
+		for _i in range(45):
+			await physics_frame
+			if not player.is_on_floor():
+				break
+		Input.action_release(&"move_right")
+		check(not player.is_on_floor() and anim_player.current_animation == &"jump_fall",
+			"Walking off a ledge starts with the falling pose")
+		var fast_fall_samples := 0
+		var fall_positions_match := true
+		for _i in range(55):
+			await physics_frame
+			# Timers tick after AnimationPlayer and the player's drawing update.
+			await create_timer(0.0).timeout
+			if player.velocity.y < 600.0 or anim_player.current_animation != &"jump_fall":
+				continue
+			var motion: Vector2 = player.motion_this_physics_frame()
+			var target := player.global_position + sprite_origin
+			target.y -= motion.y * (1.0 - Engine.get_physics_interpolation_fraction())
+			target.x -= 2.0 * sprite.offset.x
+			fast_fall_samples += 1
+			fall_positions_match = fall_positions_match and sprite.global_position.is_equal_approx(target.round())
+		check(fast_fall_samples > 15 and sprite.flip_h and fall_positions_match,
+			"Fast right-facing fall interpolates vertical motion and aligns each current pose")
+		ledge.queue_free()
+
 		# Reset player cleanly to spawn point for zoomed lighting polarity checks.
 		player.global_position = start_pos
 		player.velocity = Vector2.ZERO
 		player.set("_anim_transition", &"")
-		player.set("_was_rising_airborne", false)
 		sprite.flip_h = false
 		await _physics_steps(2)
 		player.call("_snap_sprite_to_pixel_grid")
+
+	if DisplayServer.get_name() == "headless":
+		print("Player animation checks: %d, failures: %d" % [checks, failures])
+		quit(0 if failures == 0 else 1)
+		return
 
 	# Prepare zoomed light-polarity test on Player inside normal-map-test.tscn.
 	var camera := world.get_node_or_null("Camera2D") as Camera2D
