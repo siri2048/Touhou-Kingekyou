@@ -1,9 +1,13 @@
 extends Control
 
-const WORLD_SCENE := "res://ui/main.tscn"
 const BACKGROUND := preload("res://assets/level-map-background.png")
 const ART_SIZE := Vector2(1672, 941)
 const STAGE_NAMES := ["间歇泉竖井", "地底风穴", "灼热地狱"]
+const STAGE_SCENES := [
+	"res://Level/Level1/main.tscn",
+	"res://Level/Level2/main.tscn",
+	"res://Level/Level3/main.tscn",
+]
 const STAGE_POSITIONS := [Vector2(760, 225), Vector2(900, 465), Vector2(792, 806)]
 
 var _selected_stage := 0
@@ -30,10 +34,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_selected_stage = mini(STAGE_NAMES.size() - 1, _selected_stage + 1)
 		KEY_J:
 			get_viewport().set_input_as_handled()
-			# 三个入口共用当前的战斗内容。
-			var result := get_tree().change_scene_to_file(WORLD_SCENE)
+			var scene_path: String = STAGE_SCENES[_selected_stage]
+			var result := get_tree().change_scene_to_file(scene_path)
 			if result != OK:
-				push_error("Could not open the World scene: %s" % error_string(result))
+				push_error("Could not open %s: %s" % [scene_path, error_string(result)])
 			return
 		_:
 			return

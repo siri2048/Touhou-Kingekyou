@@ -76,7 +76,6 @@ z_index = 1
 copy_mode = 2
 
 [node name="PixelVfxFilter" type="Node2D" parent="." unique_id=1726384910]
-visible = false
 script = ExtResource("9_pixel_vfx_filter")
 
 [node name="StaticBody2D2" type="StaticBody2D" parent="." unique_id=490526495]
