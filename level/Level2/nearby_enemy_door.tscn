@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://level/level2/nearby_enemy_door.gd" id="1_door"]
+[ext_resource type="Shader" path="res://level/level1/door_iris.gdshader" id="2_iris"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_prompt"]
+light_mode = 1
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_key"]
+bg_color = Color(0.97, 0.98, 1, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_iris"]
+resource_local_to_scene = true
+shader = ExtResource("2_iris")
+shader_parameter/center_uv = Vector2(0.5, 0.5)
+shader_parameter/opening = 1.0
+
+[node name="TeleportDoor" type="Node2D"]
+script = ExtResource("1_door")
+
+[node name="Keycap" type="Panel" parent="."]
+visible = false
+z_index = 101
+material = SubResource("CanvasItemMaterial_prompt")
+offset_left = 42.0
+offset_top = -58.0
+offset_right = 62.0
+offset_bottom = -38.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_key")
+
+[node name="Key" type="Label" parent="Keycap"]
+use_parent_material = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -2.0
+offset_bottom = -2.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.03, 0.06, 0.12, 1)
+theme_override_font_sizes/font_size = 15
+text = "R"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DoorTransition" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 20
+
+[node name="Iris" type="ColorRect" parent="DoorTransition"]
+visible = false
+material = SubResource("ShaderMaterial_iris")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
