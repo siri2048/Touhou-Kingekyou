@@ -41,9 +41,9 @@ func _run() -> void:
 	check(sprite != null and sprite.texture is CanvasTexture, "Player/Sprite uses CanvasTexture")
 	var ctex := sprite.texture as CanvasTexture if sprite != null else null
 	check(ctex != null and ctex.diffuse_texture != null
-		and ctex.diffuse_texture.resource_path.ends_with("/sakuya_gemini_start.png"),
-		"Player starts with the Gemini standing atlas")
-	check(ctex != null and ctex.normal_texture == null, "Gemini standing pose uses diffuse only")
+		and ctex.diffuse_texture.resource_path.ends_with("/sakuya_standing.png"),
+		"Player starts with the front three-quarter standing pose")
+	check(ctex != null and ctex.normal_texture == null, "Standing pose uses a diffuse-only texture")
 
 	var smat := sprite.material as ShaderMaterial if sprite != null else null
 	check(smat != null and smat.shader != null and smat.shader.resource_path.ends_with("pixel_outline.gdshader"),
@@ -67,9 +67,9 @@ func _run() -> void:
 		&"jump_apex": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"jump_fall": {"frames": 60, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
 		&"jump_land": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 20.0},
-		&"attack_1": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 22.86},
+		&"attack_1": {"frames": 32, "loop": Animation.LOOP_NONE, "fps": 60.0},
 		&"attack_1_windup": {"frames": 3, "loop": Animation.LOOP_NONE, "fps": 60.0},
-		&"attack_2": {"frames": 12, "loop": Animation.LOOP_NONE, "fps": 68.58},
+		&"attack_2": {"frames": 32, "loop": Animation.LOOP_NONE, "fps": 60.0},
 		&"attack_3": {"frames": 6, "loop": Animation.LOOP_NONE, "fps": 20.0},
 	}
 	check(anim_player != null, "Player/AnimationPlayer exists")
@@ -105,10 +105,13 @@ func _run() -> void:
 		var off3 := sprite.offset
 		check(rect0 != rect3 or off0 != off3, "run animation advances region_rect/offset across frames")
 
-		var movement_atlases := {
+		var clip_atlases := {
 			&"walk": "sakuya_walk_loop.png",
 			&"jump_rise": "sakuya_flight_loop.png",
 			&"jump_fall": "sakuya_freefall_loop.png",
+			&"attack_1_windup": "sakuya_attack_down.png",
+			&"attack_1": "sakuya_attack_down.png",
+			&"attack_2": "sakuya_attack_up.png",
 		}
 		for clip in [
 			&"walk", &"idle_to_run", &"run_to_idle",
@@ -116,9 +119,10 @@ func _run() -> void:
 			&"attack_1_windup", &"attack_1", &"attack_2", &"attack_3",
 		]:
 			anim_player.play(clip)
-			anim_player.seek(0.0, true)
+			var motion_start := anim_player.get_animation(clip).step if clip == &"idle_to_run" else 0.0
+			anim_player.seek(motion_start, true)
 			var clip_canvas := sprite.texture as CanvasTexture
-			var atlas_name: String = movement_atlases.get(clip, "sakuya_gemini_%s.png" % clip)
+			var atlas_name: String = clip_atlases.get(clip, "sakuya_gemini_%s.png" % clip)
 			check(clip_canvas != null and clip_canvas.diffuse_texture != null
 				and clip_canvas.diffuse_texture.resource_path.ends_with("/" + atlas_name)
 				and clip_canvas.normal_texture == null,
@@ -129,13 +133,14 @@ func _run() -> void:
 		var irect0 := sprite.region_rect
 		var ioff0 := sprite.offset
 		anim_player.seek(idle_anim.length * 0.5, true)
-		check(irect0 == sprite.region_rect and ioff0 == sprite.offset, "Idle holds the Gemini standing pose")
+		check(sprite.texture == ctex and irect0 == sprite.region_rect and ioff0 == sprite.offset,
+			"Idle holds the new standing pose")
 		for clip in [&"idle_to_run", &"run_to_idle", &"jump_land"]:
 			var transition := anim_player.get_animation(clip)
 			anim_player.play(clip)
 			anim_player.seek(0.0 if clip == &"idle_to_run" else transition.length - transition.step * 0.5, true)
-			check(sprite.region_rect.size == irect0.size and sprite.offset == ioff0,
-				"%s uses the standing pose dimensions and anchor at its idle seam" % clip)
+			check(sprite.texture == ctex and sprite.region_rect == irect0 and sprite.offset == ioff0,
+				"%s uses the idle texture and anchor where it meets the standing pose" % clip)
 
 		# Live physics-driven state-machine transition verification in normal-map-test.tscn.
 		var start_pos := player.global_position
@@ -285,13 +290,13 @@ func _run() -> void:
 						var canvas := sprite.texture as CanvasTexture
 						if atk_seq.is_empty() and basic_attack.has_pending_attack() and canvas != null \
 								and canvas.diffuse_texture != null \
-								and canvas.diffuse_texture.resource_path.ends_with("/sakuya_gemini_attack_1_windup.png"):
+								and canvas.diffuse_texture.resource_path.ends_with("/sakuya_attack_down.png"):
 							windup_poses[sprite.region_rect] = true
 					elif cur.begins_with("attack_") and (atk_seq.is_empty() or atk_seq[-1] != cur):
 						atk_seq.append(cur)
 					if not basic_attack.locks_movement() and cur == &"idle":
 						break
-			check(windup_poses.size() >= 2, "Idle shows lowered and rising knife poses before the first attack")
+			check(windup_poses.size() >= 2, "Idle draws back into the first downward swing during the input buffer")
 			check(atk_seq == [&"attack_1", &"attack_2", &"attack_1"] and anim_player.current_animation == &"idle",
 				"Normal attacks play attack_1 -> attack_2 -> attack_1 and return to idle (seq=%s)" % [atk_seq])
 			basic_attack.cancel_attack()

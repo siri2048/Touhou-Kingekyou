@@ -57,9 +57,9 @@ texture_filter = 1
 material = SubResource("ShaderMaterial_pixel_outline")
 position = Vector2(0, -45)
 texture = ExtResource("1_sakuya_canvas")
-offset = Vector2(0.5, 13)
+offset = Vector2(0, 12)
 region_enabled = true
-region_rect = Rect2(0, 0, 27, 68)
+region_rect = Rect2(0, 0, 48, 96)
 
 [node name="BloomControl" type="Node" parent="Sprite" unique_id=487793410]
 script = ExtResource("10_bloom_control")

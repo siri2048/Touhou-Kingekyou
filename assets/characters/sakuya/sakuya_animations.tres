@@ -16,8 +16,8 @@
 [ext_resource type="Texture2D" uid="uid://c5f0u886bfs56" path="res://assets/characters/sakuya/sakuya_walk_canvas.tres" id="13_w2ox1"]
 
 [sub_resource type="Animation" id="Animation_k5oap"]
-length = 0.17497812773403326
-step = 0.04374453
+length = 0.5333333333333333
+step = 0.016666668
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -49,10 +49,10 @@ tracks/2/path = NodePath("Sprite:region_rect")
 tracks/2/interp = 0
 tracks/2/loop_wrap = true
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.00634920635, 0.0126984127, 0.019047619, 0.0253968254, 0.0317460317, 0.0380952381, 0.0444444444, 0.0507936508, 0.0571428571, 0.0634920635, 0.0698412698, 0.0761904762, 0.0825396825, 0.0888888889, 0.1, 0.111111111, 0.122222222, 0.133333333, 0.149206349, 0.165079365, 0.180952381, 0.196825397, 0.212698413, 0.228571429, 0.262433862, 0.296296296, 0.33015873, 0.370793651, 0.411428571, 0.452063492, 0.492698413),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 34, 68), Rect2(35, 0, 32, 66), Rect2(68, 0, 57, 65), Rect2(126, 0, 48, 66)]
+"values": [Rect2(0, 0, 68, 96), Rect2(68, 0, 68, 96), Rect2(136, 0, 68, 96), Rect2(204, 0, 68, 96), Rect2(272, 0, 68, 96), Rect2(340, 0, 68, 96), Rect2(408, 0, 68, 96), Rect2(476, 0, 68, 96), Rect2(0, 96, 68, 96), Rect2(68, 96, 68, 96), Rect2(136, 96, 68, 96), Rect2(204, 96, 68, 96), Rect2(272, 96, 68, 96), Rect2(340, 96, 68, 96), Rect2(408, 96, 68, 96), Rect2(476, 96, 68, 96), Rect2(0, 192, 68, 96), Rect2(68, 192, 68, 96), Rect2(136, 192, 68, 96), Rect2(204, 192, 68, 96), Rect2(272, 192, 68, 96), Rect2(340, 192, 68, 96), Rect2(408, 192, 68, 96), Rect2(476, 192, 68, 96), Rect2(0, 288, 68, 96), Rect2(68, 288, 68, 96), Rect2(136, 288, 68, 96), Rect2(204, 288, 68, 96), Rect2(272, 288, 68, 96), Rect2(340, 288, 68, 96), Rect2(408, 288, 68, 96), Rect2(476, 288, 68, 96)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -61,10 +61,10 @@ tracks/3/path = NodePath("Sprite:offset")
 tracks/3/interp = 0
 tracks/3/loop_wrap = true
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.04374453, 0.08748906, 0.1312336),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector2(-2, 13), Vector2(0, 14), Vector2(-10.5, 14.5), Vector2(-4, 14)]
+"values": [Vector2(0, 12)]
 }
 
 [sub_resource type="Animation" id="Animation_tsoji"]
@@ -101,10 +101,10 @@ tracks/2/path = NodePath("Sprite:region_rect")
 tracks/2/interp = 0
 tracks/2/loop_wrap = true
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.016666668, 0.033333335),
+"times": PackedFloat32Array(0, 0.0166666667, 0.0333333333),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 33, 68), Rect2(34, 0, 42, 68), Rect2(77, 0, 36, 68)]
+"values": [Rect2(0, 96, 68, 96), Rect2(340, 0, 68, 96), Rect2(0, 0, 68, 96)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -113,15 +113,15 @@ tracks/3/path = NodePath("Sprite:offset")
 tracks/3/interp = 0
 tracks/3/loop_wrap = true
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.016666668, 0.033333335),
-"transitions": PackedFloat32Array(1, 1, 1),
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector2(-1.5, 13), Vector2(-6, 13), Vector2(-3, 13)]
+"values": [Vector2(0, 12)]
 }
 
 [sub_resource type="Animation" id="Animation_w2ox1"]
-length = 0.17497812773403326
-step = 0.014581511
+length = 0.5333333333333333
+step = 0.016666668
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -153,10 +153,10 @@ tracks/2/path = NodePath("Sprite:region_rect")
 tracks/2/interp = 0
 tracks/2/loop_wrap = true
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.014581511, 0.029163022, 0.04374453, 0.058326043, 0.07290755, 0.08748906, 0.10207058, 0.11665209, 0.1312336, 0.1458151, 0.16039662),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.0101587302, 0.0203174603, 0.0304761905, 0.0406349206, 0.0507936508, 0.062585034, 0.0743764172, 0.0861678005, 0.0979591837, 0.109750567, 0.12154195, 0.133333333, 0.149206349, 0.165079365, 0.180952381, 0.196825397, 0.212698413, 0.228571429, 0.248888889, 0.269206349, 0.28952381, 0.30984127, 0.33015873, 0.352733686, 0.375308642, 0.397883598, 0.420458554, 0.44303351, 0.465608466, 0.488183422, 0.510758377),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 39, 68), Rect2(0, 0, 39, 68), Rect2(0, 0, 39, 68), Rect2(40, 0, 35, 68), Rect2(40, 0, 35, 68), Rect2(40, 0, 35, 68), Rect2(76, 0, 48, 73), Rect2(76, 0, 48, 73), Rect2(125, 0, 34, 70), Rect2(160, 0, 38, 65), Rect2(160, 0, 38, 65), Rect2(160, 0, 38, 65)]
+"values": [Rect2(0, 0, 68, 96), Rect2(68, 0, 68, 96), Rect2(136, 0, 68, 96), Rect2(204, 0, 68, 96), Rect2(272, 0, 68, 96), Rect2(340, 0, 68, 96), Rect2(408, 0, 68, 96), Rect2(476, 0, 68, 96), Rect2(0, 96, 68, 96), Rect2(68, 96, 68, 96), Rect2(136, 96, 68, 96), Rect2(204, 96, 68, 96), Rect2(272, 96, 68, 96), Rect2(340, 96, 68, 96), Rect2(408, 96, 68, 96), Rect2(476, 96, 68, 96), Rect2(0, 192, 68, 96), Rect2(68, 192, 68, 96), Rect2(136, 192, 68, 96), Rect2(204, 192, 68, 96), Rect2(272, 192, 68, 96), Rect2(340, 192, 68, 96), Rect2(408, 192, 68, 96), Rect2(476, 192, 68, 96), Rect2(0, 288, 68, 96), Rect2(68, 288, 68, 96), Rect2(136, 288, 68, 96), Rect2(204, 288, 68, 96), Rect2(272, 288, 68, 96), Rect2(340, 288, 68, 96), Rect2(408, 288, 68, 96), Rect2(476, 288, 68, 96)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -165,10 +165,10 @@ tracks/3/path = NodePath("Sprite:offset")
 tracks/3/interp = 0
 tracks/3/loop_wrap = true
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.014581511, 0.029163022, 0.04374453, 0.058326043, 0.07290755, 0.08748906, 0.10207058, 0.11665209, 0.1312336, 0.1458151, 0.16039662),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector2(0.5, 13), Vector2(0.5, 13), Vector2(0.5, 13), Vector2(-2.5, 13), Vector2(-2.5, 13), Vector2(-2.5, 13), Vector2(-5, 10.5), Vector2(-5, 10.5), Vector2(-2, 12), Vector2(-4, 14.5), Vector2(-4, 14.5), Vector2(-4, 14.5)]
+"values": [Vector2(0, 12)]
 }
 
 [sub_resource type="Animation" id="Animation_suxmr"]
@@ -261,7 +261,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Rect2(0, 0, 27, 68)]
+"values": [Rect2(0, 0, 48, 96)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -273,7 +273,7 @@ tracks/3/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector2(0.5, 13)]
+"values": [Vector2(0, 12)]
 }
 
 [sub_resource type="Animation" id="Animation_78261"]
@@ -286,10 +286,10 @@ tracks/0/path = NodePath("Sprite:texture")
 tracks/0/interp = 0
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
+"times": PackedFloat32Array(0, 0.04),
+"transitions": PackedFloat32Array(1, 1),
 "update": 1,
-"values": [ExtResource("2_8gkuj")]
+"values": [ExtResource("1_kgv4m"), ExtResource("2_8gkuj")]
 }
 tracks/1/type = "value"
 tracks/1/imported = false
@@ -313,7 +313,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.04, 0.08, 0.12, 0.16),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 27, 68), Rect2(28, 0, 31, 64), Rect2(60, 0, 30, 64), Rect2(91, 0, 41, 65), Rect2(133, 0, 49, 63)]
+"values": [Rect2(0, 0, 48, 96), Rect2(28, 0, 31, 64), Rect2(60, 0, 30, 64), Rect2(91, 0, 41, 65), Rect2(133, 0, 49, 63)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -325,7 +325,7 @@ tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.04, 0.08, 0.12, 0.16),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [Vector2(0.5, 13), Vector2(-0.5, 15), Vector2(-3, 15), Vector2(1.5, 14.5), Vector2(1.5, 10.5)]
+"values": [Vector2(0, 12), Vector2(-0.5, 15), Vector2(-3, 15), Vector2(1.5, 14.5), Vector2(1.5, 10.5)]
 }
 
 [sub_resource type="Animation" id="Animation_8baa8"]
@@ -443,10 +443,10 @@ tracks/0/path = NodePath("Sprite:texture")
 tracks/0/interp = 0
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
+"times": PackedFloat32Array(0, 0.2),
+"transitions": PackedFloat32Array(1, 1),
 "update": 1,
-"values": [ExtResource("5_qb4xk")]
+"values": [ExtResource("5_qb4xk"), ExtResource("1_kgv4m")]
 }
 tracks/1/type = "value"
 tracks/1/imported = false
@@ -470,7 +470,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 31, 63), Rect2(32, 0, 42, 57), Rect2(75, 0, 42, 58), Rect2(118, 0, 27, 66), Rect2(146, 0, 27, 68)]
+"values": [Rect2(0, 0, 31, 63), Rect2(32, 0, 42, 57), Rect2(75, 0, 42, 58), Rect2(118, 0, 27, 66), Rect2(0, 0, 48, 96)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -482,7 +482,7 @@ tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [Vector2(-0.5, 15.5), Vector2(0, 18.5), Vector2(-1, 18), Vector2(-0.5, 14), Vector2(0.5, 13)]
+"values": [Vector2(-0.5, 15.5), Vector2(0, 18.5), Vector2(-1, 18), Vector2(-0.5, 14), Vector2(0, 12)]
 }
 
 [sub_resource type="Animation" id="Animation_e7qxv"]
@@ -653,10 +653,10 @@ tracks/0/path = NodePath("Sprite:texture")
 tracks/0/interp = 0
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
+"times": PackedFloat32Array(0, 0.16),
+"transitions": PackedFloat32Array(1, 1),
 "update": 1,
-"values": [ExtResource("9_kykfx")]
+"values": [ExtResource("9_kykfx"), ExtResource("1_kgv4m")]
 }
 tracks/1/type = "value"
 tracks/1/imported = false
@@ -680,7 +680,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.04, 0.08, 0.12, 0.16),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [Rect2(0, 0, 43, 65), Rect2(44, 0, 33, 65), Rect2(78, 0, 27, 67), Rect2(106, 0, 28, 68), Rect2(135, 0, 27, 68)]
+"values": [Rect2(0, 0, 43, 65), Rect2(44, 0, 33, 65), Rect2(78, 0, 27, 67), Rect2(106, 0, 28, 68), Rect2(0, 0, 48, 96)]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
@@ -692,7 +692,7 @@ tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.04, 0.08, 0.12, 0.16),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [Vector2(1.5, 12.5), Vector2(-0.5, 14.5), Vector2(-1.5, 13.5), Vector2(0, 13), Vector2(0.5, 13)]
+"values": [Vector2(1.5, 12.5), Vector2(-0.5, 14.5), Vector2(-1.5, 13.5), Vector2(0, 13), Vector2(0, 12)]
 }
 
 [sub_resource type="Animation" id="Animation_ri3vq"]
