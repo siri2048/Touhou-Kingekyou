@@ -1,0 +1,126 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/save_panel.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/menu_theme.tres" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+content_margin_left = 26.0
+content_margin_top = 20.0
+content_margin_right = 26.0
+content_margin_bottom = 17.0
+bg_color = Color(0.052, 0.072, 0.108, 0.98)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.38, 0.60, 0.73, 1)
+
+[sub_resource type="StyleBoxFlat" id="Slot"]
+content_margin_left = 14.0
+content_margin_right = 14.0
+bg_color = Color(0.027, 0.065, 0.13, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.43, 0.61, 0.72)
+
+[sub_resource type="StyleBoxFlat" id="SelectedSlot"]
+content_margin_left = 14.0
+content_margin_right = 14.0
+bg_color = Color(0.029, 0.18, 0.24, 0.92)
+border_width_left = 5
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.16, 0.87, 1, 0.84)
+
+[node name="SavePanel" type="CanvasLayer"]
+process_mode = 3
+layer = 30
+visible = false
+script = ExtResource("1")
+slot_style = SubResource("Slot")
+selected_slot_style = SubResource("SelectedSlot")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.012, 0.016, 0.029, 0.68)
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("2")
+
+[node name="Card" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(456, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("Card")
+
+[node name="Content" type="VBoxContainer" parent="Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 11
+
+[node name="Title" type="Label" parent="Center/Card/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "存档 / 读档"
+
+[node name="Slots" type="VBoxContainer" parent="Center/Card/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Actions" type="HBoxContainer" parent="Center/Card/Content"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="SaveButton" type="Button" parent="Center/Card/Content/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 17
+text = "保存游戏"
+
+[node name="LoadButton" type="Button" parent="Center/Card/Content/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 17
+text = "读取存档"
+
+[node name="BackButton" type="Button" parent="Center/Card/Content/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 17
+text = "返回"
+
+[node name="Footer" type="HBoxContainer" parent="Center/Card/Content"]
+layout_mode = 2
+
+[node name="Status" type="Label" parent="Center/Card/Content/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.56, 0.94, 1, 1)
+
+[node name="Keys" type="Label" parent="Center/Card/Content/Footer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
+text = "W/S 选槽    J 确认    Esc 返回"
+
+[connection signal="pressed" from="Center/Card/Content/Actions/SaveButton" to="." method="_save_game"]
+[connection signal="pressed" from="Center/Card/Content/Actions/LoadButton" to="." method="_load_game"]
+[connection signal="pressed" from="Center/Card/Content/Actions/BackButton" to="." method="_close_menu"]

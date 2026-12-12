@@ -1,5 +1,8 @@
 extends Node2D
 
+const CampaignSave := preload("res://common/campaign_save.gd")
+const SAVE_PANEL := preload("res://ui/save_panel.tscn")
+
 const KEDAMA_SCENE := preload("res://enemies/kedama.tscn")
 const KEDAMA_DEBUG := preload("res://ui/kedama_debug.tscn")
 const TEST_ENEMY_SCENE := preload("res://enemies/enemy_melee.tscn")
@@ -60,6 +63,12 @@ func _ready() -> void:
 	_player.life_count = player_lives
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
+	if scene_file_path in CampaignSave.LEVELS:
+		var save_panel := SAVE_PANEL.instantiate()
+		save_panel.world = self
+		add_child(save_panel)
+		_duel_hud.enable_save_hint()
+		_restore_saved_progress.call_deferred()
 	if start_invincible_mode:
 		set_invincible_mode(true)
 	if remove_dummy_enemy:
@@ -96,6 +105,52 @@ func _ready() -> void:
 		var opponent := opponent_scene.instantiate() as EnemyBase
 		opponent.position = spawns[index]
 		_add_opponent(opponent)
+
+
+func can_save_progress() -> bool:
+	return not _player.is_dead and not _level_completed
+
+
+func capture_save_progress() -> Dictionary:
+	return {
+		"scene": scene_file_path,
+		"position": _player.global_position,
+		"velocity": _player.velocity,
+		"lives": _player.lives_left,
+		"energy": _player.time_arts.energy,
+		"dash": _player.dash_time_left,
+		"face_right": _player.animated_sprite.flip_h,
+		"score": _duel_hud.current_score(),
+		"defeated": _saved_enemy_progress(),
+	}
+
+
+func _saved_enemy_progress() -> PackedStringArray:
+	return PackedStringArray()
+
+
+func _restore_enemy_progress(_defeated: PackedStringArray) -> void:
+	pass
+
+
+func _restore_saved_progress() -> void:
+	var data := CampaignSave.take_pending(scene_file_path)
+	if data.is_empty():
+		return
+	_restore_enemy_progress(data["defeated"])
+	_player.global_position = data["position"]
+	_player.velocity = data["velocity"]
+	_player.lives_left = mini(data["lives"], _player.life_count)
+	_player.time_arts.energy = clampf(data["energy"], 0.0, _player.time_arts.CAPACITY)
+	_player._set_dash_time(data["dash"])
+	_player.animated_sprite.flip_h = data["face_right"]
+	_player.reset_physics_interpolation()
+	var camera := get_node(^"Camera2D") as Camera2D
+	camera._snap_follow_y()
+	camera.reset_smoothing()
+	camera.reset_physics_interpolation()
+	camera.force_update_scroll()
+	_duel_hud.restore_score(data["score"])
 
 
 func set_kedama_counts(counts: PackedInt32Array) -> void:

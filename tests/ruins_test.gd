@@ -34,6 +34,7 @@ func _run() -> void:
 	await _check_spider_ai()
 	await _check_hazards()
 	await _check_skeletons()
+	await _check_shield_attack_range()
 	await _check_sword()
 	await _check_fairy()
 	print("RUINS ENEMIES: %d checks, %d failures" % [checks, failures])
@@ -158,10 +159,8 @@ func _check_hazards() -> void:
 	await _frames(2)
 	spider._contact._physics_process(0.0)
 	check(player.lives_left == lives - 1, "the spider itself causes contact damage")
-	_place_player(spider.position + Vector2(0, -11))
-	player._try_stomp(spider.position + Vector2(0, -27))
-	check(spider.state == EnemyBase.State.DEAD and player.velocity.y == -235.0,
-		"one spider stomp uses the standard rebound")
+	_check_stomp_ignored(spider, spider.get_node(^"Body"), "the spider")
+	spider.queue_free()
 	await process_frame
 
 	var left_spider := _spawn_hazard(0, Vector2(320, -0.2))
@@ -197,6 +196,22 @@ func _check_hazards() -> void:
 	check(player.lives_left == lives - 1, "a cyan wisp inflicts contact damage")
 	await _frames(24)
 	check(not is_instance_valid(wisp), "the cyan wisp expires at its configured lifetime")
+
+	wisp = _spawn_hazard(1, Vector2(20, -55))
+	wisp.set_physics_process(false)
+	var wisp_body := wisp.get_node(^"Body") as CollisionShape2D
+	var round_wisp_shape := CircleShape2D.new()
+	round_wisp_shape.radius = 6.0
+	wisp_body.shape = round_wisp_shape
+	var wisp_top := wisp_body.global_position - Vector2(0, round_wisp_shape.radius)
+	_place_player(wisp_top - Vector2(0, 4))
+	lives = player.lives_left
+	player.velocity.y = 520.0
+	player.set_physics_process(true)
+	await _frames(2)
+	check(not is_instance_valid(wisp) and player.velocity.y < 0.0 and player.lives_left == lives,
+		"falling onto a cyan wisp dispels it and bounces without contact damage")
+	player.set_physics_process(false)
 
 	var bubble := _spawn_hazard(2, Vector2(20, -30))
 	bubble.set_physics_process(false)
@@ -281,6 +296,9 @@ func _check_hazards() -> void:
 func _check_skeletons() -> void:
 	_place_player(Vector2(0, 0))
 	var skeleton := _spawn_fighter(0, Vector2(-90, -0.1))
+	var approach: Vector2 = player.position
+	_check_stomp_ignored(skeleton, skeleton.get_node(^"CollisionShape2D"), "the sword skeleton")
+	_place_player(approach)
 	check(skeleton.hit_flash_sprite.texture == load("res://assets/characters/sword-skeleton/idle.png")
 		and skeleton.hit_flash_sprite.hframes == 4
 		and not skeleton._held_weapon.visible and not skeleton._shield.visible,
@@ -334,6 +352,8 @@ func _check_skeletons() -> void:
 	var shield := _spawn_fighter(1, Vector2(0, 0))
 	shield.set_physics_process(false)
 	shield._facing = 1.0
+	_check_stomp_ignored(shield, shield.get_node(^"CollisionShape2D"), "the shield skeleton from behind", -4.0)
+	_place_player(Vector2(57, 0))
 	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/idle.png")
 		and shield.hit_flash_sprite.hframes == 4
 		and not shield._held_weapon.visible and not shield._shield.visible,
@@ -344,8 +364,8 @@ func _check_skeletons() -> void:
 	shield._begin_windup(shield.Strike.RUSH)
 	shield._begin_swing()
 	check(is_zero_approx(shield.velocity.x), "shield skeleton swing does not lunge forward")
-	check(not shield.hurtbox.receive_hit(AttackData.new(), player, shield.hurtbox.global_position, Vector2.LEFT)
-		and not shield.can_be_stomped(3.0), "the shield blocks frontal damage and frontal stomps")
+	check(not shield.hurtbox.receive_hit(AttackData.new(), player, shield.hurtbox.global_position, Vector2.LEFT),
+		"the shield blocks frontal damage")
 	check(shield.phase == shield.AttackPhase.CHASE and not shield.weapon.active and shield._guard_flash > 0.0,
 		"blocking a hit resets the shield skeleton state machine out of attack")
 	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/shield.png"),
@@ -421,6 +441,43 @@ func _check_skeletons() -> void:
 		and parried_shield.hit_flash_sprite.frame >= 2,
 		"parry stagger switches the shield skeleton to take_hit.png")
 	parried_shield.queue_free()
+	await process_frame
+
+
+func _check_shield_attack_range() -> void:
+	for point: Vector2 in [Vector2(61, 0), Vector2(-61, 0), Vector2(35, -72)]:
+		_place_player(point)
+		var shield := _spawn_fighter(1, Vector2.ZERO)
+		var lives := int(player.lives_left)
+		for _frame in range(100):
+			await physics_frame
+			if player.lives_left < lives:
+				break
+		var expected_strike: int = shield.Strike.RUSH if point.y == 0.0 else shield.Strike.UPPERCUT
+		check(shield.position.x * signf(point.x) > 1.0 and shield._strike == expected_strike
+			and player.lives_left == lives - 1,
+			"the shield skeleton closes the gap and hits a target at %s" % point)
+		shield.queue_free()
+		await process_frame
+
+	_place_player(Vector2(45, 0))
+	var shield := _spawn_fighter(1, Vector2.ZERO)
+	await _frames(3)
+	check(shield.phase == shield.AttackPhase.WINDUP and shield._strike_direction == Vector2.RIGHT,
+		"the shield skeleton winds up facing the initial target")
+	_place_player(Vector2(-45, 0))
+	var lives := int(player.lives_left)
+	var swung_wrong_way := false
+	for _frame in range(120):
+		await physics_frame
+		if shield.weapon.active and shield.weapon.attack_direction == Vector2.RIGHT:
+			swung_wrong_way = true
+		if player.lives_left < lives:
+			break
+	check(not swung_wrong_way and shield.weapon.attack_direction == Vector2.LEFT
+		and player.lives_left == lives - 1,
+		"the shield skeleton readjusts when the player crosses behind during windup")
+	shield.queue_free()
 	await process_frame
 
 
@@ -669,6 +726,8 @@ func _check_sword() -> void:
 func _check_fairy() -> void:
 	_place_player(Vector2(58, 0))
 	var fairy := _spawn_fighter(2, Vector2(0, 0))
+	_check_stomp_ignored(fairy, fairy.get_node(^"CollisionShape2D"), "the Old Capital fairy")
+	_place_player(Vector2(58, 0))
 	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/self.png")
 		and fairy.hit_flash_sprite.hframes == 1 and fairy.hit_flash_sprite.vframes == 1
 		and fairy._held_weapon.texture == load("res://assets/characters/old-capital-fairy/weapon.png"),
@@ -737,6 +796,20 @@ func _check_fairy() -> void:
 		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2,
 		"airborne fairy plays 4x2 fly.png")
 	fairy.queue_free()
+
+
+func _check_stomp_ignored(enemy: EnemyBase, body: CollisionShape2D, label: String, offset_x := 0.0) -> void:
+	var top := _body_top(body) + Vector2(offset_x, 0)
+	_place_player(top + Vector2(0, 4))
+	player.velocity.y = 240.0
+	player._try_stomp(top - Vector2(0, 4))
+	check(enemy.state != EnemyBase.State.DEAD and player.velocity.y == 240.0,
+		"a falling player cannot stomp or bounce off %s" % label)
+
+
+func _body_top(body: CollisionShape2D) -> Vector2:
+	var shape := body.shape as RectangleShape2D
+	return body.global_position - Vector2(0, shape.size.y * body.global_scale.abs().y * 0.5)
 
 
 func _place_player(point: Vector2) -> void:

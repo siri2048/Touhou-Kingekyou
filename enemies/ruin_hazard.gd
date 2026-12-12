@@ -237,10 +237,10 @@ func _ready() -> void:
 			_setup_bubble_overlay()
 	if kind != Kind.SPIDER:
 		remove_from_group(&"enemies")
+	if kind == Kind.WISP or kind == Kind.BUBBLE:
+		enable_stomp($Body)
 	if kind == Kind.WISP:
 		hurtbox.is_invincible = true
-	else:
-		enable_stomp($Body)
 	if kind == Kind.BUBBLE:
 		rage_reward = 0.0
 		_contact.monitoring = false
@@ -270,9 +270,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		_update_drift(elapsed)
 	_move_at_time_rate(rate)
-	record_stomp_motion()
 	if kind == Kind.SPIDER:
 		queue_redraw()
+	else:
+		record_stomp_motion()
 
 
 func _update_spider(delta: float) -> void:

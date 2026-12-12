@@ -55,7 +55,13 @@ func has_shadow_for(actor: Node) -> bool:
 
 
 func _on_parent_child_entered(node: Node) -> void:
-	call_deferred("_try_register", node)
+	_register_entered_child.call_deferred(node.get_instance_id())
+
+
+func _register_entered_child(instance_id: int) -> void:
+	var node := instance_from_id(instance_id) as Node
+	if node != null and node.get_parent() == get_parent() and not node.is_queued_for_deletion():
+		_try_register(node)
 
 
 func _try_register(node: Node) -> void:

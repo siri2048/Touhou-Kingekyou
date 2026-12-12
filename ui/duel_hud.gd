@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const CampaignSave := preload("res://common/campaign_save.gd")
+
 const HEART_TEXTURE := preload("res://ui/heart.svg")
 const SCORE_PATH := "user://high_score.cfg"
 const LEVEL_SELECT_SCENE := "res://ui/level_select.tscn"
@@ -38,6 +40,7 @@ var _high_score := 0
 var _score_config := ConfigFile.new()
 var _scene_change_requested := false
 var _level_navigation_enabled := false
+var _campaign_enabled := false
 var _life_flight_elapsed := -1.0
 var _life_return_start := Vector2.ZERO
 
@@ -192,8 +195,7 @@ func _dock_life_status() -> void:
 
 
 func record_defeat() -> void:
-	_score += 1
-	_score_label.text = "得分：%d" % _score
+	restore_score(_score + 1)
 	if _score > _high_score:
 		_high_score = _score
 		_high_score_label.text = "最高得分：%d" % _high_score
@@ -203,8 +205,25 @@ func record_defeat() -> void:
 			push_warning("Could not save high score: %s" % error_string(error))
 
 
+func current_score() -> int:
+	return _score
+
+
+func restore_score(score: int) -> void:
+	_score = score
+	_score_label.text = "得分：%d" % _score
+
+
+func enable_save_hint() -> void:
+	_campaign_enabled = true
+	_keys.get_node("SaveMenu").show()
+
+
 func show_result(title: String) -> void:
 	_title.text = title
+	var restart_hint := $Result/Center/Card/Copy/Restart as Label
+	restart_hint.text = "按 R 键读取最近存档" if _can_retry_from_save() and CampaignSave.latest_slot() != 0 \
+		else "按 R 键重新开始"
 	_result.show()
 
 
@@ -233,7 +252,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _restart() -> void:
+	if _can_retry_from_save():
+		var slot := CampaignSave.latest_slot()
+		if slot != 0:
+			var juice := get_node("/root/Juice")
+			if CampaignSave.load_into(get_tree(), slot) == OK:
+				juice.reset_feedback()
+				return
 	_change_scene()
+
+
+func _can_retry_from_save() -> bool:
+	return _campaign_enabled and is_instance_valid(_player) and _player.is_dead
 
 
 func _change_scene(scene_path := "") -> void:

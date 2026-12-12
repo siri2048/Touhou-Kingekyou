@@ -567,18 +567,18 @@ func _try_stomp(previous_feet: Vector2) -> void:
 		if enemy.state == EnemyBase.State.DEAD or not is_instance_valid(enemy.stomp_collider):
 			continue
 		var collider := enemy.stomp_collider
-		var size := (collider.shape as RectangleShape2D).size * collider.global_scale.abs()
+		var bounds := collider.global_transform * collider.shape.get_rect()
 		var enemy_motion := enemy.stomp_motion()
 		var relative_descent := descent - enemy_motion.y
 		if relative_descent <= 0.0:
 			continue
-		var previous_top := collider.global_position.y - enemy_motion.y - size.y * 0.5
+		var previous_top := bounds.position.y - enemy_motion.y
 		var fraction := (previous_top - previous_feet.y) / relative_descent
 		if fraction < 0.0 or fraction > 1.0 or fraction >= first_fraction:
 			continue
 		var foot_x := lerpf(previous_feet.x, global_position.x, fraction)
-		var enemy_x := collider.global_position.x - enemy_motion.x * (1.0 - fraction)
-		if absf(foot_x - enemy_x) < half_width + size.x * 0.5 and enemy.can_be_stomped(foot_x):
+		var enemy_x := bounds.get_center().x - enemy_motion.x * (1.0 - fraction)
+		if absf(foot_x - enemy_x) < half_width + bounds.size.x * 0.5:
 			first = enemy
 			first_fraction = fraction
 	if first == null:

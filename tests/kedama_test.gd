@@ -227,9 +227,17 @@ func _check_level_debug_panel() -> void:
 	for level in range(1, 4):
 		change_scene_to_file("res://level/Level%d/main.tscn" % level)
 		await scene_changed
-		check(get_nodes_in_group(&"enemies").is_empty(), "level %d starts without enemies" % level)
+		var placed: Array[Node] = []
+		if level == 1:
+			placed = current_scene.get_node(^"Enemies").get_children().filter(
+				func(enemy: Node) -> bool: return enemy is EnemyBase)
+		var active := get_nodes_in_group(&"enemies")
+		check(active.size() == placed.size() and active.all(func(enemy: Node) -> bool: return placed.has(enemy))
+			and (level != 1 or not placed.is_empty()),
+			"level %d starts with its scene-placed enemies only" % level)
 		await _frames(3)
-		check(get_nodes_in_group(&"enemies").is_empty() and current_scene.enemies_remaining == 0,
+		check(get_nodes_in_group(&"enemies").size() == placed.size()
+			and current_scene.enemies_remaining == placed.size(),
 			"level %d starts without deferred or cached debug spawns" % level)
 
 	var world := current_scene
@@ -285,7 +293,8 @@ func _check_level_debug_panel() -> void:
 	await _frames(3)
 	check(current_scene != null and current_scene.scene_file_path == "res://ui/level_select.tscn",
 		"Escape from a level returns to level selection")
-	for level in range(1, 4):
+	await _check_level1_doors()
+	for level in range(2, 4):
 		var level_path := "res://level/Level%d/main.tscn" % level
 		change_scene_to_file(level_path)
 		await scene_changed
@@ -295,13 +304,56 @@ func _check_level_debug_panel() -> void:
 		var result := current_scene.get_node("DuelHUD/Result/Center/Card/Copy/Title") as Label
 		check(paused and result.is_visible_in_tree() and result.text == "关卡完成",
 			"the player reaches the bottom door and completes level %d" % level)
-		_press_debug_key(KEY_R if level == 1 else KEY_ESCAPE)
+		_press_debug_key(KEY_ESCAPE)
 		await _frames(3)
-		var expected := level_path if level == 1 else "res://ui/level_select.tscn"
-		check(not paused and current_scene != null and current_scene.scene_file_path == expected,
+		check(not paused and current_scene != null and current_scene.scene_file_path == "res://ui/level_select.tscn",
 			"leaving the completion result resumes the next scene from level %d" % level)
 	current_scene.queue_free()
 	await process_frame
+
+
+func _check_level1_doors() -> void:
+	change_scene_to_file("res://level/Level1/main.tscn")
+	await scene_changed
+	var world := current_scene
+	var actor := world.get_node(^"Player") as CharacterBody2D
+	actor.set_physics_process(false)
+	actor.hurtbox.is_invincible = true
+	var door := world.get_node(^"GuardedDoor") as Node2D
+	var arrival := world.get_node(^"GuardedDoorArrival") as Marker2D
+	var exit_door := world.get_node(^"ExitDoor") as Node2D
+	actor.global_position = door.global_position
+	await process_frame
+	_press_debug_key(KEY_R)
+	check(not paused and not door.get_node(^"Keycap").visible, "living guards block the first door")
+	for guard: EnemyBase in world.door_guards:
+		guard.die()
+	await _frames(2)
+	check(door.get_node(^"Keycap").visible, "defeating the first guards reveals the R prompt")
+	_press_debug_key(KEY_R)
+	for _frame in range(Engine.physics_ticks_per_second * 3):
+		if not paused:
+			break
+		await physics_frame
+	check(not paused and actor.global_position.is_equal_approx(arrival.global_position),
+		"pressing R after defeating the first guards moves the player to the linked room")
+
+	actor.global_position = exit_door.global_position
+	await _frames(2)
+	_press_debug_key(KEY_R)
+	check(not paused and current_scene == world and not exit_door.get_node(^"Keycap").visible,
+		"living exit guards block the final door")
+	for guard: EnemyBase in world.exit_door_guards:
+		guard.die()
+	await _frames(2)
+	check(exit_door.get_node(^"Keycap").visible, "defeating the exit guards reveals the R prompt")
+	_press_debug_key(KEY_R)
+	for _frame in range(Engine.physics_ticks_per_second * 3):
+		if current_scene != null and current_scene != world:
+			break
+		await physics_frame
+	check(not paused and current_scene != null and current_scene.scene_file_path == "res://level/Level1/exit_map.tscn",
+		"pressing R at the unlocked final door opens the exit map")
 
 
 func _open_debug_panel() -> void:

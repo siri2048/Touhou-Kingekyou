@@ -2,22 +2,8 @@
 
 [ext_resource type="Script" path="res://ui/start.gd" id="1_start"]
 [ext_resource type="Texture2D" path="res://assets/start-screen.png" id="2_art"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
-bg_color = Color(0.027, 0.065, 0.13, 0.86)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.24, 0.43, 0.61, 0.85)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus"]
-bg_color = Color(0.02, 0.23, 0.31, 0.72)
-border_width_left = 6
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.16, 0.87, 1, 1)
+[ext_resource type="Theme" path="res://ui/menu_theme.tres" id="3_theme"]
+[ext_resource type="PackedScene" path="res://ui/save_panel.tscn" id="4_save"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_confirm_key"]
 bg_color = Color(0.97, 0.98, 1, 1)
@@ -46,19 +32,6 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.56, 0.94, 1, 1)
 
-[sub_resource type="Theme" id="Theme_menu"]
-default_font_size = 22
-Label/colors/font_color = Color(0.94, 0.96, 1, 1)
-Label/font_sizes/font_size = 14
-Button/colors/font_color = Color(0.94, 0.96, 1, 1)
-Button/colors/font_focus_color = Color(0.94, 0.96, 1, 1)
-Button/colors/font_hover_color = Color(0.56, 0.94, 1, 1)
-Button/colors/font_pressed_color = Color(0.56, 0.94, 1, 1)
-Button/styles/focus = SubResource("StyleBoxFlat_focus")
-Button/styles/hover = SubResource("StyleBoxFlat_button")
-Button/styles/normal = SubResource("StyleBoxFlat_button")
-Button/styles/pressed = SubResource("StyleBoxFlat_button")
-
 [node name="Start" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -66,7 +39,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = SubResource("Theme_menu")
+theme = ExtResource("3_theme")
 script = ExtResource("1_start")
 
 [node name="Frame" type="Control" parent="."]
@@ -152,21 +125,30 @@ theme_override_constants/separation = 16
 
 [node name="StartButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(234, 46)
+custom_minimum_size = Vector2(164, 46)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 focus_neighbor_top = NodePath("%SettingsButton")
 focus_neighbor_left = NodePath("%SettingsButton")
-focus_neighbor_right = NodePath("%QuitButton")
+focus_neighbor_right = NodePath("%LoadButton")
 text = "开始游戏"
+
+[node name="LoadButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(164, 46)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+focus_neighbor_left = NodePath("%StartButton")
+focus_neighbor_right = NodePath("%QuitButton")
+text = "读取存档"
 
 [node name="QuitButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(234, 46)
+custom_minimum_size = Vector2(164, 46)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 focus_neighbor_top = NodePath("%CreditsButton")
-focus_neighbor_left = NodePath("%StartButton")
+focus_neighbor_left = NodePath("%LoadButton")
 focus_neighbor_right = NodePath("%CreditsButton")
 text = "退出游戏"
 
@@ -329,9 +311,12 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0)
 
+[node name="SavePanel" parent="." instance=ExtResource("4_save")]
+
 [connection signal="pressed" from="Frame/Artwork/Menu/SettingsButton" to="." method="_open_settings"]
 [connection signal="pressed" from="Frame/Artwork/Menu/CreditsButton" to="." method="_open_credits"]
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/StartButton" to="." method="_start_game"]
+[connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/LoadButton" to="." method="_open_save_panel"]
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/QuitButton" to="." method="_quit_game"]
 [connection signal="pressed" from="Frame/Artwork/EmptyPage/BackButton" to="." method="_close_page"]
 [connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ModernSkinButton" to="." method="_select_skin" binds=[false]]

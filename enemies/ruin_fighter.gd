@@ -104,7 +104,6 @@ func _ready() -> void:
 		_held_weapon.scale = Vector2.ONE * FAIRY_WEAPON_SCALE
 		_held_weapon.visible = true
 		_shield.visible = false
-	enable_stomp($CollisionShape2D)
 
 
 func _physics_process(delta: float) -> void:
@@ -117,7 +116,6 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	super._physics_process(delta)
-	record_stomp_motion()
 	_art_time += delta * _time_rate()
 	_guard_flash = maxf(0.0, _guard_flash - delta * _time_rate())
 	_update_pose()
@@ -137,6 +135,14 @@ func _update_attack(delta: float) -> void:
 			var horizontal_range := (attack_distance + 10.0) if kind == Kind.SHIELD else (
 				118.0 if kind != Kind.FAIRY else (200.0 if _sweep_next else 116.0))
 			var side := absf(offset.y) < 42.0 and absf(offset.x) < horizontal_range
+			if kind == Kind.SHIELD:
+				if above and _shield_can_hit(Strike.UPPERCUT, Vector2.UP):
+					_begin_windup(Strike.UPPERCUT)
+				elif side and _shield_can_hit(Strike.RUSH, Vector2(_facing, 0.0)):
+					_begin_windup(Strike.RUSH)
+				else:
+					_follow_route(delta)
+				return
 			if (above or side) and weapon.has_clear_path_to(target):
 				var attack := Strike.RUSH
 				if above:
@@ -153,6 +159,9 @@ func _update_attack(delta: float) -> void:
 				return
 			_phase_time -= delta
 			if _phase_time <= 0.0:
+				if kind == Kind.SHIELD and not _shield_can_hit(_strike, _strike_direction):
+					phase = AttackPhase.CHASE
+					return
 				_begin_swing()
 		AttackPhase.SWING:
 			_phase_time -= delta
@@ -181,15 +190,25 @@ func _begin_windup(attack: Strike) -> void:
 	_phase_time = _windup_total
 
 
+func _shield_can_hit(attack: Strike, direction: Vector2) -> bool:
+	# 与实际出刀共用命中范围和地形检查，避免在够不到的距离反复挥空。
+	_position_strike_hitbox(attack, direction)
+	return weapon._combat_overlaps().has(target_player.hurtbox)
+
+
+func _position_strike_hitbox(attack: Strike, direction: Vector2) -> void:
+	var reach := 75.0 if attack == Strike.UPPERCUT else attack_distance
+	_weapon_shape.size = Vector2(reach, 46.0)
+	weapon.position = hurtbox.position + direction * reach * 0.5
+	weapon.rotation = direction.angle()
+	weapon.attack_direction = direction
+
+
 func _begin_swing() -> void:
 	phase = AttackPhase.SWING
 	_swing_total = 0.23 if _strike == Strike.RUSH else 0.17
 	_phase_time = _swing_total
-	var reach := attack_distance if _strike != Strike.UPPERCUT else 75.0
-	_weapon_shape.size = Vector2(reach, 46.0)
-	weapon.position = hurtbox.position + _strike_direction * reach * 0.5
-	weapon.rotation = _strike_direction.angle()
-	weapon.attack_direction = _strike_direction
+	_position_strike_hitbox(_strike, _strike_direction)
 	var data := AttackData.new()
 	data.is_clashable = false
 	data.is_parryable = _strike != Strike.SWEEP
@@ -250,11 +269,6 @@ func _accept_strike(_data: AttackData, attacker: Node2D, direction: Vector2) -> 
 	return false
 
 
-func can_be_stomped(player_x: float) -> bool:
-	return super.can_be_stomped(player_x) and (kind != Kind.SHIELD or state == State.STAGGERED
-		or (player_x - global_position.x) * _facing < -1.0)
-
-
 func on_parried(parrier: Node2D) -> void:
 	if state == State.DEAD or _strike == Strike.SWEEP:
 		return
@@ -274,7 +288,6 @@ func die() -> void:
 	weapon.deactivate()
 	velocity = Vector2.ZERO
 	collision_layer = 0
-	remove_from_group(&"stompable")
 	if hurtbox != null:
 		hurtbox.is_invincible = true
 	var events := get_node_or_null("/root/Events")

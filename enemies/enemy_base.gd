@@ -160,10 +160,6 @@ func stomp_motion() -> Vector2:
 	return get_position_delta() if _stomp_movement_frame == Engine.get_physics_frames() else Vector2.ZERO
 
 
-func can_be_stomped(_player_x: float) -> bool:
-	return state != State.DEAD
-
-
 func on_stomped() -> float:
 	show_hit_reaction(null, true, Vector2.DOWN)
 	die()

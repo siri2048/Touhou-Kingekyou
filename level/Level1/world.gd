@@ -27,6 +27,7 @@ const TRANSITION_DURATION := 1.0
 var _door_guards_remaining: int
 var _exit_door_guards_remaining: int
 var _transition_active := false
+var _defeated_enemies := PackedStringArray()
 
 
 func _ready() -> void:
@@ -47,7 +48,7 @@ func _ready() -> void:
 	for enemy in get_tree().get_nodes_in_group(&"enemies"):
 		if enemy is EnemyBase and $Enemies.is_ancestor_of(enemy):
 			enemies_remaining += 1
-			enemy.died.connect(_on_opponent_died, CONNECT_ONE_SHOT)
+			enemy.died.connect(_on_placed_enemy_died.bind(enemy), CONNECT_ONE_SHOT)
 			enemy.tree_exiting.connect(_on_placed_enemy_exiting.bind(enemy), CONNECT_ONE_SHOT)
 
 
@@ -169,6 +170,33 @@ func _teleport_player(destination: Vector2) -> void:
 func _on_placed_enemy_exiting(enemy: EnemyBase) -> void:
 	# 古剑可能自行离场，这种情况只更新剩余敌人数量。
 	if enemy.is_queued_for_deletion() and enemy.state != EnemyBase.State.DEAD:
+		_defeated_enemies.append(String(get_path_to(enemy)))
 		enemies_remaining -= 1
 		_opponent_defeated = enemies_remaining == 0
 		_queue_result()
+
+
+func _on_placed_enemy_died(enemy: EnemyBase) -> void:
+	_defeated_enemies.append(String(get_path_to(enemy)))
+	_on_opponent_died()
+
+
+func _saved_enemy_progress() -> PackedStringArray:
+	return _defeated_enemies.duplicate()
+
+
+func _restore_enemy_progress(defeated: PackedStringArray) -> void:
+	_defeated_enemies = defeated.duplicate()
+	for enemy in $Enemies.get_children():
+		if not (enemy is EnemyBase and String(get_path_to(enemy)) in defeated):
+			continue
+		if enemy in door_guards:
+			_door_guards_remaining -= 1
+			door_guards.erase(enemy)
+		if enemy in exit_door_guards:
+			_exit_door_guards_remaining -= 1
+			exit_door_guards.erase(enemy)
+		enemies_remaining -= 1
+		$Enemies.remove_child(enemy)
+		enemy.queue_free()
+	_opponent_defeated = enemies_remaining == 0

@@ -723,7 +723,11 @@ func _check_action2_roll_and_parry() -> void:
 		"after secondary mini-bounce lands, barrel resumes accelerating roll")
 
 	# 把玩家移到继续滚动路径上并开启弹反
-	player.global_position = Vector2(boss.global_position.x - 56.0, 0.0)
+	for minion in spawned_minions:
+		if is_instance_valid(minion):
+			minion.queue_free()
+	await process_frame
+	player.global_position = Vector2(boss.global_position.x + boss._roll_dir_x * 56.0, 0.0)
 	player.hurtbox.is_parrying = true
 	player.hurtbox.is_invincible = false
 	await _wait_until(func(): return boss.boss_state == KisumeScript.BossState.STUNNED, 1.5)
@@ -834,12 +838,16 @@ func _check_action3_ricochet_and_parry() -> void:
 	check(boss._ricochet_bounces >= 2,
 		"action 3 ricochets across well walls (%d bounces)" % boss._ricochet_bounces)
 
-	# 完美弹反击晕动作 3（放置在场地中央安全地面位置，避免贴壁/入地干扰）
-	player.global_position = Vector2(0.0, 0.0)
+	# 清除杂兵后，在下一帧弹射路径上接触判定，避开贴壁或入地干扰。
+	for minion in spawned:
+		if is_instance_valid(minion):
+			minion.queue_free()
+	await process_frame
+	boss.global_position = Vector2(-40.0, -80.0)
+	player.global_position = boss.global_position + boss._ricochet_dir * 24.0
 	player.hurtbox.is_parrying = true
 	player.hurtbox.is_invincible = false
-	boss.global_position = Vector2(0.0, -4.0)
-	await _frames(3)
+	await _wait_until(func(): return boss.boss_state == KisumeScript.BossState.STUNNED, 0.25)
 	check(boss.boss_state == KisumeScript.BossState.STUNNED and boss.state == EnemyBase.State.STAGGERED,
 		"perfect parry stuns ricocheting Kisume")
 	check(boss.get_node_or_null(^"WhiteGlow") == null
@@ -872,7 +880,8 @@ func _check_phase2_zigzag_dash() -> void:
 	var initial_revealed: float = boss._zigzag_revealed_length
 	var warn_frame_0: int = boss._sprite.frame
 	var t0_flow: float = float(boss._zigzag_trail_material.get_shader_parameter(&"effect_time"))
-	await _frames(6)
+	var warn_frames := 6
+	await _frames(warn_frames)
 	var mid_revealed: float = boss._zigzag_revealed_length
 	var t1_flow: float = float(boss._zigzag_trail_material.get_shader_parameter(&"effect_time"))
 	check(boss._sprite.texture == KisumeScript.BARREL_ROLL_TEX and boss._sprite.frame == warn_frame_0,
@@ -938,8 +947,7 @@ func _check_phase2_zigzag_dash() -> void:
 	# 等待预警线延长到终点，再等待金色闪光与冲刺开始
 	var saw_full_extend := false
 	var saw_gold_flash := false
-	var warn_start_ms := Time.get_ticks_msec()
-	for _i in range(120):
+	for _i in range(Engine.physics_ticks_per_second * 2):
 		if not saw_full_extend and boss.boss_state == KisumeScript.BossState.ZIGZAG_WARN \
 				and is_equal_approx(boss._zigzag_revealed_length, boss._zigzag_total_length):
 			var all_corners_lit := true
@@ -957,11 +965,13 @@ func _check_phase2_zigzag_dash() -> void:
 		if boss.boss_state == KisumeScript.BossState.ZIGZAG_DASH:
 			break
 		await physics_frame
-	var warn_elapsed := float(Time.get_ticks_msec() - warn_start_ms) / 1000.0
+		warn_frames += 1
+	var warn_elapsed := float(warn_frames) / Engine.physics_ticks_per_second
 	check(saw_full_extend, "zigzag warning trail reaches full endpoint and lights all corner light points before dash")
 	check(saw_gold_flash, "golden MuramasaFlashVfx fires right before zigzag dash starts")
-	check(boss.boss_state == KisumeScript.BossState.ZIGZAG_DASH and warn_elapsed >= 0.90,
-		"zigzag dash starts after ~1.2s warning hold (rem %.2fs)" % warn_elapsed)
+	check(boss.boss_state == KisumeScript.BossState.ZIGZAG_DASH
+		and absf(warn_elapsed - 1.2) <= 2.0 / Engine.physics_ticks_per_second,
+		"zigzag dash starts after ~1.2s warning hold (%.2fs)" % warn_elapsed)
 	check(boss._contact_hitbox.attack_data != null and boss._contact_hitbox.attack_data.is_parryable,
 		"zigzag dash contact hitbox is parryable")
 
@@ -1087,7 +1097,8 @@ func _check_phase2_spiral_wisp() -> void:
 	var charge_frame_0: int = boss._sprite.frame
 	var total_spawned: int = get_nodes_in_group(&"kisume_spiral_wisps").size()
 	var saw_tremble := false
-	for _f in range(10):
+	var charge_frames := 10
+	for _f in range(charge_frames):
 		await physics_frame
 		if absf(boss._sprite.position.x - KisumeScript.BARREL_VISUAL_OFFSET.x) > 0.2:
 			saw_tremble = true
@@ -1097,16 +1108,21 @@ func _check_phase2_spiral_wisp() -> void:
 		"3-turn spiral spawned %d cyan wisps around arena" % total_spawned)
 
 	# 等待 1.2s 蓄力结束 -> 红闪 -> 所有鬼火加速飞出（不可弹反）-> 进入 SPIRAL_WAIT
-	var charge_start_ms := Time.get_ticks_msec()
-	await _wait_until(func(): return boss.boss_state == KisumeScript.BossState.SPIRAL_WAIT, 2.5)
-	var charge_rem_elapsed := float(Time.get_ticks_msec() - charge_start_ms) / 1000.0
+	for _f in range(Engine.physics_ticks_per_second * 2):
+		if boss.boss_state == KisumeScript.BossState.SPIRAL_WAIT:
+			break
+		await physics_frame
+		charge_frames += 1
+	var charge_elapsed := float(charge_frames) / Engine.physics_ticks_per_second
 	var saw_red_flash := false
 	for f in get_nodes_in_group(&"muramasa_flash_effects"):
 		if f.flash_color.r > 0.85 and f.flash_color.g < 0.35 and f.flash_color.b < 0.35:
 			saw_red_flash = true
 			break
-	check(boss.boss_state == KisumeScript.BossState.SPIRAL_WAIT and charge_rem_elapsed >= 0.85 and saw_red_flash,
-		"spiral charge finishes after ~1.2s with red MuramasaFlashVfx and enters SPIRAL_WAIT")
+	check(boss.boss_state == KisumeScript.BossState.SPIRAL_WAIT
+		and absf(charge_elapsed - 1.2) <= 2.0 / Engine.physics_ticks_per_second,
+		"spiral charge enters SPIRAL_WAIT after ~1.2s (%.2fs)" % charge_elapsed)
+	check(saw_red_flash, "spiral charge fires a red MuramasaFlashVfx before releasing the wisps")
 
 	# 验证所有鬼火同时发射、开启不可弹反碰撞、且有从低速平滑加速到中等速度上限的过程
 	var launched_wisps := get_nodes_in_group(&"kisume_spiral_wisps")
@@ -1500,7 +1516,7 @@ func _solid(pos: Vector2, size: Vector2) -> StaticBody2D:
 
 
 func _wait_until(predicate: Callable, timeout: float) -> void:
-	var max_frames := ceili(timeout * 60.0)
+	var max_frames := ceili(timeout * Engine.physics_ticks_per_second)
 	for _i in range(max_frames):
 		if predicate.call():
 			return

@@ -2,6 +2,7 @@ extends Control
 
 const SakuyaSkinSettings := preload("res://player/sakuya_skin_settings.gd")
 const OPENING_STORY_SCENE := "res://begin story/begin_story_game.tscn"
+const CampaignSave := preload("res://common/campaign_save.gd")
 const TRANSITION_DURATION := 2.0
 const CHARACTER_FOCUS := Vector2(0.5, 0.5)
 const FINAL_ZOOM := Vector2(2.4, 2.4)
@@ -14,6 +15,8 @@ const FINAL_ZOOM := Vector2(2.4, 2.4)
 @onready var _settings_back_button: Button = %SettingsBackButton
 @onready var _settings_status: Label = %SettingsStatus
 @onready var _start_button: Button = %StartButton
+@onready var _load_button: Button = %LoadButton
+@onready var _save_panel: CanvasLayer = $SavePanel
 @onready var _settings_button: Button = %SettingsButton
 @onready var _credits_button: Button = %CreditsButton
 @onready var _back_button: Button = %BackButton
@@ -28,6 +31,7 @@ var _classic_skin := false
 func _ready() -> void:
 	_artwork.resized.connect(_update_zoom_pivot)
 	_update_zoom_pivot()
+	_save_panel.closed.connect(_close_save_panel)
 	_start_button.grab_focus()
 
 
@@ -36,7 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close_page()
 		get_viewport().set_input_as_handled()
 		return
-	if _starting or not event is InputEventKey or not event.pressed or event.echo:
+	if _starting or _save_panel.visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
 
 	var focused_button := get_viewport().gui_get_focus_owner() as Button
@@ -92,7 +96,9 @@ func _start_game() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var result := get_tree().change_scene_to_file(OPENING_STORY_SCENE)
-	if result != OK:
+	if result == OK:
+		CampaignSave.begin_new_game()
+	else:
 		push_error("Could not open the opening story: %s" % error_string(result))
 		_artwork.scale = Vector2.ONE
 		_fade.color.a = 0.0
@@ -104,6 +110,16 @@ func _start_game() -> void:
 
 func _update_zoom_pivot() -> void:
 	_artwork.pivot_offset = _artwork.size * CHARACTER_FOCUS
+
+
+func _open_save_panel() -> void:
+	_menu.hide()
+	_save_panel.show_menu()
+
+
+func _close_save_panel() -> void:
+	_menu.show()
+	_load_button.grab_focus()
 
 
 func _open_settings() -> void:

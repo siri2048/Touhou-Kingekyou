@@ -2,12 +2,9 @@ extends Control
 
 const BACKGROUND := preload("res://assets/level-map-background.png")
 const ART_SIZE := Vector2(1672, 941)
-const STAGE_NAMES := ["间歇泉竖井", "地底风穴", "灼热地狱"]
-const STAGE_SCENES := [
-	"res://level/Level1/main.tscn",
-	"res://level/Level2/main.tscn",
-	"res://level/Level3/main.tscn",
-]
+const CampaignSave := preload("res://common/campaign_save.gd")
+const STAGE_NAMES := CampaignSave.LEVEL_NAMES
+const STAGE_SCENES := CampaignSave.LEVELS
 const STAGE_POSITIONS := [Vector2(760, 225), Vector2(900, 465), Vector2(792, 806)]
 
 var _selected_stage := 0
