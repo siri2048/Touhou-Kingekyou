@@ -6,6 +6,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+from hd_pixel_upscale import upscale_dungeon_tileset_hd
+
 
 TILE_SIZE = 32
 SCHARR_X = np.array([[-3.0, 0.0, 3.0], [-10.0, 0.0, 10.0], [-3.0, 0.0, 3.0]], dtype=np.float32) / 32.0
@@ -281,29 +283,95 @@ def encode_normal_map(normals: np.ndarray, opaque: np.ndarray) -> np.ndarray:
 	return np.concatenate([rgb, alpha], axis=-1)
 
 
+def add_micro_relief(n_macro: np.ndarray, patch: np.ndarray, strength: float = 1.35) -> np.ndarray:
+	"""Blend crisp 1x1 high-pass luminance micro-relief into macro normals."""
+	opaque = patch[..., 3] > 10
+	lum = compute_luminance(patch[..., :3])
+	l_norm = normalize_luminance(lum, opaque)
+	# High-pass isolates 1x1 chiseled edges, wood grain, and stone speckles without shifting macro slope.
+	l_low = ndimage.gaussian_filter(np.where(opaque, l_norm, 0.0), sigma=1.35)
+	l_hi = np.where(opaque, l_norm - l_low, 0.0)
+	l_hi = ndimage.gaussian_filter(l_hi, sigma=0.22)
+	n_micro = height_to_normal(l_hi, strength=strength)
+	n_out = whiteout_blend(n_macro, n_micro)
+	return np.where(opaque[..., None], n_out, flat_normal_field(*opaque.shape))
+
+
+def gen_brick_wall_hd(patch: np.ndarray, mortar_thresh: float, strength: float = 3.5) -> np.ndarray:
+	opaque = patch[..., 3] > 10
+	lum = compute_luminance(patch[..., :3])
+	l_norm = normalize_luminance(lum, opaque)
+
+	mortar = (~opaque) | (lum <= mortar_thresh)
+	h_brick = bevel_profile(ndimage.distance_transform_edt(~mortar), radius=2.4)
+	h_sil = bevel_profile(ndimage.distance_transform_edt(opaque), radius=2.8)
+
+	l_cap = np.minimum(l_norm, 0.56) + 0.14 * np.maximum(0.0, l_norm - 0.56)
+	l_cap = ndimage.gaussian_filter(l_cap, sigma=0.32)
+
+	height = 0.62 * h_brick + 0.20 * h_sil + 0.18 * l_cap
+	height = np.where(opaque, height, 0.0)
+	height = ndimage.gaussian_filter(height, sigma=0.30)
+
+	n = height_to_normal(height, strength=strength)
+	top_lip = opaque & (l_norm > 0.70)
+	ny = np.where(top_lip, n[..., 1] + 0.20, n[..., 1])
+	n = normalize_normals(n[..., 0], ny, n[..., 2])
+	return add_micro_relief(n, patch, strength=1.45)
+
+
+def gen_crates_hd(patch: np.ndarray, seam_thresh: float = 50.0) -> np.ndarray:
+	opaque = patch[..., 3] > 10
+	lum = compute_luminance(patch[..., :3])
+	l_norm = normalize_luminance(lum, opaque)
+	seam = (~opaque) | (lum <= seam_thresh)
+	h_plank = bevel_profile(ndimage.distance_transform_edt(~seam), radius=1.9)
+	h_sil = bevel_profile(ndimage.distance_transform_edt(opaque), radius=2.4)
+	l_cap = ndimage.gaussian_filter(np.minimum(l_norm, 0.68) + 0.15 * np.maximum(0.0, l_norm - 0.68), sigma=0.32)
+	height = ndimage.gaussian_filter(np.where(opaque, 0.52 * h_plank + 0.25 * h_sil + 0.23 * l_cap, 0.0), sigma=0.28)
+	n = height_to_normal(height, strength=2.9)
+	return add_micro_relief(n, patch, strength=1.35)
+
+
+def gen_metal_hd(patch: np.ndarray, bevel_radius: float = 1.7) -> np.ndarray:
+	opaque = patch[..., 3] > 10
+	lum = normalize_luminance(compute_luminance(patch[..., :3]), opaque)
+	rim = bevel_profile(ndimage.distance_transform_edt(opaque), radius=bevel_radius)
+	height = np.where(opaque, 0.72 * rim + 0.28 * lum, 0.0)
+	normals = height_to_normal(ndimage.gaussian_filter(height, sigma=0.30), strength=2.7)
+	return add_micro_relief(normals, patch, strength=1.25)
+
+
+def gen_pots_hd(patch: np.ndarray) -> np.ndarray:
+	return add_micro_relief(gen_pots(patch), patch, strength=1.10)
+
+
 def generate_resized_atlas(root: Path) -> None:
 	assets = root / "assets"
 	diffuse_path = assets / "dungeon-tileset-32px.png"
 	normal_path = assets / "dungeon-tileset-32px-normal.png"
 	with Image.open(assets / "dungeon-tileset.png") as source:
 		assert source.width % 16 == 0 and source.height % 16 == 0
-		diffuse = source.convert("RGBA").resize(
-			(source.width * 2, source.height * 2), Image.Resampling.NEAREST
-		)
-	img = np.array(diffuse)
+		src_rgba = np.array(source.convert("RGBA"))
+	img = upscale_dungeon_tileset_hd(src_rgba)
+	diffuse = Image.fromarray(img, mode="RGBA")
 	opaque = img[..., 3] > 10
 	normals = flat_normal_field(*opaque.shape)
 	covered = np.zeros_like(opaque)
 	columns = diffuse.width // TILE_SIZE
 
-	# Keep adjacent tiles together so brickwork, ladders and doors share continuous relief.
-	place_region(normals, covered, img, 0, 8, 0, columns, gen_brick_wall, 24.0)
-	place_region(normals, covered, img, 8, 12, 0, columns, gen_crates, 50.0)
-	place_region(normals, covered, img, 9, 10, 11, 12, gen_metal)  # Key
-	place_region(normals, covered, img, 12, 16, 0, columns, gen_metal)
-	place_region(normals, covered, img, 12, 13, 10, 11, gen_crates, 50.0)  # Barrel
-	place_region(normals, covered, img, 12, 13, 11, 13, gen_pots)
-	place_region(normals, covered, img, 15, 16, 7, 13, gen_metal, 3.5)  # Saw blades
+	# Keep adjacent tiles together so brickwork, ladders and doors share continuous 1x1 relief.
+	place_region(normals, covered, img, 0, 8, 0, columns, gen_brick_wall_hd, 26.0)
+	# Seamless background wall blocks: pad edges so atlas borders don't create false silhouette bevels.
+	place_padded_region(normals, covered, img, 1, 4, 8, 14, gen_brick_wall_hd, 26.0)
+	place_padded_region(normals, covered, img, 4, 8, 8, 13, gen_brick_wall_hd, 26.0)
+	place_padded_region(normals, covered, img, 6, 8, 6, 8, gen_brick_wall_hd, 26.0)
+	place_region(normals, covered, img, 8, 12, 0, columns, gen_crates_hd, 50.0)
+	place_region(normals, covered, img, 9, 10, 11, 12, gen_metal_hd)  # Key
+	place_region(normals, covered, img, 12, 16, 0, columns, gen_metal_hd)
+	place_region(normals, covered, img, 12, 13, 10, 11, gen_crates_hd, 50.0)  # Barrel
+	place_region(normals, covered, img, 12, 13, 11, 13, gen_pots_hd)
+	place_region(normals, covered, img, 15, 16, 7, 13, gen_metal_hd, 3.0)  # Saw blades
 
 	# The lamp's bright center has no stone relief.
 	lamp = img[32:96, 320:384]
