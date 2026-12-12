@@ -361,11 +361,25 @@ func toggle_invincible_mode() -> void:
 		set_invincible_mode(not _player.invincible_mode)
 
 
+func set_invincibility_monitor(enabled: bool) -> void:
+	if is_instance_valid(_duel_hud):
+		_duel_hud.set_invincibility_monitor_visible(enabled)
+
+
+func toggle_invincibility_monitor() -> void:
+	if is_instance_valid(_duel_hud):
+		_duel_hud.toggle_invincibility_monitor()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		if key.pressed and not key.echo and (
-				key.keycode == KEY_8 or key.physical_keycode == KEY_8
-				or key.keycode == KEY_KP_8 or key.physical_keycode == KEY_KP_8):
-			toggle_invincible_mode()
-			get_viewport().set_input_as_handled()
+		if key.pressed and not key.echo:
+			if (key.keycode == KEY_7 or key.physical_keycode == KEY_7
+					or key.keycode == KEY_KP_7 or key.physical_keycode == KEY_KP_7):
+				toggle_invincibility_monitor()
+				get_viewport().set_input_as_handled()
+			elif (key.keycode == KEY_8 or key.physical_keycode == KEY_8
+					or key.keycode == KEY_KP_8 or key.physical_keycode == KEY_KP_8):
+				toggle_invincible_mode()
+				get_viewport().set_input_as_handled()

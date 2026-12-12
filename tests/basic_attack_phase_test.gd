@@ -30,6 +30,7 @@ func run() -> void:
 	floor_body.add_child(floor_shape)
 	arena.add_child(floor_body)
 	player = PLAYER.instantiate()
+	player.use_classic_skin = false
 	arena.add_child(player)
 	player.lives_left = 10
 	attack = player.get_node("BasicAttack")
@@ -75,6 +76,8 @@ func check_movement_and_combo() -> void:
 		await tap_attack()
 		check(await wait_for(func(): return attack.is_attacking and attack.current_step == step),
 			"the normal combo reaches step %d" % step)
+		check(animation.current_animation == StringName("attack_%d" % step),
+			"the horizontal swing uses the matching combo animation")
 		check(await wait_for(func(): return not attack.locks_movement()), "normal attack ends")
 	check(starts == [1, 2, 1, 2] and not attack.knives_in_flight,
 		"repeated ordinary attacks alternate without an automatic finisher")
@@ -178,8 +181,22 @@ func check_air_control() -> void:
 	check(not player.is_on_floor() and attack.has_pending_attack(), "the player can jump and attack on the same input frame")
 	check(await wait_for(func(): return attack.is_attacking and attack.attack_direction == Vector2.DOWN),
 		"a simultaneous jump and attack uses the airborne aim")
+	check(animation.current_animation == &"attack_1", "airborne down uses the downward swing")
 	Input.action_release(&"move_down")
 	await wait_for(func(): return player.is_on_floor() and not attack.locks_movement())
+
+	attack.cancel_attack()
+	player.position.y = -360.0
+	player.velocity = Vector2.ZERO
+	await frames(3)
+	attack.request_attack(Vector2.UP)
+	check(await wait_for(attack.is_winding_up) and animation.current_animation == &"attack_2",
+		"airborne up starts from the low guard")
+	check(await wait_for(func(): return attack.is_attacking) and attack.current_step == 1
+		and animation.current_animation == &"attack_2", "airborne up uses the rising animation on a single strike")
+	check(await wait_for(attack.is_recovering) and animation.current_animation == &"attack_2",
+		"the rising strike holds its high finishing pose through recovery")
+	await wait_for(func(): return player.is_on_floor() and not attack.locks_movement(), 90)
 
 
 func tap_attack() -> void:

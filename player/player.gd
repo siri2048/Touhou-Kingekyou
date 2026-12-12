@@ -2,6 +2,8 @@ extends CharacterBody2D
 
 const PARRY_SUCCESS := preload("res://common/parry_success.gd")
 const DamageReaction := preload("res://common/damage_reaction.gd")
+const SakuyaSkinSettings := preload("res://player/sakuya_skin_settings.gd")
+const CLASSIC_ANIMATIONS := preload("res://assets/characters/sakuya/classic/sakuya_animations.tres")
 const DAMAGE_FLASH_COLOR := Color(1.5, 0.32, 0.22)
 const STEP_FORWARD_MIN := 1.0
 const STEP_UP_CLEARANCE := 1.0
@@ -50,6 +52,12 @@ signal died
 @export_range(0.0, 1.0, 0.02) var damage_vignette_inner_radius: float = 0.62
 ## 受击红边达到最大强度的外半径（1 为边缘中点，约 1.41 为四角；越大过渡越柔和）。
 @export_range(0.2, 1.8, 0.02) var damage_vignette_outer_radius: float = 1.15
+## 受击且存活时授予的受击保护无敌帧时长（秒）；认定来源为 damage_protection，设为 0 可关闭。
+@export_range(0.0, 2.0, 0.05, "suffix:s") var damage_protection_duration: float = 0.5
+## 受击保护无敌帧生效期间人物闪烁的明暗切换间隔（秒）；设为 0 可关闭闪烁。
+@export_range(0.0, 0.3, 0.01, "suffix:s") var damage_protection_blink_interval: float = 0.05
+## 受击保护无敌帧闪烁暗相时人物精灵的不透明度。
+@export_range(0.0, 1.0, 0.05) var damage_protection_blink_min_alpha: float = 0.25
 
 # 平台跳跃角色控制器。
 # 所有移动共用 CharacterBody2D 的速度，通过计时器和状态标记协调：
@@ -125,6 +133,8 @@ signal died
 ## 冲刺起手的镜头冲击，仅沿冲刺方向移动。
 @export_range(0.0, 8.0, 0.1) var dash_shake_intensity: float = 2.0
 @export_range(0.0, 0.3, 0.01) var dash_shake_duration: float = 0.12
+## 冲刺开头附带的闪避无敌帧时长（秒）；认定来源为 dash_dodge，设为 0 可关闭。
+@export_range(0.0, 1.0, 0.01) var dash_dodge_invincibility_duration: float = 0.3
 
 # 贴墙滑落。
 @export_group("Wall")
@@ -171,8 +181,26 @@ var is_dead: bool = false
 var invincible_mode: bool = false
 var life_count: int = 1
 var lives_left: int = 1
-var _damage_protection_left: float = 0.0
+## 受击保护无敌帧的剩余时长兼容属性，底层映射到 Hurtbox 的 damage_protection 来源。
+var _damage_protection_left: float:
+	get:
+		if not is_instance_valid(hurtbox):
+			return 0.0
+		var remaining := hurtbox.get_invincibility_remaining(Invincibility.SOURCE_DAMAGE_PROTECTION)
+		return 0.0 if is_inf(remaining) else remaining
+	set(value):
+		if not is_instance_valid(hurtbox):
+			return
+		if value > 0.0:
+			hurtbox.grant_invincibility(
+				Invincibility.SOURCE_DAMAGE_PROTECTION,
+				value,
+				Invincibility.RefreshMode.REPLACE
+			)
+		else:
+			hurtbox.revoke_invincibility(Invincibility.SOURCE_DAMAGE_PROTECTION)
 var _damage_reaction := DamageReaction.new()
+var _damage_blink_elapsed: float = 0.0
 var _parry_time: float = 0.0
 var _auto_parry_time: float = 0.0
 var parry_cooldown_left: float = 0.0
@@ -206,6 +234,8 @@ var _step_visual_elapsed: float = 0.0
 # 动画状态追踪：区分一次性过渡动画与循环态，避免过渡播放被打断或接续丢帧。
 var _anim_transition: StringName = &""
 var _walk_settle_window := Vector2.ZERO
+## 玩家进入场景树前可指定皮肤，默认读取标题画面保存的选择。
+var use_classic_skin := SakuyaSkinSettings.load_classic()
 
 
 func _ready():
@@ -219,6 +249,12 @@ func _ready():
 	if juice != null:
 		juice.actions_flushed.connect(_on_actions_flushed)
 	if animation_player != null:
+		if use_classic_skin:
+			animation_player.stop()
+			animation_player.remove_animation_library(&"")
+			animation_player.add_animation_library(&"", CLASSIC_ANIMATIONS)
+			animation_player.play(&"idle")
+			animation_player.advance(0.0)
 		# 先写入当前动画帧的裁剪偏移，再由角色对齐绘制位置。
 		animation_player.process_priority = process_priority - 1
 		animation_player.animation_finished.connect(_on_animation_finished)
@@ -306,12 +342,21 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 	lives_left = maxi(0, lives_left - 1)
 	life_lost.emit()
 	if lives_left > 0:
-		# 保留短暂受击保护，同一轮重叠攻击只消耗一条测试生命。
-		_damage_protection_left = 0.2
-		hurtbox.is_invincible = true
+		# 保留受击保护无敌帧，防止重叠攻击连续消耗生命，期间触发人物闪烁。
+		if damage_protection_duration > 0.0:
+			hurtbox.grant_invincibility(
+				Invincibility.SOURCE_DAMAGE_PROTECTION,
+				damage_protection_duration,
+				Invincibility.RefreshMode.REPLACE
+			)
+			_damage_blink_elapsed = 0.0
+			_update_damage_protection_blink(0.0)
 		return
 	is_dead = true
-	hurtbox.is_invincible = true
+	hurtbox.clear_invincibility()
+	hurtbox.grant_invincibility(Invincibility.SOURCE_DEATH, INF)
+	_damage_blink_elapsed = 0.0
+	animated_sprite.modulate.a = 1.0
 	hurtbox.is_parrying = false
 	_parry_time = 0.0
 	_auto_parry_time = 0.0
@@ -395,8 +440,25 @@ func _draw() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_damage_protection_blink(delta)
 	_tick_step_visual_offset(delta)
 	_snap_sprite_to_pixel_grid()
+
+
+func _update_damage_protection_blink(delta: float) -> void:
+	if not is_instance_valid(animated_sprite):
+		return
+	var active := (not is_dead and is_instance_valid(hurtbox)
+		and hurtbox.has_invincibility(Invincibility.SOURCE_DAMAGE_PROTECTION)
+		and damage_protection_blink_interval > 0.0)
+	if not active:
+		_damage_blink_elapsed = 0.0
+		if animated_sprite.modulate.a != 1.0:
+			animated_sprite.modulate.a = 1.0
+		return
+	_damage_blink_elapsed += delta
+	var phase := int(floor(_damage_blink_elapsed / damage_protection_blink_interval))
+	animated_sprite.modulate.a = damage_protection_blink_min_alpha if (phase % 2 == 1) else 1.0
 
 
 # 绘制精灵对齐美术像素网格，物理角色则保留亚像素位置。
@@ -421,10 +483,8 @@ func _snap_sprite_to_pixel_grid():
 func _physics_process(delta):
 	if is_dead:
 		return
-	if _damage_protection_left > 0.0:
-		_damage_protection_left = maxf(0.0, _damage_protection_left - delta)
-		if _damage_protection_left == 0.0:
-			hurtbox.is_invincible = false
+	if is_instance_valid(hurtbox):
+		hurtbox.tick_invincibility(delta)
 	parry_cooldown_left = maxf(0.0, parry_cooldown_left - delta)
 	var was_manual_parry := _parry_time > 0.0
 	var was_parry_timed := was_manual_parry or _auto_parry_time > 0.0
@@ -694,6 +754,12 @@ func _try_start_dash():
 	is_wall_sliding = false
 	can_cut_jump = false   # 此后冲刺接管竖向速度。
 	dash_timer = dash_duration
+	if dash_dodge_invincibility_duration > 0.0 and is_instance_valid(hurtbox):
+		hurtbox.grant_invincibility(
+			Invincibility.SOURCE_DASH_DODGE,
+			dash_dodge_invincibility_duration,
+			Invincibility.RefreshMode.REPLACE
+		)
 	# 仅在冲刺具有水平分量时修改精灵朝向。
 	if dash_dir.x != 0.0:
 		animated_sprite.flip_h = dash_dir.x > 0.0
@@ -883,8 +949,10 @@ func _finish_walk_stride() -> bool:
 	var position := animation_player.current_animation_position
 	if _walk_settle_window == Vector2.ZERO:
 		var step := animation_player.get_animation(&"walk").step
-		# Both strides already have frames that bring the feet back under the body.
-		for frames in [Vector2i(6, 16), Vector2i(21, 31)]:
+		# 两套步行动画收脚的帧不同。
+		var stride_windows := [Vector2i(6, 16), Vector2i(21, 31)] if use_classic_skin \
+			else [Vector2i(0, 10), Vector2i(16, 27)]
+		for frames in stride_windows:
 			var window := Vector2(frames) * step
 			if position >= window.x and position < window.y:
 				_walk_settle_window = window
@@ -903,10 +971,21 @@ func _on_basic_attack_buffered(direction: Vector2, duration: float) -> void:
 		animation_player.speed_scale = length / maxf(length, duration)
 
 
+func _attack_animation_name(step: int) -> StringName:
+	if use_classic_skin:
+		return StringName("attack_%d" % clampi(step, 1, 3))
+	if step == 3:
+		return &"attack_3"
+	# 空中上挑和下劈都按第一段结算，动画按这次出刀锁定的方向选择。
+	var attack := $BasicAttack as BasicAttack
+	var direction := attack._windup_direction if attack.is_winding_up() else attack.attack_direction
+	return &"attack_2" if step == 2 or direction.y < 0.0 else &"attack_1"
+
+
 func _on_basic_attack_started(step: int) -> void:
 	if animation_player == null or is_dead:
 		return
-	var anim_name := StringName("attack_%d" % clampi(step, 1, 3))
+	var anim_name := _attack_animation_name(step)
 	if animation_player.has_animation(anim_name):
 		var speed_ratio := 1.0
 		if step < 3:
@@ -921,7 +1000,7 @@ func _hold_attack_pose(step: int, finishing := false) -> void:
 		return
 	if finishing and not ($BasicAttack as BasicAttack).is_recovering():
 		return
-	var anim_name := StringName("attack_%d" % clampi(step, 1, 3))
+	var anim_name := _attack_animation_name(step)
 	if _play_anim(anim_name, true, true, 0.0):
 		var clip := animation_player.get_animation(anim_name)
 		animation_player.seek(maxf(0.0, clip.length - 0.001) if finishing else 0.0, true)

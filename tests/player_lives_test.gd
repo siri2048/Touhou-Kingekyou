@@ -46,7 +46,7 @@ func _run() -> void:
 	check(died_count[0] == 0 and not world.get_node("DuelHUD/Result").visible,
 		"remaining lives keep the game running")
 	juice.reset_feedback()
-	for _frame in range(16):
+	for _frame in range(34):
 		await physics_frame
 	check(hearts.get_child(1).visible and not hearts.get_child(2).visible, "one point of damage removes one heart")
 	check(not player.hurtbox.is_invincible, "hit protection expires")
@@ -59,7 +59,7 @@ func _run() -> void:
 	player.hurtbox.receive_hit(data, enemy, player.position)
 	check(player.lives_left == 1 and not player.is_dead, "second hit leaves one life")
 	juice.reset_feedback()
-	for _frame in range(16):
+	for _frame in range(34):
 		await physics_frame
 	player.hurtbox.receive_hit(data, enemy, player.position)
 	check(life_status.get_parent() == life.get_node("StatusSlot") and life_status.text == "生命  0 / 3",

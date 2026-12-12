@@ -269,6 +269,11 @@ func _draw() -> void:
 	for life in range(life_count):
 		var color := Color(0.95, 0.35, 0.32) if life < lives_left else Color(0.14, 0.12, 0.14)
 		draw_rect(Rect2(-24.0 + life * bar_width, -66.0, bar_width - 2.0, 4.0), color)
-	if state == State.STAGGERED:
-		draw_arc(Vector2(0, -76), 6.0, 0.0, TAU, 16, Color(1.0, 0.83, 0.3), 2.0)
-		return
+
+
+func _stagger_clock_offset() -> Vector2:
+	return Vector2(0.0, -80.0)
+
+
+func _stagger_clock_radius() -> float:
+	return 11.0

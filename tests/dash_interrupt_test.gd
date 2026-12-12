@@ -18,7 +18,7 @@ func check(value: bool, label: String) -> void:
 		push_error(label)
 
 
-func start_dash(direction: Vector2) -> void:
+func start_dash(direction: Vector2, skip_dodge_iframes: bool = false) -> void:
 	actor.get_node("BasicAttack").cancel_attack()
 	actor.hurtbox.is_invincible = false
 	actor.hurtbox.is_parrying = false
@@ -29,6 +29,8 @@ func start_dash(direction: Vector2) -> void:
 	inputs.enqueue(actor, &"dash", 0.1, {"direction": direction})
 	actor._try_start_dash()
 	check(actor.is_dashing, "dash starts before testing a hit")
+	if skip_dodge_iframes:
+		actor.hurtbox.revoke_invincibility(Invincibility.SOURCE_DASH_DODGE)
 	actor.velocity = direction * actor.dash_speed
 
 
@@ -56,13 +58,25 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 
-	# 使用敌人的真实攻击查询，从身后打中正在向前冲刺的玩家。
+	# 使用敌人的真实攻击查询：冲刺开头 0.3s 内受击应被闪避无敌帧免疫，不掉血也不打断冲刺。
 	start_dash(Vector2.RIGHT)
 	Input.action_press(&"dash")
 	await physics_frame
 	await physics_frame
 	var charge: float = actor.dash_time_left
 	var lives: int = actor.lives_left
+	check(actor.hurtbox.has_invincibility(Invincibility.SOURCE_DASH_DODGE),
+		"dash opening grants dash_dodge invincibility source")
+	enemy.weapon.activate()
+	enemy.weapon._physics_process(0.0)
+	enemy.weapon.deactivate()
+	check(actor.lives_left == lives and actor.is_dashing,
+		"enemy hit during opening 0.3s dodge window does not deal damage or interrupt dash")
+
+	# 闪避无敌帧结束后，从身后打中仍在冲刺的玩家应扣命并立即打断冲刺。
+	actor.hurtbox.tick_invincibility(actor.dash_dodge_invincibility_duration)
+	check(not actor.hurtbox.has_invincibility(Invincibility.SOURCE_DASH_DODGE),
+		"dash_dodge expires after 0.3s")
 	enemy.weapon.activate()
 	enemy.weapon._physics_process(0.0)
 	enemy.weapon.deactivate()
@@ -82,7 +96,7 @@ func _run() -> void:
 		enemy.position = actor.position + Vector2(300, 0)
 		await physics_frame
 		await physics_frame
-		start_dash(direction)
+		start_dash(direction, true)
 		inputs.enqueue(actor, &"attack", 0.2, {"direction": direction})
 		actor.dash_buffer_timer = 0.1
 		actor.hurtbox.receive_hit(AttackData.new(), enemy, actor.hurtbox.global_position)
@@ -98,7 +112,7 @@ func _run() -> void:
 	enemy.weapon.attack_direction = Vector2.LEFT
 	await physics_frame
 	await physics_frame
-	start_dash(Vector2.RIGHT)
+	start_dash(Vector2.RIGHT, true)
 	lives = actor.lives_left
 	var enemy_lives: int = enemy.lives_left
 	enemy.weapon.activate()
@@ -126,7 +140,7 @@ func _run() -> void:
 	check(actor.global_position.x > origin.x + 10.0 and arts.step_cast_left == 0.0,
 		"Time Step still displaces the player after a nonfatal hit")
 
-	start_dash(Vector2.RIGHT)
+	start_dash(Vector2.RIGHT, true)
 	actor._start_parry()
 	lives = actor.lives_left
 	actor.hurtbox.receive_hit(AttackData.new(), enemy, actor.hurtbox.global_position)

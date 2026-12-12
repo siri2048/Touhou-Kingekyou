@@ -4,7 +4,7 @@
 
 `project.godot` → [标题画面](../ui/start.tscn) → [开场剧情](<../begin story/begin_story_game.tscn>) → [选关地图](../ui/level_select.tscn) → 所选关卡。
 
-开场文案在 [scene_text.gd](<../begin story/scene_text.gd>)。选关名称和路径由 [level_select.gd](../ui/level_select.gd) 中的 `STAGE_NAMES` 与 `STAGE_SCENES` 按相同索引对应。标题页的设置和制作人员页面目前为占位。
+开场文案在 [scene_text.gd](<../begin story/scene_text.gd>)。选关名称和路径由 [level_select.gd](../ui/level_select.gd) 中的 `STAGE_NAMES` 与 `STAGE_SCENES` 按相同索引对应。标题画面的「设置」可以切换咲夜的新版和经典版皮肤，选择会自动保存。制作人员页面目前为占位。
 
 | 选关名称 | 场景 | 关卡配置 |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ godot --headless --path . --script res://tests/kisume_boss_test.gd
 ## 专项文档
 
 - [工程配置、碰撞层和按键](const.md)
-- [玩家动作](player-action.md)与[战斗、技能和调参](combat.md)
+- [玩家动作](player-action.md)、[战斗、技能和调参](combat.md)与[无敌帧系统](invincibility.md)
 - [敌人设计](enemies.md)、[Boss 琪斯美全解析](kisume-boss.md)与[角色和地图尺寸](size-rule.md)
 - [3D 转 2D 动画与法线贴图](3d-to-2d-pixel-pipeline.md)
 - [Game Jam 原始策划与早期快照](archive/game-jam-plan.md)和 [AI 对话记录](ai/conversation.md)
