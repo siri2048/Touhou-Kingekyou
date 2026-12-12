@@ -30,12 +30,23 @@ func _send_jump(pressed: bool, echo: bool = false) -> void:
 
 
 func run() -> void:
+	await _test_skin(false)
+	await _test_skin(true)
+	print("DOUBLE JUMP: %d checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)
+
+
+func _test_skin(classic: bool) -> void:
 	var world := load("res://tests/practice_room.tscn").instantiate() as Node2D
+	var player := world.get_node("Player") as CharacterBody2D
+	player.use_classic_skin = classic
 	root.add_child(world)
 	current_scene = world
 	root.get_node("Juice").hitstop_enabled = false
 
-	var player := world.get_node("Player") as CharacterBody2D
+	check(player._sprite_offset.y == (-45.0 if classic else -46.0)
+		and player.get_node("LifeHudAnchor").position.y == (-68.0 if classic else -96.0),
+		"sprite and life indicator use the selected skin's anchors (classic=%s)" % classic)
 	var anim_player := player.get_node("AnimationPlayer") as AnimationPlayer
 	await physics_frame
 	await physics_frame
@@ -74,8 +85,9 @@ func run() -> void:
 	check(player.air_jumps_left == 0 and player.velocity.y < 0.0
 		and absf(player.velocity.y - expected_vy) < 40.0 and player.can_cut_jump,
 		"midair jump applies double_jump_velocity_scale, enables cut, and consumes air jump")
-	check(anim_player.current_animation == &"jump_start" or anim_player.current_animation == &"jump_rise",
-		"double jump restarts upward jump animation")
+	var expected_clip := &"jump_start" if classic else &"jump_rise"
+	check(anim_player.current_animation == expected_clip,
+		"double jump uses %s (classic=%s)" % [expected_clip, classic])
 
 	# 3. 二段跳同样支持提前松键截断
 	var pre_cut_vy := player.velocity.y
@@ -126,7 +138,5 @@ func run() -> void:
 	check(player.velocity.y >= vy_no_air and player.air_jumps_left == 0,
 		"max_air_jumps = 0 disables double jump")
 
-	print("DOUBLE JUMP: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	await process_frame
-	quit(0 if failures == 0 else 1)

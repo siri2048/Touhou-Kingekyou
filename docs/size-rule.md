@@ -1,7 +1,7 @@
 > [!NOTE]
-> **当前实装基准（2026-12-10，对齐 `player/player.tscn` 与 `docs/3d-to-2d-pixel-pipeline.md`）**：
+> **当前实装基准**，见 `player/player.tscn` 与 `assets/characters/sakuya/sakuya_animations.tres`。
 > - 视口高度 `640 px`（`stretch/mode = canvas_items`），地图统一采用 **`32 × 32 px`** 地牢瓦片，自动跨台阶上限 **`16 px`**（半格）。
-> - 主角咲夜采用 Blender 3D→2D 管线导出：单帧画布 **`96 × 96 px`**、站姿视觉身高 **`64 px`**（底部留白 `3 px`，`Sprite.position = (0, -45)`，1:1 像素对齐）、物理碰撞箱 `PhysicsBox` 与受击框 `Hurtbox` 均为 **`16 × 56 px`**（中心 `(0, -28)`，脚底对齐节点原点 `y = 0`）。
+> - 主角咲夜的新皮肤使用已对齐的 `64 × 128 px` 原帧，待机身高 90 px，原尺寸显示。锚点见 [工程配置](const.md#5-角色美术与空间基准)。物理碰撞箱 `PhysicsBox` 与受击框 `Hurtbox` 均为 `16 × 56 px`，中心位于 `(0, -28)`。
 > - 旧都敌人示例尺寸：骷髅/盾怪碰撞箱 `26 × 39 px`，旧都妖精 `42 × 61 px`，毛玉与小蜘蛛约 `24–28 × 20 px`。
 > - 下文保留立项初期参考《武士零》的比例推演与关卡通道间距原则。
 
