@@ -1,12 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bc6mgbkjsbrgy"]
 
 [ext_resource type="PackedScene" path="res://ui/level_select.tscn" id="1_level_select"]
-[ext_resource type="Script" path="exit_map.gd" id="2_exit_map"]
+[ext_resource type="Script" uid="uid://b3lxw3qqvsmao" path="res://level/Level1/exit_map.gd" id="2_exit_map"]
 
-[node name="LevelSelect" instance=ExtResource("1_level_select")]
+[node name="LevelSelect" unique_id=367210030 instance=ExtResource("1_level_select")]
 script = ExtResource("2_exit_map")
 
-[node name="ArrivalFade" type="ColorRect" parent="."]
+[node name="ArrivalFade" type="ColorRect" parent="." index="0" unique_id=1536677316]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

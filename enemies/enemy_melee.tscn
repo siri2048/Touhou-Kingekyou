@@ -1,48 +1,48 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://4vn1nni7ocbp"]
 
-[ext_resource type="Script" path="res://enemies/enemy_melee.gd" id="1_enemy"]
-[ext_resource type="Texture2D" path="res://assets/characters/player.png" id="2_sprite"]
-[ext_resource type="Script" path="res://common/hurtbox.gd" id="3_hurtbox"]
-[ext_resource type="Script" path="res://common/hitbox.gd" id="4_hitbox"]
-[ext_resource type="Script" path="res://common/attack_data.gd" id="5_attack"]
-[ext_resource type="Script" path="res://common/bloom_control.gd" id="6_bloom"]
+[ext_resource type="Script" uid="uid://b7052uod4or50" path="res://enemies/enemy_melee.gd" id="1_enemy"]
+[ext_resource type="Texture2D" uid="uid://berpsxqbcrh5k" path="res://assets/characters/player.png" id="2_sprite"]
+[ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="3_hurtbox"]
+[ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="4_hitbox"]
+[ext_resource type="Script" uid="uid://d1krgi3qoxrsx" path="res://common/attack_data.gd" id="5_attack"]
+[ext_resource type="Script" uid="uid://cdnpkv14p4dnp" path="res://common/bloom_control.gd" id="6_bloom"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(16, 56)
 
-[sub_resource type="RectangleShape2D" id="Shape_weapon"]
-size = Vector2(88, 44)
-
 [sub_resource type="Resource" id="AttackData_melee"]
 script = ExtResource("5_attack")
 
-[node name="MeleeEnemy" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
+[sub_resource type="RectangleShape2D" id="Shape_weapon"]
+size = Vector2(88, 44)
+
+[node name="MeleeEnemy" type="CharacterBody2D" unique_id=370605621 node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
 collision_layer = 4
 script = ExtResource("1_enemy")
 max_hp = 1
 hurtbox = NodePath("Hurtbox")
 hit_flash_sprite = NodePath("Sprite")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1683086275]
 position = Vector2(0, -28)
 shape = SubResource("Shape_body")
 
-[node name="Sprite" type="Sprite2D" parent="."]
+[node name="Sprite" type="Sprite2D" parent="." unique_id=1283234606]
 self_modulate = Color(1, 0.48, 0.52, 1)
 position = Vector2(0, -48)
 texture = ExtResource("2_sprite")
 
-[node name="Hurtbox" type="Area2D" parent="."]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1752297819]
 position = Vector2(0, -28)
 collision_layer = 64
 collision_mask = 8
 monitoring = false
 script = ExtResource("3_hurtbox")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1196510741]
 shape = SubResource("Shape_body")
 
-[node name="AttackHitbox" type="Area2D" parent="."]
+[node name="AttackHitbox" type="Area2D" parent="." unique_id=968176468]
 position = Vector2(-44, -28)
 collision_layer = 16
 collision_mask = 40
@@ -50,10 +50,10 @@ monitoring = false
 script = ExtResource("4_hitbox")
 attack_data = SubResource("AttackData_melee")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox" unique_id=172751473]
 shape = SubResource("Shape_weapon")
 
-[node name="BloomControl" type="Node" parent="."]
+[node name="BloomControl" type="Node" parent="." unique_id=1867469194]
 script = ExtResource("6_bloom")
 bloom_enabled = false
 bloom_strength = 0.0

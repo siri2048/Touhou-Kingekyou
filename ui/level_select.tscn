@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dx7wyf7loyucu"]
 
-[ext_resource type="Script" path="res://ui/level_select.gd" id="1_level_select"]
+[ext_resource type="Script" uid="uid://drmmo51owrvef" path="res://ui/level_select.gd" id="1_level_select"]
 
-[node name="LevelSelect" type="Control"]
+[node name="LevelSelect" type="Control" unique_id=478991976]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cpi26imydttw3"]
 
 [ext_resource type="Script" uid="uid://bx6s6ulo2bmbm" path="res://level/shared/normal_map_torch.gd" id="1_torch_script"]
 [ext_resource type="Texture2D" uid="uid://bh2q1cgxuyewy" path="res://assets/torch.png" id="2_torch_tex"]
-[ext_resource type="Texture2D" path="res://assets/torch_normal.png" id="3_torch_normal"]
+[ext_resource type="Texture2D" uid="uid://b6ul038tcao5s" path="res://assets/torch_normal.png" id="3_torch_normal"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_torch"]
 diffuse_texture = ExtResource("2_torch_tex")
@@ -68,7 +68,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_f7")
 }],
-"loop": true,
+"loop": 1,
 "name": &"burn",
 "speed": 8.0
 }]
@@ -85,18 +85,18 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0.5, 0)
 
-[node name="NormalMapTorch" type="Node2D"]
+[node name="NormalMapTorch" type="Node2D" unique_id=1345948096]
 script = ExtResource("1_torch_script")
 
-[node name="TorchSprite" type="AnimatedSprite2D" parent="."]
+[node name="TorchSprite" type="AnimatedSprite2D" parent="." unique_id=1917081481]
+modulate = Color(1.35, 1.25, 1.15, 1)
 light_mask = 3
 texture_filter = 1
-modulate = Color(1.35, 1.25, 1.15, 1)
 sprite_frames = SubResource("SpriteFrames_burn")
 animation = &"burn"
 autoplay = "burn"
 
-[node name="FlameLight" type="PointLight2D" parent="."]
+[node name="FlameLight" type="PointLight2D" parent="." unique_id=1523787672]
 position = Vector2(-0.5, -2)
 color = Color(1, 0.78, 0.28, 1)
 energy = 5.2
@@ -105,7 +105,6 @@ shadow_enabled = true
 shadow_color = Color(0, 0, 0, 0.85)
 shadow_filter = 1
 shadow_filter_smooth = 1.5
-shadow_item_cull_mask = 1
 texture = SubResource("GradientTexture2D_flame")
 texture_scale = 2.3
 height = 56.0

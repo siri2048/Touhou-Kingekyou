@@ -84,6 +84,12 @@ signal died
 @export_range(0.1, 1.0, 0.05) var move_anim_min_speed_scale: float = 0.45
 @export_range(1.0, 4.0, 0.05) var move_anim_max_speed_scale: float = 2.5
 
+@export_group("Ground Attack")
+## 地面出刀时按住方向键可维持的跑速比例。
+@export_range(0.0, 1.0, 0.01) var ground_attack_speed_ratio: float = 0.26
+## 当前速度与目标速度的差值减半所需时间。越大，出刀时滑行越远。
+@export_range(0.01, 0.2, 0.005, "suffix:s") var ground_attack_half_life: float = 0.045
+
 @export_group("Air Control")
 @export_range(0.0, 4000.0, 25.0) var air_acceleration: float = 1900.0
 @export_range(0.0, 4000.0, 25.0) var air_brake: float = 1000.0
@@ -531,8 +537,8 @@ func _physics_process(delta):
 		_enemy_impulse_left = maxf(0.0, _enemy_impulse_left - delta)
 		_apply_gravity(delta)
 	elif was_on_floor and attack_requested:
-		# 地面挥砍站定，允许在第一刀按下的同一帧起跳出刀。
-		velocity.x = 0.0
+		# 只调整脚步，出刀朝向仍由攻击输入决定。
+		_handle_ground_attack_movement(delta)
 		is_wall_sliding = false
 		jump_buffer_timer = 0.0
 		if ground_jump_pressed and not attack_in_progress:
@@ -778,6 +784,16 @@ func _try_start_dash():
 	if juice != null:
 		juice.hitstop(dash_hitstop)
 		juice.shake(dash_shake_intensity, dash_shake_duration, dash_dir)
+
+
+func _handle_ground_attack_movement(delta: float) -> void:
+	var direction := Input.get_axis("move_left", "move_right")
+	var target := direction * speed * ground_attack_speed_ratio
+	var weight := 1.0 - pow(0.5, delta / ground_attack_half_life)
+	velocity.x = lerpf(velocity.x, target, weight)
+	# 避免松键后因指数衰减的尾速持续漂移。
+	if absf(velocity.x - target) < 1.0:
+		velocity.x = target
 
 
 func _handle_horizontal(delta: float, air_attack: bool = false) -> void:

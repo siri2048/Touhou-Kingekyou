@@ -41,6 +41,7 @@ func run() -> void:
 	await frames(4)
 	check(player.is_on_floor(), "player is grounded for the movement test")
 	await check_movement_and_combo()
+	await check_ground_momentum()
 	await check_interrupts(arena)
 	await check_air_control()
 	await check_enemy_guard(arena)
@@ -65,12 +66,13 @@ func check_movement_and_combo() -> void:
 	check(attack.hitboxes[0].active and animation.get_playing_speed() > 0.0,
 		"active swing enables damage and plays the animation")
 	check(await wait_for(attack.is_recovering), "the swing enters recovery")
-	check(player.is_on_floor() and is_equal_approx(player.position.x, x), "movement and jump remain locked through all attack phases")
+	check(player.is_on_floor() and player.position.x > x and player.velocity.x > 0.0
+		and player.velocity.x < player.speed, "a standing attack allows slow steps but no mid-swing jump")
 	check(not attack.hitboxes[0].active and is_zero_approx(animation.get_playing_speed()),
 		"recovery disables damage and holds the finishing pose")
 	check(await wait_for(func(): return not attack.is_recovering()), "recovery expires")
 	check(await wait_for(func(): return player.position.x > x and animation.current_animation == &"run"),
-		"walking resumes after recovery")
+		"running resumes after recovery")
 	Input.action_release(&"move_right")
 	for step in [2, 1, 2]:
 		await tap_attack()
@@ -82,6 +84,37 @@ func check_movement_and_combo() -> void:
 	check(starts == [1, 2, 1, 2] and not attack.knives_in_flight,
 		"repeated ordinary attacks alternate without an automatic finisher")
 	attack.attack_started.disconnect(record_start)
+
+
+func check_ground_momentum() -> void:
+	attack.cancel_attack()
+	Input.action_press(&"move_right")
+	check(await wait_for(func(): return is_equal_approx(player.velocity.x, player.speed)),
+		"player reaches full run speed before swinging")
+	var slow_speed: float = player.speed * player.ground_attack_speed_ratio
+	await tap_attack()
+	var initial := player.velocity.x
+	check(initial > slow_speed and initial < player.speed, "attacking eases out of a run without clamping speed")
+	await frames(3)
+	check(player.velocity.x > slow_speed and player.velocity.x < initial, "momentum decays over multiple ticks")
+	check(await wait_for(attack.is_recovering), "moving attack enters recovery")
+	check(absf(player.velocity.x - slow_speed) < 3.0, "holding forward settles into slow movement")
+	await tap_attack()
+	check(await wait_for(attack.is_winding_up) and is_equal_approx(player.velocity.x, slow_speed),
+		"chaining attacks keeps the same slow pace")
+	Input.action_release(&"move_right")
+	Input.action_press(&"move_left")
+	await physics_frame
+	check(player.velocity.x > 0.0 and player.velocity.x < slow_speed, "reversing first brakes existing motion")
+	check(await wait_for(func(): return attack.is_attacking) and player.velocity.x < 0.0
+		and player.animated_sprite.flip_h and attack.attack_direction == Vector2.RIGHT,
+		"backstepping preserves the direction of the queued swing")
+	Input.action_release(&"move_left")
+	await physics_frame
+	check(player.velocity.x < 0.0, "releasing movement does not stop the player instantly")
+	check(await wait_for(func(): return is_zero_approx(player.velocity.x)) and attack.locks_movement(),
+		"releasing movement settles to a stop before the attack ends")
+	await wait_for(func(): return not attack.locks_movement())
 
 
 func check_interrupts(attacker: Node2D) -> void:

@@ -1,4 +1,4 @@
-[gd_resource type="AnimationLibrary" format=3]
+[gd_resource type="AnimationLibrary" format=3 uid="uid://bbvmveahwhxkb"]
 
 [ext_resource type="Texture2D" path="res://assets/characters/sakuya/classic/sakuya_idle_canvas.tres" id="1_kgv4m"]
 [ext_resource type="Texture2D" path="res://assets/characters/sakuya/classic/sakuya_run_canvas.tres" id="1_skshr"]

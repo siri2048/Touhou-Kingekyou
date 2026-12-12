@@ -1,17 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://mx0shpr6ahbi"]
 
-[ext_resource type="Script" path="res://ui/time_meter.gd" id="1_time_meter"]
-[ext_resource type="Script" path="res://ui/time_energy_clocks.gd" id="2_clocks"]
-[ext_resource type="Texture2D" path="res://assets/ui/portraits/sakuya_normal_transparent.png" id="3_sakuya_normal"]
-[ext_resource type="Texture2D" path="res://assets/ui/portraits/sakuya_hit_transparent.png" id="4_sakuya_hit"]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_sakuya_normal"]
-atlas = ExtResource("3_sakuya_normal")
-region = Rect2(190, 0, 740, 1402)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_sakuya_hit"]
-atlas = ExtResource("4_sakuya_hit")
-region = Rect2(190, 0, 740, 1402)
+[ext_resource type="Script" uid="uid://0lf1pr11o5c4" path="res://ui/time_meter.gd" id="1_time_meter"]
+[ext_resource type="Script" uid="uid://p1glea8loj23" path="res://ui/time_energy_clocks.gd" id="2_clocks"]
+[ext_resource type="Texture2D" uid="uid://cav1vscyyb2fi" path="res://assets/ui/portraits/sakuya_normal_transparent.png" id="3_sakuya_normal"]
+[ext_resource type="Texture2D" uid="uid://dqpe6rinpneda" path="res://assets/ui/portraits/sakuya_hit_transparent.png" id="4_sakuya_hit"]
 
 [sub_resource type="Gradient" id="Gradient_backdrop"]
 offsets = PackedFloat32Array(0, 0.58, 1)
@@ -26,6 +18,14 @@ fill_to = Vector2(0.5, 1)
 bg_color = Color(0.033, 0.039, 0.054, 1)
 border_width_right = 1
 border_color = Color(0.15, 0.18, 0.24, 1)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sakuya_normal"]
+atlas = ExtResource("3_sakuya_normal")
+region = Rect2(190, 0, 740, 1402)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sakuya_hit"]
+atlas = ExtResource("4_sakuya_hit")
+region = Rect2(190, 0, 740, 1402)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_right"]
 bg_color = Color(0.033, 0.039, 0.054, 1)
@@ -43,12 +43,12 @@ border_color = Color(0.25, 0.36, 0.47, 1)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dash_fill"]
 bg_color = Color(0.96, 0.73, 0.36, 1)
 
-[node name="ScreenLayout" type="CanvasLayer"]
+[node name="ScreenLayout" type="CanvasLayer" unique_id=485817015]
 
-[node name="BackgroundLayer" type="CanvasLayer" parent="."]
+[node name="BackgroundLayer" type="CanvasLayer" parent="." unique_id=1298470545]
 layer = -1
 
-[node name="BackgroundPlaceholder" type="TextureRect" parent="BackgroundLayer"]
+[node name="BackgroundPlaceholder" type="TextureRect" parent="BackgroundLayer" unique_id=189296269]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -58,7 +58,7 @@ mouse_filter = 2
 texture = SubResource("GradientTexture2D_backdrop")
 expand_mode = 1
 
-[node name="Columns" type="HBoxContainer" parent="."]
+[node name="Columns" type="HBoxContainer" parent="." unique_id=58895131]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -67,14 +67,14 @@ grow_vertical = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="LeftHUD" type="Panel" parent="Columns"]
+[node name="LeftHUD" type="Panel" parent="Columns" unique_id=32615364]
+clip_contents = true
 layout_mode = 2
 size_flags_horizontal = 3
-clip_contents = true
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_left")
 
-[node name="Contents" type="VBoxContainer" parent="Columns/LeftHUD"]
+[node name="Contents" type="VBoxContainer" parent="Columns/LeftHUD" unique_id=365803296]
 layout_mode = 0
 anchor_left = 0.09
 anchor_right = 0.91
@@ -84,83 +84,90 @@ offset_bottom = -26.0
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="Portrait" type="Control" parent="Columns/LeftHUD/Contents"]
+[node name="Portrait" type="Control" parent="Columns/LeftHUD/Contents" unique_id=133576703]
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="Normal" type="TextureRect" parent="Columns/LeftHUD/Contents/Portrait"]
+[node name="Normal" type="TextureRect" parent="Columns/LeftHUD/Contents/Portrait" unique_id=616488252]
 texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("AtlasTexture_sakuya_normal")
 expand_mode = 1
 stretch_mode = 4
 
-[node name="Hit" type="TextureRect" parent="Columns/LeftHUD/Contents/Portrait"]
+[node name="Hit" type="TextureRect" parent="Columns/LeftHUD/Contents/Portrait" unique_id=491580099]
 visible = false
 texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("AtlasTexture_sakuya_hit")
 expand_mode = 1
 stretch_mode = 4
 
-[node name="Keys" type="VBoxContainer" parent="Columns/LeftHUD/Contents"]
+[node name="Keys" type="VBoxContainer" parent="Columns/LeftHUD/Contents" unique_id=1722899087]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
 
-[node name="Combat" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys"]
+[node name="Combat" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys" unique_id=352129090]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="Controls" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat"]
+[node name="Controls" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat" unique_id=1010526974]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
 text = "J 攻击    I 弹反"
 autowrap_mode = 3
 
-[node name="ParryStatus" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat"]
+[node name="ParryStatus" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat" unique_id=1026310309]
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "弹反就绪"
 autowrap_mode = 3
 
-[node name="RiposteStatus" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat"]
-layout_mode = 2
+[node name="RiposteStatus" type="Label" parent="Columns/LeftHUD/Contents/Keys/Combat" unique_id=480277896]
 visible = false
-theme_override_font_sizes/font_size = 17
+layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.83, 0.35, 1)
+theme_override_font_sizes/font_size = 17
 text = "J 强化反击"
 autowrap_mode = 3
 
-[node name="Skills" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys"]
+[node name="Skills" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys" unique_id=288538982]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="Knife" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills"]
+[node name="Knife" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills" unique_id=881902837]
+layout_mode = 2
 text = "E  离剑之见"
 autowrap_mode = 3
 
-[node name="Step" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills"]
+[node name="Step" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills" unique_id=987692497]
+layout_mode = 2
 text = "Q  停时瞬步"
 autowrap_mode = 3
 
-[node name="Field" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills"]
+[node name="Field" type="Label" parent="Columns/LeftHUD/Contents/Keys/Skills" unique_id=1226697070]
+layout_mode = 2
 text = "F  个人空间"
 autowrap_mode = 3
 
-[node name="LevelSelect" type="Label" parent="Columns/LeftHUD/Contents/Keys"]
+[node name="LevelSelect" type="Label" parent="Columns/LeftHUD/Contents/Keys" unique_id=430307034]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
@@ -168,7 +175,7 @@ theme_override_font_sizes/font_size = 16
 text = "Esc 返回选关"
 autowrap_mode = 3
 
-[node name="SaveMenu" type="Label" parent="Columns/LeftHUD/Contents/Keys"]
+[node name="SaveMenu" type="Label" parent="Columns/LeftHUD/Contents/Keys" unique_id=970787237]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
@@ -176,19 +183,19 @@ theme_override_font_sizes/font_size = 16
 text = "F5 存档 / 读档"
 autowrap_mode = 3
 
-[node name="Playfield" type="Control" parent="Columns" groups=["playfield_frame"]]
+[node name="Playfield" type="Control" parent="Columns" unique_id=1964267385 groups=["playfield_frame"]]
 custom_minimum_size = Vector2(640, 0)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="RightHUD" type="Panel" parent="Columns"]
+[node name="RightHUD" type="Panel" parent="Columns" unique_id=154344927]
+clip_contents = true
 layout_mode = 2
 size_flags_horizontal = 3
-clip_contents = true
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_right")
 
-[node name="Stats" type="VBoxContainer" parent="Columns/RightHUD"]
+[node name="Stats" type="VBoxContainer" parent="Columns/RightHUD" unique_id=477588169]
 layout_mode = 0
 anchor_left = 0.09
 anchor_right = 0.91
@@ -196,7 +203,7 @@ offset_top = 26.0
 mouse_filter = 2
 theme_override_constants/separation = 18
 
-[node name="InvincibleStatus" type="Label" parent="Columns/RightHUD/Stats"]
+[node name="InvincibleStatus" type="Label" parent="Columns/RightHUD/Stats" unique_id=684420974]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.35, 1)
@@ -204,75 +211,75 @@ theme_override_font_sizes/font_size = 17
 text = "无敌模式已开启"
 autowrap_mode = 3
 
-[node name="Scores" type="VBoxContainer" parent="Columns/RightHUD/Stats"]
+[node name="Scores" type="VBoxContainer" parent="Columns/RightHUD/Stats" unique_id=1111198119]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="Score" type="Label" parent="Columns/RightHUD/Stats/Scores"]
+[node name="Score" type="Label" parent="Columns/RightHUD/Stats/Scores" unique_id=550181987]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 17
 text = "得分：0"
 autowrap_mode = 3
 
-[node name="HighScore" type="Label" parent="Columns/RightHUD/Stats/Scores"]
+[node name="HighScore" type="Label" parent="Columns/RightHUD/Stats/Scores" unique_id=57338666]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 17
 text = "最高得分：0"
 autowrap_mode = 3
 
-[node name="Life" type="VBoxContainer" parent="Columns/RightHUD/Stats"]
+[node name="Life" type="VBoxContainer" parent="Columns/RightHUD/Stats" unique_id=1399010749]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="StatusSlot" type="MarginContainer" parent="Columns/RightHUD/Stats/Life"]
+[node name="StatusSlot" type="MarginContainer" parent="Columns/RightHUD/Stats/Life" unique_id=1320397386]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="LifeStatus" type="Label" parent="Columns/RightHUD/Stats/Life/StatusSlot"]
+[node name="LifeStatus" type="Label" parent="Columns/RightHUD/Stats/Life/StatusSlot" unique_id=1405366255]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.66, 0.66, 1)
 theme_override_font_sizes/font_size = 17
 text = "生命  1 / 1"
 
-[node name="Hearts" type="HFlowContainer" parent="Columns/RightHUD/Stats/Life"]
+[node name="Hearts" type="HFlowContainer" parent="Columns/RightHUD/Stats/Life" unique_id=447732144]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
 
-[node name="Meters" type="VBoxContainer" parent="Columns/RightHUD/Stats"]
+[node name="Meters" type="VBoxContainer" parent="Columns/RightHUD/Stats" unique_id=1166826745]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 13
 
-[node name="DashHUD" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters"]
+[node name="DashHUD" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters" unique_id=51083386]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("1_time_meter")
 
-[node name="Header" type="HBoxContainer" parent="Columns/RightHUD/Stats/Meters/DashHUD"]
+[node name="Header" type="HBoxContainer" parent="Columns/RightHUD/Stats/Meters/DashHUD" unique_id=797395148]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Title" type="Label" parent="Columns/RightHUD/Stats/Meters/DashHUD/Header"]
+[node name="Title" type="Label" parent="Columns/RightHUD/Stats/Meters/DashHUD/Header" unique_id=1111164190]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.98, 0.91, 0.78, 1)
 theme_override_font_sizes/font_size = 17
 text = "冲刺"
 
-[node name="TimeLeft" type="Label" parent="Columns/RightHUD/Stats/Meters/DashHUD/Header"]
+[node name="TimeLeft" type="Label" parent="Columns/RightHUD/Stats/Meters/DashHUD/Header" unique_id=1620909378]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.78, 0.56, 1)
 theme_override_font_sizes/font_size = 15
 text = "0.8 s"
 
-[node name="TimeBar" type="ProgressBar" parent="Columns/RightHUD/Stats/Meters/DashHUD"]
+[node name="TimeBar" type="ProgressBar" parent="Columns/RightHUD/Stats/Meters/DashHUD" unique_id=1289446213]
 custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 mouse_filter = 2
@@ -283,18 +290,18 @@ step = 0.0
 value = 0.8
 show_percentage = false
 
-[node name="TimeEnergy" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters"]
+[node name="TimeEnergy" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters" unique_id=2048489677]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="EnergyLabel" type="Label" parent="Columns/RightHUD/Stats/Meters/TimeEnergy"]
+[node name="EnergyLabel" type="Label" parent="Columns/RightHUD/Stats/Meters/TimeEnergy" unique_id=937976542]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.83, 1, 1)
 theme_override_font_sizes/font_size = 17
 text = "时能  100 / 100"
 
-[node name="Clocks" type="Control" parent="Columns/RightHUD/Stats/Meters/TimeEnergy"]
+[node name="Clocks" type="Control" parent="Columns/RightHUD/Stats/Meters/TimeEnergy" unique_id=1559740182]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 mouse_filter = 2

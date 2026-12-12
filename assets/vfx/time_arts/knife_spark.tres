@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://bqgs51dn7mwu6"]
 
-[ext_resource type="Texture2D" path="res://assets/vfx/time_arts/knife_spark.png" id="1_atlas"]
+[ext_resource type="Texture2D" uid="uid://crlgyv8s75miv" path="res://assets/vfx/time_arts/knife_spark.png" id="1_atlas"]
 
 [sub_resource type="AtlasTexture" id="Atlas_0"]
 atlas = ExtResource("1_atlas")
@@ -44,17 +44,32 @@ filter_clip = true
 
 [resource]
 animations = [{
-"frames": [
-{"duration": 1, "texture": SubResource("Atlas_0")},
-{"duration": 1, "texture": SubResource("Atlas_1")},
-{"duration": 1, "texture": SubResource("Atlas_2")},
-{"duration": 1, "texture": SubResource("Atlas_3")},
-{"duration": 1, "texture": SubResource("Atlas_4")},
-{"duration": 1, "texture": SubResource("Atlas_5")},
-{"duration": 1, "texture": SubResource("Atlas_6")},
-{"duration": 1, "texture": SubResource("Atlas_7")},
-],
-"loop": false,
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Atlas_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_7")
+}],
+"loop": 0,
 "name": &"default",
 "speed": 12.5
 }]
