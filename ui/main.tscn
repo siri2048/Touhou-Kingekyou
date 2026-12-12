@@ -12,7 +12,7 @@
 [ext_resource type="PackedScene" path="res://level/shared/normal_map_torch.tscn" id="11_torch"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="12_dungeon_diff"]
 [ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="13_dungeon_norm"]
-[ext_resource type="Script" path="res://common/scene_shadow_manager.gd" id="14_shadow_manager"]
+[ext_resource type="Script" uid="uid://b8kv65y5km04v" path="res://common/scene_shadow_manager.gd" id="14_shadow_manager"]
 
 [sub_resource type="Environment" id="Environment_combat"]
 background_mode = 3
@@ -79,6 +79,7 @@ z_index = 1
 copy_mode = 2
 
 [node name="PixelVfxFilter" type="Node2D" parent="." unique_id=1726384910]
+visible = false
 script = ExtResource("9_pixel_vfx_filter")
 
 [node name="StaticBody2D2" type="StaticBody2D" parent="." unique_id=490526495]
@@ -339,5 +340,5 @@ position = Vector2(-192, 3130)
 [node name="WallTorch16" parent="FixedTorches" unique_id=603874797 instance=ExtResource("11_torch")]
 position = Vector2(192, 3130)
 
-[node name="ActorShadows" type="Node2D" parent="."]
+[node name="ActorShadows" type="Node2D" parent="." unique_id=1650146716]
 script = ExtResource("14_shadow_manager")

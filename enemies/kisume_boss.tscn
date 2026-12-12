@@ -1,16 +1,15 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene format=3 uid="uid://d30d5a5rhin8c"]
 
-[ext_resource type="Script" path="res://enemies/kisume_boss.gd" id="1_boss"]
-[ext_resource type="Script" path="res://common/hurtbox.gd" id="2_hurtbox"]
-[ext_resource type="Script" path="res://common/hitbox.gd" id="3_hitbox"]
-[ext_resource type="Texture2D" path="res://assets/characters/kisume/barrel.png" id="4_barrel"]
-[ext_resource type="Script" path="res://common/bloom_control.gd" id="5_bloom"]
-[ext_resource type="Script" path="res://enemies/kisume_spawn_entry.gd" id="6_entry"]
-[ext_resource type="Texture2D" path="res://assets/characters/kisume/peek_intro.png" id="7_peek"]
+[ext_resource type="Script" uid="uid://dclbn6l5ww525" path="res://enemies/kisume_boss.gd" id="1_boss"]
+[ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="2_hurtbox"]
+[ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="3_hitbox"]
+[ext_resource type="Texture2D" uid="uid://7mfxd6w2scyt" path="res://assets/characters/kisume/barrel.png" id="4_barrel"]
+[ext_resource type="Script" uid="uid://cdnpkv14p4dnp" path="res://common/bloom_control.gd" id="5_bloom"]
+[ext_resource type="Script" uid="uid://borofvysvibk8" path="res://enemies/kisume_spawn_entry.gd" id="6_entry"]
+[ext_resource type="Texture2D" uid="uid://detamknm3c058" path="res://assets/characters/kisume/peek_intro.png" id="7_peek"]
 
 [sub_resource type="Resource" id="Entry_white"]
 script = ExtResource("6_entry")
-kind = 0
 weight = 3.0
 
 [sub_resource type="Resource" id="Entry_rolling"]
@@ -31,7 +30,6 @@ weight = 1.5
 [sub_resource type="Resource" id="Entry_spiked"]
 script = ExtResource("6_entry")
 kind = 1
-weight = 1.0
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(46, 46)
@@ -42,31 +40,33 @@ size = Vector2(50, 50)
 [sub_resource type="RectangleShape2D" id="Shape_contact"]
 size = Vector2(48, 48)
 
-[node name="KisumeBoss" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
+[node name="KisumeBoss" type="CharacterBody2D" unique_id=112557333 node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
 collision_layer = 4
-collision_mask = 1
 script = ExtResource("1_boss")
+peek_intro_texture = ExtResource("7_peek")
+ricochet_speed = 760.0
+ricochet_max_bounces = 12
+zigzag_warning_opacity = 1.0
+minion_spawn_table = Array[ExtResource("6_entry")]([SubResource("Entry_white"), SubResource("Entry_rolling"), SubResource("Entry_skeleton"), SubResource("Entry_bubble"), SubResource("Entry_spiked")])
 hurtbox = NodePath("Hurtbox")
 hit_flash_sprite = NodePath("Sprite")
-peek_intro_texture = ExtResource("7_peek")
-minion_spawn_table = Array[ExtResource("6_entry")]([SubResource("Entry_white"), SubResource("Entry_rolling"), SubResource("Entry_skeleton"), SubResource("Entry_bubble"), SubResource("Entry_spiked")])
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1148597463]
 position = Vector2(0, -23)
 shape = SubResource("Shape_body")
 
-[node name="Sprite" type="Sprite2D" parent="."]
+[node name="Sprite" type="Sprite2D" parent="." unique_id=427591916]
 texture_filter = 1
 position = Vector2(0, -28)
 scale = Vector2(1.25, 1.25)
 texture = ExtResource("4_barrel")
 
-[node name="BloomControl" type="Node" parent="Sprite"]
+[node name="BloomControl" type="Node" parent="Sprite" unique_id=82383585]
 script = ExtResource("5_bloom")
 bloom_enabled = false
 bloom_strength = 0.0
 
-[node name="Hurtbox" type="Area2D" parent="."]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=132928403]
 position = Vector2(0, -25)
 collision_layer = 64
 collision_mask = 8
@@ -74,15 +74,15 @@ monitoring = false
 script = ExtResource("2_hurtbox")
 check_exposed_edges = true
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1072117784]
 shape = SubResource("Shape_hurt")
 
-[node name="ContactHitbox" type="Area2D" parent="."]
+[node name="ContactHitbox" type="Area2D" parent="." unique_id=107288673]
 position = Vector2(0, -24)
 collision_layer = 16
 collision_mask = 32
 monitoring = false
 script = ExtResource("3_hitbox")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitbox" unique_id=544340283]
 shape = SubResource("Shape_contact")

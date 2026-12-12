@@ -16,6 +16,7 @@ var released: bool = false
 var trail_opacity: float = 1.0
 var color_palette: Texture2D
 var energy: float = 2.8
+var start_collapsed: bool = false
 
 var _points := PackedVector2Array()
 var _prev_head := Vector2.ZERO
@@ -37,10 +38,14 @@ func _ready() -> void:
 	material = mat
 	if is_instance_valid(follow_node):
 		var head := _target_point()
-		var back_dir := initial_direction.normalized() if initial_direction.length_squared() > 0.001 else Vector2.RIGHT
-		_points.append(head)
-		_points.append(head - back_dir * 12.0)
-		_points.append(head - back_dir * 28.0)
+		if start_collapsed:
+			_points.append(head)
+			_points.append(head)
+		else:
+			var back_dir := initial_direction.normalized() if initial_direction.length_squared() > 0.001 else Vector2.RIGHT
+			_points.append(head)
+			_points.append(head - back_dir * 12.0)
+			_points.append(head - back_dir * 28.0)
 		_prev_head = head
 		_rebuild_mesh()
 

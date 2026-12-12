@@ -7,6 +7,7 @@ const RUIN_HAZARD := preload("res://enemies/ruin_hazard.tscn")
 const RUIN_FIGHTER := preload("res://enemies/ruin_fighter.tscn")
 const RUIN_SWORD := preload("res://enemies/ruin_sword.tscn")
 const KISUME_SCENE := preload("res://enemies/kisume_boss.tscn")
+const BOSS_ACTION_PANEL_SCRIPT := preload("res://ui/boss_action_panel.gd")
 const KEDAMA_LIMIT := 5
 const TEST_ENEMY_LIMIT := 8
 const TERRAIN_MASK := 1
@@ -37,6 +38,7 @@ static var _last_wisp_lifetime := 8.0
 @export_range(0, 1, 1) var kisume_count: int = 0
 @export var start_invincible_mode: bool = false
 @export var remove_dummy_enemy: bool = false
+@export var show_boss_action_panel: bool = false
 
 @onready var _player: CharacterBody2D = $Player
 @onready var _duel_hud: CanvasLayer = $DuelHUD
@@ -65,6 +67,8 @@ func _ready() -> void:
 		if dummy != null:
 			remove_child(dummy)
 			dummy.queue_free()
+	if show_boss_action_panel:
+		_mount_boss_action_panel()
 	set_physics_process(false)
 	if level_exit != null:
 		level_exit.body_entered.connect(_on_level_exit_entered)
@@ -337,6 +341,14 @@ func _on_level_exit_entered(body: Node2D) -> void:
 	get_node("/root/Juice").reset_feedback()
 	get_tree().paused = true
 	_duel_hud.show_result("关卡完成")
+
+
+func _mount_boss_action_panel() -> void:
+	var stats := get_node_or_null(^"ScreenLayout/Columns/RightHUD/Stats") as VBoxContainer
+	if stats == null or stats.get_node_or_null(^"BossActionPanel") != null:
+		return
+	var panel := BOSS_ACTION_PANEL_SCRIPT.new() as VBoxContainer
+	stats.add_child(panel)
 
 
 func set_invincible_mode(enabled: bool) -> void:

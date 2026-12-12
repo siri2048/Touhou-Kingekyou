@@ -5,6 +5,7 @@ const SpiderSilk := preload("res://enemies/spider_silk.gd")
 const FIGHTER := preload("res://enemies/ruin_fighter.tscn")
 const SWORD := preload("res://enemies/ruin_sword.tscn")
 const PLAYER := preload("res://player/player.tscn")
+const SUSPENDED_KNIFE := preload("res://player/suspended_knife.gd")
 
 var checks := 0
 var failures := 0
@@ -215,6 +216,65 @@ func _check_hazards() -> void:
 	check(bubble.state == EnemyBase.State.DEAD and player.velocity.x < -450.0,
 		"an actual right-facing swing bursts the bubble and launches the player left")
 	attack.cancel_attack()
+	await process_frame
+	bubble = _spawn_hazard(2, Vector2(51, -2))
+	bubble.set_physics_process(false)
+	_place_player(Vector2(0, 0))
+	player._enemy_impulse_left = 0.0
+	await _frames(2)
+	attack._start_attack(2, Vector2.RIGHT)
+	attack.advance_combat(0.18)
+	check(bubble.state == EnemyBase.State.DEAD and player.velocity.x < -450.0,
+		"the second basic slash bursts the bubble and launches the player left")
+	attack.cancel_attack()
+	await process_frame
+	bubble = _spawn_hazard(2, Vector2(0, -10))
+	bubble.set_physics_process(false)
+	_place_player(Vector2(0, -68))
+	player._enemy_impulse_left = 0.0
+	await _frames(2)
+	attack._start_attack(1, Vector2.DOWN)
+	attack.advance_combat(0.18)
+	check(bubble.state == EnemyBase.State.DEAD and player.velocity.y < -450.0,
+		"a downward slash bursts the bubble and launches the player upward")
+	attack.cancel_attack()
+	await process_frame
+	bubble = _spawn_hazard(2, Vector2(0, -64))
+	bubble.set_physics_process(false)
+	_place_player(Vector2(0, -10))
+	player._enemy_impulse_left = 0.0
+	attack._vertical_recovery_left = 0.0
+	await _frames(2)
+	attack._start_attack(1, Vector2.UP)
+	attack.advance_combat(0.18)
+	check(bubble.state == EnemyBase.State.DEAD and player.velocity.y > 450.0,
+		"an upward slash bursts the bubble and launches the player downward (%s, %s)" %
+			[bubble.state, player.velocity])
+	attack.cancel_attack()
+	await process_frame
+	bubble = _spawn_hazard(2, Vector2(84, -20))
+	bubble.set_physics_process(false)
+	_place_player(Vector2(0, 0))
+	player._enemy_impulse_left = 0.0
+	var knife := SUSPENDED_KNIFE.new()
+	knife.wielder = player
+	knife.rear_offset = Vector2(-24, -10)
+	knife.hit_targets = []
+	knife.resolve_target = func() -> Vector2: return bubble.hurtbox.global_position
+	arena.add_child(knife)
+	knife.set_physics_process(false)
+	knife.global_position = Vector2(56, bubble.hurtbox.global_position.y)
+	knife.direction = Vector2.RIGHT
+	knife.target_point = bubble.hurtbox.global_position
+	knife._begin_thrust()
+	await _frames(2)
+	knife._advance_thrust(0.05)
+	check(bubble.state == EnemyBase.State.DEAD and player.velocity == Vector2.ZERO
+		and player._enemy_impulse_left <= 0.0,
+		"suspended knife bursts the bubble without pushing the player (%s, %s, %.2f)" %
+			[bubble.state, player.velocity, player._enemy_impulse_left])
+	if is_instance_valid(knife):
+		knife.queue_free()
 	await process_frame
 
 

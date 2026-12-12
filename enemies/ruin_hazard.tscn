@@ -1,27 +1,52 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://ck2d8p2bf35sv"]
 
-[ext_resource type="Script" path="res://enemies/ruin_hazard.gd" id="1"]
-[ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
-[ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
+[ext_resource type="Script" uid="uid://gui700drtbuf" path="res://enemies/ruin_hazard.gd" id="1"]
+[ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="2"]
+[ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="3"]
+[ext_resource type="Texture2D" uid="uid://rn11n8loin6q" path="res://assets/characters/floating-flame.png" id="4"]
+[ext_resource type="Shader" uid="uid://dju71ux4hx7ts" path="res://assets/shaders/ruin_flame.gdshader" id="5"]
 
 [sub_resource type="RectangleShape2D" id="BodyShape"]
 size = Vector2(28, 20)
 
-[node name="RuinHazard" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
+[sub_resource type="ShaderMaterial" id="WispPreviewMaterial"]
+shader = ExtResource("5")
+shader_parameter/use_dark_cyan = true
+shader_parameter/dark_cyan_outer = Color(0.05, 0.34, 0.44, 1)
+shader_parameter/dark_cyan_mid = Color(0.11, 0.58, 0.72, 1)
+shader_parameter/dark_cyan_core = Color(0.22, 1.05, 1.25, 1)
+shader_parameter/bloom_boost = 4.2
+shader_parameter/outline_enabled = true
+shader_parameter/outline_color = Color(1.45, 0.16, 0.16, 1)
+shader_parameter/outline_width = 1.0
+shader_parameter/alpha_threshold = 0.5
+shader_parameter/flash_amount = 0.0
+shader_parameter/flash_color = Color(2.3, 2.3, 2.3, 1)
+shader_parameter/hit_recoil = Vector2(0, 0)
+
+[sub_resource type="RectangleShape2D" id="WispShape"]
+size = Vector2(10.5, 10)
+
+[node name="RuinHazard" type="CharacterBody2D" unique_id=1446885837 node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
 collision_layer = 4
 script = ExtResource("1")
 hurtbox = NodePath("Hurtbox")
 hit_flash_sprite = NodePath("Sprite")
 
-[node name="Body" type="CollisionShape2D" parent="."]
+[node name="Body" type="CollisionShape2D" parent="." unique_id=348822741]
+visible = false
 position = Vector2(0, -10)
 shape = SubResource("BodyShape")
 
-[node name="Sprite" type="Sprite2D" parent="."]
+[node name="Sprite" type="Sprite2D" parent="." unique_id=1182552628]
 texture_filter = 1
-position = Vector2(0, -10)
+material = SubResource("WispPreviewMaterial")
+position = Vector2(0, -18)
+scale = Vector2(1.05, 1.05)
+texture = ExtResource("4")
+hframes = 8
 
-[node name="Hurtbox" type="Area2D" parent="."]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=375163807]
 position = Vector2(0, -10)
 collision_layer = 64
 collision_mask = 8
@@ -29,15 +54,24 @@ monitoring = false
 script = ExtResource("2")
 check_exposed_edges = true
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=323988082]
+visible = false
 shape = SubResource("BodyShape")
 
-[node name="Contact" type="Area2D" parent="."]
-position = Vector2(0, -10)
+[node name="Contact" type="Area2D" parent="." unique_id=1129565471]
+position = Vector2(0, -18)
 collision_layer = 16
 collision_mask = 32
 monitoring = false
 script = ExtResource("3")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact" unique_id=1899163845]
+visible = false
 shape = SubResource("BodyShape")
+
+[node name="WispHitbox" type="CollisionShape2D" parent="Contact" unique_id=1899163846]
+editor_description = "鬼火共用碰撞箱（已对齐焰心）：在 2D 视图中直接拖动位置、缩放尺寸或更换 Shape 类型后保存本场景，将同时作用于鬼火怪物与 Boss 螺旋鬼火。可选中 Sprite 切换 Frame (0~7) 检查各帧对齐。"
+position = Vector2(0, 13)
+shape = SubResource("WispShape")
+disabled = true
+debug_color = Color(0.15, 0.95, 1, 0.45)

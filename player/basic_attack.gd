@@ -143,6 +143,7 @@ func _ready() -> void:
 		hitboxes[i].owner_actor = actor
 		if i < 2:
 			hitboxes[i].set_melee_body(body)
+			hitboxes[i].is_basic_slash = true
 		hitboxes[i].attack_blocked.connect(_on_attack_blocked)
 		hitboxes[i].hit_confirmed.connect(_on_hit_confirmed)
 		hitboxes[i].clashed.connect(func(_other: Hitbox, _pos: Vector2): _strike_cancelled[i] = true)
