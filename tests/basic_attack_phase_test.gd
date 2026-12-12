@@ -30,6 +30,7 @@ func run() -> void:
 	floor_body.add_child(floor_shape)
 	arena.add_child(floor_body)
 	player = PLAYER.instantiate()
+	player.use_classic_skin = false
 	arena.add_child(player)
 	player.lives_left = 10
 	attack = player.get_node("BasicAttack")

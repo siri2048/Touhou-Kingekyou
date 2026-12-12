@@ -26,6 +26,26 @@ corner_radius_top_right = 7
 corner_radius_bottom_right = 7
 corner_radius_bottom_left = 7
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_settings"]
+content_margin_left = 22.0
+content_margin_top = 16.0
+content_margin_right = 22.0
+content_margin_bottom = 16.0
+bg_color = Color(0.027, 0.065, 0.13, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.43, 0.61, 0.85)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skin_selected"]
+bg_color = Color(0.06, 0.33, 0.42, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.56, 0.94, 1, 1)
+
 [sub_resource type="Theme" id="Theme_menu"]
 default_font_size = 22
 Label/colors/font_color = Color(0.94, 0.96, 1, 1)
@@ -216,6 +236,87 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 text = "返回"
 
+[node name="SettingsPage" type="PanelContainer" parent="Frame/Artwork"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -170.0
+offset_top = -197.0
+offset_right = 170.0
+offset_bottom = -41.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_settings")
+
+[node name="Content" type="VBoxContainer" parent="Frame/Artwork/SettingsPage"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SkinLabel" type="Label" parent="Frame/Artwork/SettingsPage/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "咲夜皮肤"
+horizontal_alignment = 1
+
+[node name="SkinChoices" type="HBoxContainer" parent="Frame/Artwork/SettingsPage/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ModernSkinButton" type="Button" parent="Frame/Artwork/SettingsPage/Content/SkinChoices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath(".")
+focus_neighbor_right = NodePath("%ClassicSkinButton")
+focus_neighbor_bottom = NodePath("%SettingsBackButton")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
+theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
+toggle_mode = true
+text = "新版"
+
+[node name="ClassicSkinButton" type="Button" parent="Frame/Artwork/SettingsPage/Content/SkinChoices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_default_cursor_shape = 2
+focus_neighbor_left = NodePath("%ModernSkinButton")
+focus_neighbor_top = NodePath(".")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath("%SettingsBackButton")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
+theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
+toggle_mode = true
+text = "经典版"
+
+[node name="SettingsStatus" type="Label" parent="Frame/Artwork/SettingsPage/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "无法保存皮肤设置"
+horizontal_alignment = 1
+
+[node name="SettingsBackButton" type="Button" parent="Frame/Artwork/SettingsPage/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath(".")
+theme_override_font_sizes/font_size = 18
+text = "返回"
+
 [node name="Fade" type="ColorRect" parent="."]
 unique_name_in_owner = true
 visible = false
@@ -233,3 +334,6 @@ color = Color(0, 0, 0, 0)
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/StartButton" to="." method="_start_game"]
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/QuitButton" to="." method="_quit_game"]
 [connection signal="pressed" from="Frame/Artwork/EmptyPage/BackButton" to="." method="_close_page"]
+[connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ModernSkinButton" to="." method="_select_skin" binds=[false]]
+[connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ClassicSkinButton" to="." method="_select_skin" binds=[true]]
+[connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SettingsBackButton" to="." method="_close_page"]

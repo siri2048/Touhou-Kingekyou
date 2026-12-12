@@ -2,6 +2,8 @@ extends CharacterBody2D
 
 const PARRY_SUCCESS := preload("res://common/parry_success.gd")
 const DamageReaction := preload("res://common/damage_reaction.gd")
+const SakuyaSkinSettings := preload("res://player/sakuya_skin_settings.gd")
+const CLASSIC_ANIMATIONS := preload("res://assets/characters/sakuya/classic/sakuya_animations.tres")
 const DAMAGE_FLASH_COLOR := Color(1.5, 0.32, 0.22)
 const STEP_FORWARD_MIN := 1.0
 const STEP_UP_CLEARANCE := 1.0
@@ -232,6 +234,8 @@ var _step_visual_elapsed: float = 0.0
 # 动画状态追踪：区分一次性过渡动画与循环态，避免过渡播放被打断或接续丢帧。
 var _anim_transition: StringName = &""
 var _walk_settle_window := Vector2.ZERO
+## 玩家进入场景树前可指定皮肤，默认读取标题画面保存的选择。
+var use_classic_skin := SakuyaSkinSettings.load_classic()
 
 
 func _ready():
@@ -245,6 +249,12 @@ func _ready():
 	if juice != null:
 		juice.actions_flushed.connect(_on_actions_flushed)
 	if animation_player != null:
+		if use_classic_skin:
+			animation_player.stop()
+			animation_player.remove_animation_library(&"")
+			animation_player.add_animation_library(&"", CLASSIC_ANIMATIONS)
+			animation_player.play(&"idle")
+			animation_player.advance(0.0)
 		# 先写入当前动画帧的裁剪偏移，再由角色对齐绘制位置。
 		animation_player.process_priority = process_priority - 1
 		animation_player.animation_finished.connect(_on_animation_finished)
@@ -939,8 +949,10 @@ func _finish_walk_stride() -> bool:
 	var position := animation_player.current_animation_position
 	if _walk_settle_window == Vector2.ZERO:
 		var step := animation_player.get_animation(&"walk").step
-		# Each window ends just after the feet come together in the walk loop.
-		for frames in [Vector2i(0, 10), Vector2i(16, 27)]:
+		# 两套步行动画收脚的帧不同。
+		var stride_windows := [Vector2i(6, 16), Vector2i(21, 31)] if use_classic_skin \
+			else [Vector2i(0, 10), Vector2i(16, 27)]
+		for frames in stride_windows:
 			var window := Vector2(frames) * step
 			if position >= window.x and position < window.y:
 				_walk_settle_window = window
@@ -960,6 +972,8 @@ func _on_basic_attack_buffered(direction: Vector2, duration: float) -> void:
 
 
 func _attack_animation_name(step: int) -> StringName:
+	if use_classic_skin:
+		return StringName("attack_%d" % clampi(step, 1, 3))
 	if step == 3:
 		return &"attack_3"
 	# 空中上挑和下劈都按第一段结算，动画按这次出刀锁定的方向选择。

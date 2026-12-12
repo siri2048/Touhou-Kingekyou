@@ -1,5 +1,6 @@
 extends Control
 
+const SakuyaSkinSettings := preload("res://player/sakuya_skin_settings.gd")
 const OPENING_STORY_SCENE := "res://begin story/begin_story_game.tscn"
 const TRANSITION_DURATION := 2.0
 const CHARACTER_FOCUS := Vector2(0.5, 0.5)
@@ -7,6 +8,11 @@ const FINAL_ZOOM := Vector2(2.4, 2.4)
 
 @onready var _menu: Control = %Menu
 @onready var _empty_page: CenterContainer = %EmptyPage
+@onready var _settings_page: PanelContainer = %SettingsPage
+@onready var _modern_skin_button: Button = %ModernSkinButton
+@onready var _classic_skin_button: Button = %ClassicSkinButton
+@onready var _settings_back_button: Button = %SettingsBackButton
+@onready var _settings_status: Label = %SettingsStatus
 @onready var _start_button: Button = %StartButton
 @onready var _settings_button: Button = %SettingsButton
 @onready var _credits_button: Button = %CreditsButton
@@ -16,6 +22,7 @@ const FINAL_ZOOM := Vector2(2.4, 2.4)
 
 var _starting := false
 var _page_opener: Button
+var _classic_skin := false
 
 
 func _ready() -> void:
@@ -25,7 +32,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _empty_page.visible and event.is_action_pressed("ui_cancel"):
+	if (_empty_page.visible or _settings_page.visible) and event.is_action_pressed("ui_cancel"):
 		_close_page()
 		get_viewport().set_input_as_handled()
 		return
@@ -37,6 +44,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if focused_button != null:
 			get_viewport().set_input_as_handled()
 			focused_button.pressed.emit()
+		return
+	if _settings_page.visible and focused_button != null:
+		var side: Side
+		match event.physical_keycode:
+			KEY_A: side = SIDE_LEFT
+			KEY_D: side = SIDE_RIGHT
+			KEY_W: side = SIDE_TOP
+			KEY_S: side = SIDE_BOTTOM
+			_: return
+		var neighbor := focused_button.find_valid_focus_neighbor(side)
+		if neighbor != null:
+			neighbor.grab_focus()
+		get_viewport().set_input_as_handled()
 		return
 	if not _menu.visible:
 		return
@@ -87,15 +107,34 @@ func _update_zoom_pivot() -> void:
 
 
 func _open_settings() -> void:
-	_open_empty_page(_settings_button)
+	_page_opener = _settings_button
+	_classic_skin = SakuyaSkinSettings.load_classic()
+	_update_skin_buttons()
+	_settings_status.hide()
+	_menu.hide()
+	_settings_page.show()
+	var selected_button := _classic_skin_button if _classic_skin else _modern_skin_button
+	selected_button.grab_focus()
+
+
+func _select_skin(classic: bool) -> void:
+	if classic != _classic_skin:
+		var result := SakuyaSkinSettings.save_classic(classic)
+		_settings_status.visible = result != OK
+		if result == OK:
+			_classic_skin = classic
+	_update_skin_buttons()
+
+
+func _update_skin_buttons() -> void:
+	_modern_skin_button.set_pressed_no_signal(not _classic_skin)
+	_classic_skin_button.set_pressed_no_signal(_classic_skin)
+	var selected_button := _classic_skin_button if _classic_skin else _modern_skin_button
+	_settings_back_button.focus_neighbor_top = _settings_back_button.get_path_to(selected_button)
 
 
 func _open_credits() -> void:
-	_open_empty_page(_credits_button)
-
-
-func _open_empty_page(opener: Button) -> void:
-	_page_opener = opener
+	_page_opener = _credits_button
 	_menu.hide()
 	_empty_page.show()
 	_back_button.grab_focus()
@@ -103,6 +142,7 @@ func _open_empty_page(opener: Button) -> void:
 
 func _close_page() -> void:
 	_empty_page.hide()
+	_settings_page.hide()
 	_menu.show()
 	_page_opener.grab_focus()
 

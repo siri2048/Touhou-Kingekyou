@@ -26,10 +26,12 @@ func _run() -> void:
 		return
 
 	world = packed.instantiate() as Node2D
+	var player := world.get_node_or_null("Player") as CharacterBody2D
+	if player != null:
+		player.use_classic_skin = false
 	root.add_child(world)
 	current_scene = world
 
-	var player := world.get_node_or_null("Player") as CharacterBody2D
 	var sprite := player.get_node_or_null("Sprite") as Sprite2D if player != null else null
 	var sprite_origin := sprite.position if sprite != null else Vector2.ZERO
 	var anim_player := player.get_node_or_null("AnimationPlayer") as AnimationPlayer if player != null else null

@@ -4,7 +4,7 @@
 
 `project.godot` → [标题画面](../ui/start.tscn) → [开场剧情](<../begin story/begin_story_game.tscn>) → [选关地图](../ui/level_select.tscn) → 所选关卡。
 
-开场文案在 [scene_text.gd](<../begin story/scene_text.gd>)。选关名称和路径由 [level_select.gd](../ui/level_select.gd) 中的 `STAGE_NAMES` 与 `STAGE_SCENES` 按相同索引对应。标题页的设置和制作人员页面目前为占位。
+开场文案在 [scene_text.gd](<../begin story/scene_text.gd>)。选关名称和路径由 [level_select.gd](../ui/level_select.gd) 中的 `STAGE_NAMES` 与 `STAGE_SCENES` 按相同索引对应。标题画面的「设置」可以切换咲夜的新版和经典版皮肤，选择会自动保存。制作人员页面目前为占位。
 
 | 选关名称 | 场景 | 关卡配置 |
 | --- | --- | --- |
