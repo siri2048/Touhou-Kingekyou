@@ -3,6 +3,7 @@ extends Node2D
 ## 法线贴图测试场景控制器：复用 main.tscn 地形，提供火把光源与法线开关/高度调试。
 
 const NormalMapTorchScript := preload("res://level/shared/normal_map_torch.gd")
+const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const DEFAULT_CAMERA_POS := Vector2(0.0, -40.0)
 const DEFAULT_CAMERA_ZOOM := Vector2(1.5, 1.5)
 const DEFAULT_LIGHT_HEIGHT := 56.0
@@ -46,7 +47,12 @@ var _cached_torch_normal_texture: Texture2D
 var _is_dragging_camera: bool = false
 
 
+var _hud_rows: VBoxContainer
+var _hud_status_labels: Dictionary = {}
+
+
 func _ready() -> void:
+	_build_keycap_hud()
 	_cache_canvas_texture()
 	_sync_all()
 
@@ -298,24 +304,87 @@ func _reset_view_and_lights() -> void:
 	_update_hud()
 
 
-func _update_hud() -> void:
-	if _info_label == null:
+func _build_keycap_hud() -> void:
+	if _hud_panel == null or _info_label == null:
 		return
-	_info_label.text = (
-		"法线贴图测试 (dungeon_32px + Sakuya + torch)\n"
-		+ "法线 [N]: %s | 光源高度 [Q/E]: %.0f px | 角色控制 [P]: %s | 镜头跟随 [C]: %s\n" % [
-			"开启" if normal_map_enabled else "关闭",
-			light_height,
-			"开 (A/D/Space)" if player_control_enabled else "关 (WASD移动镜头)",
-			"开" if camera_follows_player else "关",
-		]
-		+ "固定火把 [T]: %s | 摇曳 [L]: %s | Bloom [B]: %s | 阴影 [K]: %s | 人物影子 [G]: %s | 鼠标火把 [左键/F]: %s\n" % [
-			"显示" if fixed_torches_visible else "隐藏",
-			"开" if flicker_enabled else "关",
-			"开" if bloom_enabled else "关",
-			"开" if shadows_enabled else "关",
-			"开" if player_shadow_enabled else "关",
-			"跟随" if cursor_torch_follows_mouse else "固定",
-		]
-		+ "右键拖动: 移动镜头 | 滚轮: 缩放 | R: 重置 | H: 隐藏面板"
-	)
+	_info_label.hide()
+	_hud_rows = VBoxContainer.new()
+	_hud_rows.add_theme_constant_override(&"separation", 4)
+	_hud_panel.add_child(_hud_rows)
+	var mk_lbl := func(t: String) -> Label:
+		var l := Label.new()
+		l.text = t
+		l.add_theme_color_override(&"font_color", Color(0.92, 0.94, 0.98, 1))
+		l.add_theme_font_size_override(&"font_size", 13)
+		return l
+	var mk_row := func() -> HBoxContainer:
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override(&"separation", 4)
+		_hud_rows.add_child(r)
+		return r
+	var mk_item := func(r: HBoxContainer, keys: Array, prefix: String, id: String = "") -> void:
+		if not prefix.is_empty():
+			r.add_child(mk_lbl.call(prefix))
+		for k in keys:
+			r.add_child(KEYCAP_SCRIPT.make(k, 0.85))
+		if not id.is_empty():
+			var val: Label = mk_lbl.call("")
+			r.add_child(val)
+			_hud_status_labels[id] = val
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(6, 0)
+		r.add_child(gap)
+	_hud_rows.add_child(mk_lbl.call("法线贴图测试 (dungeon_32px + Sakuya + torch)"))
+	var r1: HBoxContainer = mk_row.call()
+	mk_item.call(r1, ["N"], "法线", "normal")
+	mk_item.call(r1, ["Q", "E"], "光源高度", "height")
+	mk_item.call(r1, ["P"], "角色控制", "player")
+	mk_item.call(r1, ["C"], "镜头跟随", "cam")
+	var r2: HBoxContainer = mk_row.call()
+	mk_item.call(r2, ["T"], "固定火把", "torch")
+	mk_item.call(r2, ["L"], "摇曳", "flicker")
+	mk_item.call(r2, ["B"], "Bloom", "bloom")
+	mk_item.call(r2, ["K"], "阴影", "shadow")
+	mk_item.call(r2, ["G"], "人物影子", "pshadow")
+	mk_item.call(r2, ["F"], "鼠标火把", "cursor")
+	var r3: HBoxContainer = mk_row.call()
+	r3.add_child(mk_lbl.call("右键拖动: 移动镜头  滚轮: 缩放"))
+	var gap3 := Control.new()
+	gap3.custom_minimum_size = Vector2(8, 0)
+	r3.add_child(gap3)
+	mk_item.call(r3, ["R"], "重置")
+	mk_item.call(r3, ["H"], "隐藏面板")
+
+
+func _update_hud() -> void:
+	if _info_label != null:
+		_info_label.text = (
+			"法线贴图测试 (dungeon_32px + Sakuya + torch)\n"
+			+ "法线 [N]: %s | 光源高度 [Q/E]: %.0f px | 角色控制 [P]: %s | 镜头跟随 [C]: %s\n" % [
+				"开启" if normal_map_enabled else "关闭",
+				light_height,
+				"开 (A/D/Space)" if player_control_enabled else "关 (WASD移动镜头)",
+				"开" if camera_follows_player else "关",
+			]
+			+ "固定火把 [T]: %s | 摇曳 [L]: %s | Bloom [B]: %s | 阴影 [K]: %s | 人物影子 [G]: %s | 鼠标火把 [左键/F]: %s\n" % [
+				"显示" if fixed_torches_visible else "隐藏",
+				"开" if flicker_enabled else "关",
+				"开" if bloom_enabled else "关",
+				"开" if shadows_enabled else "关",
+				"开" if player_shadow_enabled else "关",
+				"跟随" if cursor_torch_follows_mouse else "固定",
+			]
+			+ "右键拖动: 移动镜头 | 滚轮: 缩放 | R: 重置 | H: 隐藏面板"
+		)
+	if _hud_status_labels.is_empty():
+		return
+	(_hud_status_labels["normal"] as Label).text = "开" if normal_map_enabled else "关"
+	(_hud_status_labels["height"] as Label).text = "%.0fpx" % light_height
+	(_hud_status_labels["player"] as Label).text = "开" if player_control_enabled else "关"
+	(_hud_status_labels["cam"] as Label).text = "开" if camera_follows_player else "关"
+	(_hud_status_labels["torch"] as Label).text = "显" if fixed_torches_visible else "隐"
+	(_hud_status_labels["flicker"] as Label).text = "开" if flicker_enabled else "关"
+	(_hud_status_labels["bloom"] as Label).text = "开" if bloom_enabled else "关"
+	(_hud_status_labels["shadow"] as Label).text = "开" if shadows_enabled else "关"
+	(_hud_status_labels["pshadow"] as Label).text = "开" if player_shadow_enabled else "关"
+	(_hud_status_labels["cursor"] as Label).text = "跟随" if cursor_torch_follows_mouse else "固定"

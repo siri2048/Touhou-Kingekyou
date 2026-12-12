@@ -2,6 +2,7 @@ extends "res://ui/world.gd"
 
 const RoomCamera := preload("room_camera.gd")
 const EXIT_MAP := preload("exit_map.tscn")
+const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const DOOR_RANGE := Rect2(-52, -80, 104, 88)
 const TRANSITION_DURATION := 1.0
 
@@ -34,9 +35,22 @@ func _ready() -> void:
 	super._ready()
 	_duel_hud.enable_level_navigation()
 	var left_hud := $ScreenLayout/Columns/LeftHUD/Contents
-	var return_hint := left_hud.get_node(^"Keys/LevelSelect") as Label
+	var return_hint := left_hud.get_node(^"Keys/LevelSelect") as Control
 	return_hint.reparent(left_hud, false)
 	left_hud.move_child(return_hint, 0)
+	var empty_style := StyleBoxEmpty.new()
+	for prompt in [_door_prompt, _exit_door_prompt]:
+		prompt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		prompt.add_theme_stylebox_override(&"panel", empty_style)
+		var key_label := prompt.get_node_or_null(^"Key") as Label
+		if key_label != null:
+			key_label.hide()
+		if prompt.get_node_or_null(^"KeycapIcon") == null:
+			var icon := KEYCAP_SCRIPT.make("R", 1.0, 1.6)
+			icon.name = "KeycapIcon"
+			icon.use_parent_material = true
+			icon.position = (prompt.size - icon.custom_minimum_size) * 0.5
+			prompt.add_child(icon)
 
 	_door_guards_remaining = door_guards.size()
 	for guard in door_guards:

@@ -1,0 +1,11 @@
+[gd_resource type="StyleBoxTexture" format=3]
+
+[ext_resource type="Texture2D" uid="uid://mrbefsyke0iv" path="res://assets/ui/dark_ages_ui_32px.png" id="1"]
+
+[resource]
+texture = ExtResource("1")
+expand_margin_left = -11.0
+expand_margin_top = -1.0
+expand_margin_bottom = -2.0
+region_rect = Rect2(303, 176, 66, 4)
+modulate_color = Color(1.25, 1.25, 1.25, 1)

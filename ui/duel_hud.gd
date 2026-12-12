@@ -20,10 +20,10 @@ const LIFE_RETURN_SECONDS := 0.45
 @onready var _keys: VBoxContainer = _left_contents.get_node("Keys")
 @onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
 @onready var _parry_status: Label = _keys.get_node("Combat/ParryStatus")
-@onready var _riposte_status: Label = _keys.get_node("Combat/RiposteStatus")
-@onready var _knife_label: Label = _keys.get_node("Skills/Knife")
-@onready var _step_label: Label = _keys.get_node("Skills/Step")
-@onready var _field_label: Label = _keys.get_node("Skills/Field")
+@onready var _riposte_status: Control = _keys.get_node("Combat/RiposteStatus")
+@onready var _knife_label: Label = _keys.get_node("Skills/Knife/Text")
+@onready var _step_label: Label = _keys.get_node("Skills/Step/Text")
+@onready var _field_label: Label = _keys.get_node("Skills/Field/Text")
 @onready var _score_label: Label = _stats.get_node("Scores/Score")
 @onready var _high_score_label: Label = _stats.get_node("Scores/HighScore")
 @onready var _life_slot: MarginContainer = _stats.get_node("Life/StatusSlot")
@@ -70,19 +70,19 @@ func _process(delta: float) -> void:
 	_energy_label.text = "时能  %d / %d" % [arts.energy, arts.CAPACITY]
 	_clocks.energy = arts.energy
 	if arts.knife_cast_left > 0.0:
-		_knife_label.text = "E  离剑之见 · 施法中"
+		_knife_label.text = "离剑之见 · 施法中"
 	elif arts.has_active_knives():
-		_knife_label.text = "E  离剑之见 · 飞刀在场"
+		_knife_label.text = "离剑之见 · 飞刀在场"
 	else:
-		_knife_label.text = "E  离剑之见 · %d 时能" % arts.knife_cost
-	_step_label.text = "Q  停时瞬步 · 施法中" if arts.step_cast_left > 0.0 \
-		else "Q  停时瞬步 · %.1f s 冲刺" % arts.step_dash_cost
+		_knife_label.text = "离剑之见 · %d 时能" % arts.knife_cost
+	_step_label.text = "停时瞬步 · 施法中" if arts.step_cast_left > 0.0 \
+		else "停时瞬步 · %.1f s 冲刺" % arts.step_dash_cost
 	if arts.field_cast_left > 0.0:
-		_field_label.text = "F  个人空间 · 施法中"
+		_field_label.text = "个人空间 · 施法中"
 	elif arts.field_left > 0.0:
-		_field_label.text = "F  个人空间 · %.1f s" % arts.field_left
+		_field_label.text = "个人空间 · %.1f s" % arts.field_left
 	else:
-		_field_label.text = "F  个人空间 · %d 时能" % arts.field_cost
+		_field_label.text = "个人空间 · %d 时能" % arts.field_cost
 
 
 func set_invincibility_monitor_visible(enabled: bool) -> void:
@@ -213,7 +213,7 @@ func enable_save_hint() -> void:
 
 func show_result(title: String) -> void:
 	_title.text = title
-	var restart_hint := $Result/Center/Card/Copy/Restart as Label
+	var restart_hint := $Result/Center/Card/Copy/Restart
 	restart_hint.text = "按 R 键读取最近存档" if _can_retry_from_save() and CampaignSave.latest_slot() != 0 \
 		else "按 R 键重新开始"
 	_result.show()

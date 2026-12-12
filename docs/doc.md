@@ -21,7 +21,10 @@
 | 改动内容 | 从哪里开始 |
 | --- | --- |
 | 地图、摆怪、关卡数值 | `level/LevelN/main.tscn` 与同目录的 `dungeon_tileset.tres`。各关及战斗调试场景使用的火把在 [level/shared/](../level/shared/)。 |
+| 光照、法线、阴影与泛光 | [光照系统架构与接入指南](lighting.md)，含火把（[level/shared/](../level/shared/)）、[AttackLight](../common/attack_light.gd)、[ActorShadow](../common/actor_shadow.gd) 与 [BloomControl](../common/bloom_control.gd)。 |
 | 标题、选关、HUD、相机 | [ui/](../ui/)，重点是 `start`、`level_select`、`duel_hud`、`screen_layout` 和 `vertical_follow_camera.gd`。 |
+| 界面边框样式 | 除开场对话（`begin story/`）外，所有 UI 框都取自 [dark_ages_ui_32px.png](../assets/ui/dark_ages_ui_32px.png)。九宫格样式在 [ui/dark_ages/](../ui/dark_ages/)（`frame_large` 大面板、`frame_small` 按钮与小框、`frame_selected` 选中态、`widget_theme` 调试面板主题）。冲刺条和 Boss 血条用 [framed_progress_bar.gd](../ui/framed_progress_bar.gd)：边框分左端、中段、右端三段拼接，Boss 血条横跨游戏主体宽度。 |
+| 按键提示贴图 | 所有按键提示使用 [keycap_icon.gd](../ui/keycap_icon.gd)（取自 [simple_keys/](../assets/ui/simple_keys/) 横向三帧贴图：0 常态、1 按下、2 回弹；图集缺失的键用 `EMPTY1.png` 三段拉伸并绘字），死亡结算提示行用 [key_hint_row.gd](../ui/key_hint_row.gd)。 |
 | 背景音乐 | [曲目表与分轨 MIDI](../tools/music/README.md)、[游戏用 OGG](../assets/bgm/) 和 [Bgm 播放器](../autoload/bgm.gd)。标题「设置」中用 W/S 选择「背景音乐」，A/D 或左右键调节，音量自动保存。 |
 | 咲夜移动、攻击、时能技 | [player/](../player/) 的 `player.tscn`、`player.gd`、`basic_attack.gd`、`time_arts.gd`。 |
 | 敌人、地面寻路和飞行路径 | [enemies/](../enemies/) 的 `enemy_base.gd`、`enemy_melee`、`kedama`、`ruin_hazard`、`ruin_fighter`、`ruin_sword` 与导航脚本。 |
@@ -57,5 +60,5 @@ godot --headless --fixed-fps 60 --path . --script res://tests/bgm_test.gd
 - [工程配置、碰撞层和按键](const.md)
 - [玩家动作](player-action.md)、[战斗、技能和调参](combat.md)、[音效系统](audio.md)与[无敌帧系统](invincibility.md)
 - [敌人设计](enemies.md)、[Boss 琪斯美全解析](kisume-boss.md)与[角色和地图尺寸](size-rule.md)
-- [3D 转 2D 动画与法线贴图](3d-to-2d-pixel-pipeline.md)
+- [光照、阴影与法线系统](lighting.md)与[3D 转 2D 动画与法线贴图](3d-to-2d-pixel-pipeline.md)
 - [Game Jam 原始策划与早期快照](archive/game-jam-plan.md)和 [AI 对话记录](ai/conversation.md)

@@ -4,46 +4,13 @@
 [ext_resource type="Texture2D" uid="uid://brhcwku3jprog" path="res://assets/start-screen.png" id="2_art"]
 [ext_resource type="Theme" uid="uid://cwg8er8otmw74" path="res://ui/menu_theme.tres" id="3_theme"]
 [ext_resource type="PackedScene" uid="uid://cp5idet86r1o4" path="res://ui/save_panel.tscn" id="4_save"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_confirm_key"]
-bg_color = Color(0.97, 0.98, 1, 1)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_settings"]
-content_margin_left = 22.0
-content_margin_top = 16.0
-content_margin_right = 22.0
-content_margin_bottom = 16.0
-bg_color = Color(0.027, 0.065, 0.13, 0.96)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.24, 0.43, 0.61, 0.85)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skin_selected"]
-bg_color = Color(0.06, 0.33, 0.42, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.56, 0.94, 1, 1)
-
-[sub_resource type="StyleBoxFlat" id="MusicTrack"]
-content_margin_top = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.13, 0.24, 0.35, 1)
-
-[sub_resource type="StyleBoxFlat" id="MusicFill"]
-bg_color = Color(0.35, 0.69, 0.81, 1)
-
-[sub_resource type="StyleBoxFlat" id="MusicFocus"]
-bg_color = Color(0.16, 0.87, 1, 1)
-expand_margin_top = 1.0
-expand_margin_bottom = 1.0
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small.tres" id="5_small"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_selected.tres" id="6_selected"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_large.tres" id="7_large"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/slider_track.tres" id="8_track"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/slider_fill.tres" id="9_fill"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/slider_fill_focus.tres" id="10_fill_focus"]
+[ext_resource type="Script" path="res://ui/keycap_icon.gd" id="11_keycap"]
 
 [node name="Start" type="Control" unique_id=792139343]
 layout_mode = 3
@@ -52,6 +19,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+texture_filter = 1
 theme = ExtResource("3_theme")
 script = ExtResource("1_start")
 
@@ -177,7 +145,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -96.0
+offset_left = -104.0
 offset_top = -63.0
 offset_right = -38.0
 offset_bottom = -41.0
@@ -192,31 +160,14 @@ theme_override_constants/outline_size = 2
 text = "确认"
 vertical_alignment = 1
 
-[node name="Keycap" type="Panel" parent="Frame/Artwork/Menu/ConfirmHint" unique_id=1131163128]
-custom_minimum_size = Vector2(13, 13)
+[node name="Keycap" type="Control" parent="Frame/Artwork/Menu/ConfirmHint" unique_id=1131163128]
+custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_confirm_key")
-
-[node name="Key" type="Label" parent="Frame/Artwork/Menu/ConfirmHint/Keycap" unique_id=824575461]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -8.5
-offset_top = -10.5
-offset_right = 9.5
-offset_bottom = 7.5
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_color = Color(0.03, 0.06, 0.12, 1)
-theme_override_font_sizes/font_size = 10
-text = "J"
-horizontal_alignment = 1
-vertical_alignment = 1
+script = ExtResource("11_keycap")
+key_name = "J"
+idle_demo_interval = 1.8
 
 [node name="EmptyPage" type="CenterContainer" parent="Frame/Artwork" unique_id=1333086644]
 unique_name_in_owner = true
@@ -252,7 +203,7 @@ offset_right = 170.0
 offset_bottom = -41.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_settings")
+theme_override_styles/panel = ExtResource("7_large")
 
 [node name="Content" type="VBoxContainer" parent="Frame/Artwork/SettingsPage" unique_id=1016936420]
 layout_mode = 2
@@ -279,8 +230,8 @@ focus_neighbor_right = NodePath("%ClassicSkinButton")
 focus_neighbor_bottom = NodePath("%MusicVolume")
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
-theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
-theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
+theme_override_styles/pressed = ExtResource("6_selected")
+theme_override_styles/hover_pressed = ExtResource("6_selected")
 toggle_mode = true
 text = "新版"
 
@@ -295,8 +246,8 @@ focus_neighbor_right = NodePath(".")
 focus_neighbor_bottom = NodePath("%MusicVolume")
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
-theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
-theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
+theme_override_styles/pressed = ExtResource("6_selected")
+theme_override_styles/hover_pressed = ExtResource("6_selected")
 toggle_mode = true
 text = "经典版"
 
@@ -316,9 +267,9 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 focus_neighbor_bottom = NodePath("%SettingsBackButton")
-theme_override_styles/slider = SubResource("MusicTrack")
-theme_override_styles/grabber_area = SubResource("MusicFill")
-theme_override_styles/grabber_area_highlight = SubResource("MusicFocus")
+theme_override_styles/slider = ExtResource("8_track")
+theme_override_styles/grabber_area = ExtResource("9_fill")
+theme_override_styles/grabber_area_highlight = ExtResource("10_fill_focus")
 step = 5.0
 
 [node name="Focus" type="Panel" parent="Frame/Artwork/SettingsPage/Content/Music/MusicVolume" unique_id=939183846]
@@ -335,7 +286,7 @@ offset_bottom = 8.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_skin_selected")
+theme_override_styles/panel = ExtResource("6_selected")
 
 [node name="MusicValue" type="Label" parent="Frame/Artwork/SettingsPage/Content/Music" unique_id=1542999902]
 unique_name_in_owner = true

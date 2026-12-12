@@ -1,0 +1,31 @@
+[gd_resource type="Theme" format=3]
+
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small.tres" id="1_small"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small_alt.tres" id="2_alt"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small_disabled.tres" id="3_disabled"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_selected.tres" id="4_selected"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_large.tres" id="5_large"]
+
+[resource]
+Button/styles/disabled = ExtResource("3_disabled")
+Button/styles/focus = ExtResource("4_selected")
+Button/styles/hover = ExtResource("2_alt")
+Button/styles/hover_pressed = ExtResource("4_selected")
+Button/styles/normal = ExtResource("1_small")
+Button/styles/pressed = ExtResource("4_selected")
+LineEdit/styles/focus = ExtResource("4_selected")
+LineEdit/styles/normal = ExtResource("1_small")
+LineEdit/styles/read_only = ExtResource("3_disabled")
+Panel/styles/panel = ExtResource("1_small")
+PanelContainer/styles/panel = ExtResource("1_small")
+TabBar/styles/tab_disabled = ExtResource("3_disabled")
+TabBar/styles/tab_focus = ExtResource("4_selected")
+TabBar/styles/tab_hovered = ExtResource("2_alt")
+TabBar/styles/tab_selected = ExtResource("4_selected")
+TabBar/styles/tab_unselected = ExtResource("1_small")
+TabContainer/styles/panel = ExtResource("1_small")
+TabContainer/styles/tab_disabled = ExtResource("3_disabled")
+TabContainer/styles/tab_focus = ExtResource("4_selected")
+TabContainer/styles/tab_hovered = ExtResource("2_alt")
+TabContainer/styles/tab_selected = ExtResource("4_selected")
+TabContainer/styles/tab_unselected = ExtResource("1_small")

@@ -2,46 +2,18 @@
 
 [ext_resource type="Script" uid="uid://din7yikoq1n04" path="res://ui/save_panel.gd" id="1"]
 [ext_resource type="Theme" uid="uid://cwg8er8otmw74" path="res://ui/menu_theme.tres" id="2"]
-
-[sub_resource type="StyleBoxFlat" id="Slot"]
-content_margin_left = 14.0
-content_margin_right = 14.0
-bg_color = Color(0.027, 0.065, 0.13, 0.86)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.24, 0.43, 0.61, 0.72)
-
-[sub_resource type="StyleBoxFlat" id="SelectedSlot"]
-content_margin_left = 14.0
-content_margin_right = 14.0
-bg_color = Color(0.029, 0.18, 0.24, 0.92)
-border_width_left = 5
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.16, 0.87, 1, 0.84)
-
-[sub_resource type="StyleBoxFlat" id="Card"]
-content_margin_left = 26.0
-content_margin_top = 20.0
-content_margin_right = 26.0
-content_margin_bottom = 17.0
-bg_color = Color(0.052, 0.072, 0.108, 0.98)
-border_width_left = 1
-border_width_top = 2
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.38, 0.6, 0.73, 1)
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small.tres" id="3_slot"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_selected.tres" id="4_selected"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_large.tres" id="5_card"]
+[ext_resource type="Script" path="res://ui/keycap_icon.gd" id="6_keycap"]
 
 [node name="SavePanel" type="CanvasLayer" unique_id=726069885]
 process_mode = 3
 layer = 30
 visible = false
 script = ExtResource("1")
-slot_style = SubResource("Slot")
-selected_slot_style = SubResource("SelectedSlot")
+slot_style = ExtResource("3_slot")
+selected_slot_style = ExtResource("4_selected")
 
 [node name="Backdrop" type="ColorRect" parent="." unique_id=1109311174]
 anchors_preset = 15
@@ -54,12 +26,14 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
+texture_filter = 1
 theme = ExtResource("2")
 
 [node name="Card" type="PanelContainer" parent="Center" unique_id=1637098135]
 custom_minimum_size = Vector2(456, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("Card")
+texture_filter = 1
+theme_override_styles/panel = ExtResource("5_card")
 
 [node name="Content" type="VBoxContainer" parent="Center/Card" unique_id=1792298524]
 layout_mode = 2
@@ -116,10 +90,68 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.56, 0.94, 1, 1)
 
-[node name="Keys" type="Label" parent="Center/Card/Content/Footer" unique_id=1861480122]
+[node name="Keys" type="HBoxContainer" parent="Center/Card/Content/Footer" unique_id=1861480122]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 2
+
+[node name="KeyW" type="Control" parent="Center/Card/Content/Footer/Keys"]
+custom_minimum_size = Vector2(19, 21)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("6_keycap")
+key_name = "W"
+
+[node name="KeyS" type="Control" parent="Center/Card/Content/Footer/Keys"]
+custom_minimum_size = Vector2(19, 21)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("6_keycap")
+key_name = "S"
+
+[node name="SlotText" type="Label" parent="Center/Card/Content/Footer/Keys"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
-text = "W/S 选槽    J 确认    Esc 返回"
+text = "选槽"
+
+[node name="Gap1" type="Control" parent="Center/Card/Content/Footer/Keys"]
+custom_minimum_size = Vector2(8, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="KeyJ" type="Control" parent="Center/Card/Content/Footer/Keys"]
+custom_minimum_size = Vector2(19, 21)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("6_keycap")
+key_name = "J"
+
+[node name="ConfirmText" type="Label" parent="Center/Card/Content/Footer/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
+text = "确认"
+
+[node name="Gap2" type="Control" parent="Center/Card/Content/Footer/Keys"]
+custom_minimum_size = Vector2(8, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="KeyEsc" type="Control" parent="Center/Card/Content/Footer/Keys"]
+custom_minimum_size = Vector2(31, 21)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("6_keycap")
+key_name = "ESC"
+
+[node name="BackText" type="Label" parent="Center/Card/Content/Footer/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
+text = "返回"
 
 [connection signal="pressed" from="Center/Card/Content/Actions/SaveButton" to="." method="_save_game"]
 [connection signal="pressed" from="Center/Card/Content/Actions/LoadButton" to="." method="_load_game"]
