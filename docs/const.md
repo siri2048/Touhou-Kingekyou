@@ -11,6 +11,7 @@
 * **全局单例（Autoload）：**
   * `Juice`（`res://autoload/juice.gd`）：全局顿帧、单轴/双轴震屏、冻结期输入采样与补发。
   * `InputBuffer`（`res://autoload/input_buffer.tscn`）：按角色维护的攻击/冲刺预输入队列。
+  * `Bgm`（`res://autoload/bgm.gd`）用独立的 `BGM` 总线播放背景音乐。音量默认 70%，保存在 `user://music.cfg`，三个存档槽共用。
 * **`project.godot` 与场景隔离：** 修改物理层、输入映射、Autoload 或窗口设置前先与团队同步；尽量避免随意打开并保存他人负责的 `.tscn`，防止无关的节点序列化重排冲突。
 * **资源命名**。新资源优先用小写下划线，例如 `sakuya_run_atlas.png`。引用现有的 `level/`、`begin story/` 等路径时，沿用仓库里的大小写与空格。预览图（`*_preview.gif` / `*_4x.png`）放在 `assets/` 之外。
 
@@ -77,6 +78,6 @@
 ## 5. 角色美术与空间基准
 
 * **地图图格：** 统一使用 **`32 × 32 px`** 地牢瓦片，台阶自动跨步上限为 **`16 px`**（半格）。
-* **咲夜角色规格（3D→2D 管线）：** 单帧画布 `96 × 96 px`、角色站姿身高 `64 px`、底部留白 `3 px`、`Sprite.position = (0, -45)`；物理碰撞箱与受击框均为 `16 × 56 px`（脚底对齐节点原点 `y = 0`）。
+* **咲夜的新皮肤**使用原生 `64 × 128 px` 帧，待机身高 90 px，按 1∶1 显示。`Sprite.position = (0, -46)`，普通帧锚点为 `(32, 110)`，向右的攻击原帧锚点为 `(20, 110)`。经典皮肤沿用原来的裁剪帧，精灵位置为 (0, -45)。两套皮肤的物理碰撞箱与受击框均为 `16 × 56 px`，脚底对齐节点原点。
 * **默认朝向约定：** 主角咲夜的原始图集统一**面朝左侧**（`flip_h == false` 朝左，`flip_h == true` 朝右，并由 `_snap_sprite_to_pixel_grid()` 自动补偿非对称裁剪偏移）。
-* **描边与法线：** 不在贴图中烘焙黑边，统一由 `player/pixel_outline.gdshader` 实时像素描边，保留 `CanvasTexture.normal_texture` 供 Forward+ 2D 点光源受光。
+* **角色描边**使用 `player/pixel_outline.gdshader` 实时描边。当前像素图集使用原画颜色，法线测试场景另有独立的法线贴图样例。

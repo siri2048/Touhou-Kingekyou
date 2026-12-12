@@ -45,6 +45,7 @@ static var _last_wisp_lifetime := 8.0
 
 @onready var _player: CharacterBody2D = $Player
 @onready var _duel_hud: CanvasLayer = $DuelHUD
+@onready var _bgm: BackgroundMusic = get_node("/root/Bgm")
 
 var _opponent_defeated := false
 var enemies_remaining: int = 0
@@ -97,14 +98,26 @@ func _ready() -> void:
 			set_ruin_counts(ruin_counts, wisp_lifetime)
 		else:
 			set_ruin_counts(_last_ruin_counts, _last_wisp_lifetime)
-	if opponent_scene == null:
+	if opponent_scene != null:
+		var spawns := [opponent_spawn, Vector2(210, 0), Vector2(-270, 0), Vector2(270, 0),
+			Vector2(-145, 0), Vector2(145, 0), Vector2(-305, 0), Vector2(305, 0)]
+		for index in range(enemy_count):
+			var opponent := opponent_scene.instantiate() as EnemyBase
+			opponent.position = spawns[index]
+			_add_opponent(opponent)
+	_play_battle_music()
+
+
+func _play_battle_music() -> void:
+	if get_tree().current_scene != self or _player.is_dead or _level_completed:
 		return
-	var spawns := [opponent_spawn, Vector2(210, 0), Vector2(-270, 0), Vector2(270, 0),
-		Vector2(-145, 0), Vector2(145, 0), Vector2(-305, 0), Vector2(305, 0)]
-	for index in range(enemy_count):
-		var opponent := opponent_scene.instantiate() as EnemyBase
-		opponent.position = spawns[index]
-		_add_opponent(opponent)
+	for opponent in _kisume_bosses + _opponents:
+		if is_instance_valid(opponent) and opponent is KisumeBoss and opponent.state != EnemyBase.State.DEAD:
+			_bgm.play(BackgroundMusic.KISUME)
+			return
+	var stage := CampaignSave.LEVELS.find(scene_file_path)
+	# 练习房和战斗调试场景沿用第一关曲目。
+	_bgm.play(BackgroundMusic.STAGES[maxi(0, stage)])
 
 
 func can_save_progress() -> bool:
@@ -212,6 +225,7 @@ func _physics_process(_delta: float) -> void:
 	if _refresh_kisume:
 		_refresh_kisume = false
 		_respawn_kisume()
+	_play_battle_music()
 
 
 func _add_opponent(opponent: EnemyBase) -> void:
@@ -381,12 +395,22 @@ func _queue_result() -> void:
 
 
 func _show_result() -> void:
-	if _level_completed:
+	if _level_completed or not is_inside_tree():
 		return
+	if _opponent_defeated and (_player.is_dead or not hide_victory_ui):
+		var animation := get_tree().get_first_node_in_group(KisumeBoss.DEFEAT_VISUAL_GROUP)
+		if animation != null:
+			if not animation.tree_exited.is_connected(_queue_result):
+				animation.tree_exited.connect(_queue_result, CONNECT_ONE_SHOT)
+			return
 	if _player.is_dead:
+		_bgm.play(BackgroundMusic.FALL)
 		_duel_hud.show_result("同归于尽" if _opponent_defeated else "你已倒下")
 	elif _opponent_defeated and not hide_victory_ui:
+		_bgm.play(BackgroundMusic.CLEAR)
 		_duel_hud.show_result("敌人已击败")
+	else:
+		_play_battle_music()
 
 
 func _on_level_exit_entered(body: Node2D) -> void:
@@ -395,6 +419,7 @@ func _on_level_exit_entered(body: Node2D) -> void:
 	_level_completed = true
 	get_node("/root/Juice").reset_feedback()
 	get_tree().paused = true
+	_bgm.play(BackgroundMusic.CLEAR)
 	_duel_hud.show_result("关卡完成")
 
 

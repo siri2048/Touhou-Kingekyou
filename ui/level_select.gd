@@ -16,6 +16,11 @@ var _selected_stage := 0
 
 
 func _ready() -> void:
+	var bgm: BackgroundMusic = get_node("/root/Bgm")
+	if scene_file_path == "res://level/Level1/exit_map.tscn":
+		bgm.play(BackgroundMusic.CLEAR, BackgroundMusic.MAP)
+	else:
+		bgm.play(BackgroundMusic.MAP)
 	resized.connect(queue_redraw)
 
 
