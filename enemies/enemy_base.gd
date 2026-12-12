@@ -26,6 +26,7 @@ var current_hp: int
 var target_player: Node2D
 var state: State = State.IDLE
 var stagger_time_left: float = 0.0
+var stagger_clock: StaggerClock
 var stomp_collider: CollisionShape2D
 var _stomp_movement_frame := -1
 
@@ -41,6 +42,28 @@ func _ready() -> void:
 	if hurtbox != null:
 		hurtbox.owner_actor = self
 		hurtbox.damaged.connect(_on_hurtbox_damaged)
+	_mount_stagger_clock()
+
+
+func _mount_stagger_clock() -> void:
+	stagger_clock = get_node_or_null(^"StaggerClock") as StaggerClock
+	if stagger_clock == null:
+		stagger_clock = StaggerClock.new()
+		stagger_clock.name = "StaggerClock"
+		stagger_clock.owner_enemy = self
+		add_child(stagger_clock)
+	else:
+		stagger_clock.owner_enemy = self
+
+
+func _stagger_clock_offset() -> Vector2:
+	if hurtbox != null:
+		return hurtbox.position + Vector2(0.0, -34.0)
+	return Vector2(0.0, -48.0)
+
+
+func _stagger_clock_radius() -> float:
+	return 11.0
 
 
 func _physics_process(delta: float) -> void:

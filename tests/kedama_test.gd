@@ -60,7 +60,7 @@ func _run() -> void:
 			break
 	check(rolling._direction != approach and rolling._turn_left > 0.0
 		and is_zero_approx(rolling.velocity.x), "changing direction pauses rolling")
-	await _frames(24)
+	await _frames(int(ceili(rolling.roll_turn_pause * 60.0)) + 6)
 	check(rolling.velocity.x * approach < 0.0, "rolling resumes in the new direction")
 
 	rolling.position = Vector2(-100.0, -0.01)
@@ -74,6 +74,11 @@ func _run() -> void:
 	check(not rolling._roll_flying and rolling.is_on_floor(),
 		"a roller returns to the ground when the player comes down")
 
+	red.position = Vector2(-100.0, -28.0)
+	red.velocity = Vector2.ZERO
+	red._red_leaping = false
+	red._wall_retreat_left = 0.0
+	red._air_nav.clear()
 	var red_start_y := red.position.y
 	player.position = red.position + Vector2(75.0, -150.0)
 	await _frames(84)

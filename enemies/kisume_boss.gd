@@ -2766,8 +2766,9 @@ func _update_boss_hp_bar() -> void:
 	_lock_marker.visible = boss_phase == 1
 
 
-func _draw() -> void:
-	if state == State.DEAD:
-		return
-	if state == State.STAGGERED:
-		draw_arc(BARREL_VISUAL_OFFSET + Vector2(0.0, -34.0), 8.0, 0.0, TAU, 20, Color(1.15, 0.95, 0.35), 2.0, true)
+func _stagger_clock_offset() -> Vector2:
+	return BARREL_VISUAL_OFFSET + Vector2(0.0, -36.0)
+
+
+func _stagger_clock_radius() -> float:
+	return 12.0

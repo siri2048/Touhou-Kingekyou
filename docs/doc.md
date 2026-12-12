@@ -51,7 +51,7 @@ godot --headless --path . --script res://tests/kisume_boss_test.gd
 ## 专项文档
 
 - [工程配置、碰撞层和按键](const.md)
-- [玩家动作](player-action.md)与[战斗、技能和调参](combat.md)
+- [玩家动作](player-action.md)、[战斗、技能和调参](combat.md)与[无敌帧系统](invincibility.md)
 - [敌人设计](enemies.md)、[Boss 琪斯美全解析](kisume-boss.md)与[角色和地图尺寸](size-rule.md)
 - [3D 转 2D 动画与法线贴图](3d-to-2d-pixel-pipeline.md)
 - [Game Jam 原始策划与早期快照](archive/game-jam-plan.md)和 [AI 对话记录](ai/conversation.md)

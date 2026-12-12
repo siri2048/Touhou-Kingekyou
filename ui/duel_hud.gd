@@ -8,6 +8,8 @@ const LIFE_RETURN_SECONDS := 0.45
 
 @onready var _result: Control = $Result
 @onready var _title: Label = $Result/Center/Card/Copy/Title
+@onready var _invincibility_monitor: PanelContainer = get_node_or_null("InvincibilityMonitor") as PanelContainer
+@onready var _invincibility_monitor_label: Label = get_node_or_null("InvincibilityMonitor/Label") as Label
 @onready var _life_flight: Control = $LifeFlight
 @onready var _portrait_hit_timer: Timer = $PortraitHitTimer
 @onready var _player: CharacterBody2D = get_tree().get_first_node_in_group(&"player")
@@ -55,6 +57,7 @@ func _process(delta: float) -> void:
 		return
 	if _invincible_label != null:
 		_invincible_label.visible = _player.invincible_mode
+	_update_invincibility_monitor()
 	_update_life(_player.lives_left, _player.life_count)
 	var remaining: float = _player.parry_cooldown_left
 	_parry_status.text = "弹反就绪" if remaining <= 0.0 else "弹反冷却 %.1f s" % remaining
@@ -78,6 +81,47 @@ func _process(delta: float) -> void:
 		_field_label.text = "F  个人空间 · %.1f s" % arts.field_left
 	else:
 		_field_label.text = "F  个人空间 · %d 时能" % arts.field_cost
+
+
+func set_invincibility_monitor_visible(enabled: bool) -> void:
+	if _invincibility_monitor == null:
+		return
+	_invincibility_monitor.visible = enabled
+	if enabled:
+		_update_invincibility_monitor()
+
+
+func toggle_invincibility_monitor() -> void:
+	if _invincibility_monitor == null:
+		return
+	set_invincibility_monitor_visible(not _invincibility_monitor.visible)
+
+
+func is_invincibility_monitor_visible() -> bool:
+	return _invincibility_monitor != null and _invincibility_monitor.visible
+
+
+func _update_invincibility_monitor() -> void:
+	if _invincibility_monitor == null or not _invincibility_monitor.visible or _invincibility_monitor_label == null:
+		return
+	var entries: Array[String] = []
+	var hurtbox: Hurtbox = _player.hurtbox if is_instance_valid(_player) else null
+	if is_instance_valid(hurtbox):
+		var sources := hurtbox.get_active_invincibility_sources()
+		for source in sources:
+			var remaining := hurtbox.get_invincibility_remaining(source)
+			var duration_text := "持久" if is_inf(remaining) else "%.2fs" % remaining
+			var display_name := Invincibility.source_display_name(source)
+			var label_prefix := display_name if display_name == String(source) else "%s(%s)" % [display_name, String(source)]
+			entries.append("%s %s" % [label_prefix, duration_text])
+	if is_instance_valid(_player) and _player.invincible_mode:
+		entries.append("无敌模式(invincible_mode) 持久")
+	if entries.is_empty():
+		_invincibility_monitor_label.text = "无敌帧：无"
+		_invincibility_monitor_label.add_theme_color_override(&"font_color", Color(0.68, 0.78, 0.85, 0.9))
+	else:
+		_invincibility_monitor_label.text = "无敌帧：" + "  |  ".join(entries)
+		_invincibility_monitor_label.add_theme_color_override(&"font_color", Color(0.45, 0.96, 1.0, 1.0))
 
 
 func _update_life(remaining: int, capacity: int) -> void:

@@ -504,9 +504,15 @@ func _draw() -> void:
 	var center := hurtbox.position
 	if _guard_flash > 0.0 and kind != Kind.SHIELD:
 		draw_arc(center + Vector2(_facing * 18, 0), 17, 0, TAU, 28, Color(0.7, 1.2, 1.7), 2.0, true)
-	if state == State.STAGGERED:
-		draw_arc(center + Vector2(0, -38 if kind == Kind.FAIRY else -31), 10, 0, TAU, 18, Color(1.25, 0.8, 0.24), 2.0, true)
-		return
+
+
+func _stagger_clock_offset() -> Vector2:
+	var center := hurtbox.position if hurtbox != null else Vector2.ZERO
+	return center + Vector2(0.0, -38.0 if kind == Kind.FAIRY else -31.0)
+
+
+func _stagger_clock_radius() -> float:
+	return 12.0
 
 
 func _strike_color() -> Color:

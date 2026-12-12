@@ -17,13 +17,18 @@ const RED_SPEED := 82.0
 const RED_JUMP_SPEED := 310.0
 const RED_JUMP_MIN_DISTANCE := 112.0
 const DETECTION_RANGE := 280.0
-const ROLL_SPEED := 172.0
-const ROLL_TURN_PAUSE := 0.30
+const ROLL_SPEED := 240.0
+const ROLL_FLIGHT_SPEED := 168.0
+const ROLL_TURN_PAUSE := 0.55
 const ROLL_LEVEL_TOLERANCE := 24.0
 const ROLL_FLIGHT_TRIGGER_HEIGHT := 48.0
 const WALL_RETREAT_TIME := 0.5
 
 @export var kind: Kind = Kind.WHITE
+@export_group("Rolling")
+@export_range(40.0, 500.0, 5.0, "suffix:px/s") var roll_speed: float = ROLL_SPEED
+@export_range(40.0, 400.0, 5.0, "suffix:px/s") var roll_flight_speed: float = ROLL_FLIGHT_SPEED
+@export_range(0.05, 2.0, 0.05, "suffix:s") var roll_turn_pause: float = ROLL_TURN_PAUSE
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _flame: Sprite2D = $Flame
@@ -93,7 +98,7 @@ func _physics_process(delta: float) -> void:
 		if _air_nav != null:
 			_air_nav.clear()
 		if kind == Kind.ROLLING:
-			_turn_left = ROLL_TURN_PAUSE
+			_turn_left = roll_turn_pause
 	_contact_data.is_parryable = kind == Kind.ROLLING and absf(moved_x) > 0.001
 	_update_art(elapsed, moved_x)
 	if kind == Kind.SPIKED:
@@ -179,10 +184,10 @@ func _choose_roll_speed(delta: float) -> void:
 				return
 			if absf(step.x) > 2.0 and signf(step.x) != _direction:
 				_direction = signf(step.x)
-				_turn_left = ROLL_TURN_PAUSE
+				_turn_left = roll_turn_pause
 				velocity.y = 0.0
 				return
-			_steer_to_waypoint(waypoint, CHASE_FLIGHT_SPEED, delta)
+			_steer_to_waypoint(waypoint, roll_flight_speed, delta)
 			return
 	# 只有从地面起飞。滚出平台的毛玉会先下落，抵达下层后才可以重新飞起。
 	if not _roll_flying and is_on_floor() and offset.y < -ROLL_FLIGHT_TRIGGER_HEIGHT \
@@ -192,15 +197,15 @@ func _choose_roll_speed(delta: float) -> void:
 	if _roll_flying:
 		_roll_flying = target_player.global_position.y < _roll_takeoff_y - ROLL_LEVEL_TOLERANCE
 		if _roll_flying:
-			velocity.y = clampf(offset.y * 6.0, -CHASE_FLIGHT_SPEED, HOVER_SPEED)
+			velocity.y = clampf(offset.y * 6.0, -roll_flight_speed, roll_flight_speed)
 	if turning:
 		return
 	# 穿过玩家后有一小段转向停顿。保留死区，避免重叠时每帧反复掉头。
 	if _wall_retreat_left <= 0.0 and absf(offset.x) > 10.0 and offset.x * _direction < 0.0:
 		_direction *= -1.0
-		_turn_left = ROLL_TURN_PAUSE
+		_turn_left = roll_turn_pause
 		return
-	velocity.x = _direction * ROLL_SPEED
+	velocity.x = _direction * roll_speed
 
 
 func _flight_goal() -> Vector2:
