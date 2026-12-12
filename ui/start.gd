@@ -8,10 +8,13 @@ const CHARACTER_FOCUS := Vector2(0.5, 0.5)
 const FINAL_ZOOM := Vector2(2.4, 2.4)
 
 @onready var _menu: Control = %Menu
+@onready var _bgm: BackgroundMusic = get_node("/root/Bgm")
 @onready var _empty_page: CenterContainer = %EmptyPage
 @onready var _settings_page: PanelContainer = %SettingsPage
 @onready var _modern_skin_button: Button = %ModernSkinButton
 @onready var _classic_skin_button: Button = %ClassicSkinButton
+@onready var _music_volume: HSlider = %MusicVolume
+@onready var _music_value: Label = %MusicValue
 @onready var _settings_back_button: Button = %SettingsBackButton
 @onready var _settings_status: Label = %SettingsStatus
 @onready var _start_button: Button = %StartButton
@@ -29,6 +32,10 @@ var _classic_skin := false
 
 
 func _ready() -> void:
+	_bgm.play(BackgroundMusic.TITLE)
+	_music_volume.set_value_no_signal(_bgm.volume_percent)
+	_music_value.text = "%d%%" % _bgm.volume_percent
+	_music_volume.value_changed.connect(_on_music_volume_changed)
 	_artwork.resized.connect(_update_zoom_pivot)
 	_update_zoom_pivot()
 	_save_panel.closed.connect(_close_save_panel)
@@ -43,13 +50,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _starting or _save_panel.visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
 
-	var focused_button := get_viewport().gui_get_focus_owner() as Button
+	var focused := get_viewport().gui_get_focus_owner()
 	if event.physical_keycode == KEY_J:
-		if focused_button != null:
+		if focused is Button:
 			get_viewport().set_input_as_handled()
-			focused_button.pressed.emit()
+			focused.pressed.emit()
 		return
-	if _settings_page.visible and focused_button != null:
+	if _settings_page.visible and focused != null:
+		if focused == _music_volume and event.physical_keycode in [KEY_A, KEY_D]:
+			_music_volume.value += _music_volume.step * (1 if event.physical_keycode == KEY_D else -1)
+			get_viewport().set_input_as_handled()
+			return
 		var side: Side
 		match event.physical_keycode:
 			KEY_A: side = SIDE_LEFT
@@ -57,7 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_W: side = SIDE_TOP
 			KEY_S: side = SIDE_BOTTOM
 			_: return
-		var neighbor := focused_button.find_valid_focus_neighbor(side)
+		var neighbor := focused.find_valid_focus_neighbor(side)
 		if neighbor != null:
 			neighbor.grab_focus()
 		get_viewport().set_input_as_handled()
@@ -67,10 +78,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	match event.physical_keycode:
 		KEY_A, KEY_D:
-			if focused_button == null:
-				focused_button = _start_button
+			if focused == null:
+				focused = _start_button
 			var side := SIDE_LEFT if event.physical_keycode == KEY_A else SIDE_RIGHT
-			var neighbor := focused_button.find_valid_focus_neighbor(side)
+			var neighbor := focused.find_valid_focus_neighbor(side)
 			if neighbor != null:
 				neighbor.grab_focus()
 		KEY_W: _settings_button.grab_focus()
@@ -146,7 +157,13 @@ func _update_skin_buttons() -> void:
 	_modern_skin_button.set_pressed_no_signal(not _classic_skin)
 	_classic_skin_button.set_pressed_no_signal(_classic_skin)
 	var selected_button := _classic_skin_button if _classic_skin else _modern_skin_button
-	_settings_back_button.focus_neighbor_top = _settings_back_button.get_path_to(selected_button)
+	_music_volume.focus_neighbor_top = _music_volume.get_path_to(selected_button)
+
+
+func _on_music_volume_changed(value: float) -> void:
+	_bgm.set_volume_percent(roundi(value))
+	_music_value.text = "%d%%" % _bgm.volume_percent
+	_settings_status.visible = _bgm.save_volume() != OK
 
 
 func _open_credits() -> void:

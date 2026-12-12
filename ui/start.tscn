@@ -32,6 +32,19 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.56, 0.94, 1, 1)
 
+[sub_resource type="StyleBoxFlat" id="MusicTrack"]
+content_margin_top = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.13, 0.24, 0.35, 1)
+
+[sub_resource type="StyleBoxFlat" id="MusicFill"]
+bg_color = Color(0.35, 0.69, 0.81, 1)
+
+[sub_resource type="StyleBoxFlat" id="MusicFocus"]
+bg_color = Color(0.16, 0.87, 1, 1)
+expand_margin_top = 1.0
+expand_margin_bottom = 1.0
+
 [node name="Start" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -228,7 +241,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -170.0
-offset_top = -197.0
+offset_top = -243.0
 offset_right = 170.0
 offset_bottom = -41.0
 grow_horizontal = 2
@@ -258,7 +271,7 @@ mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath(".")
 focus_neighbor_top = NodePath(".")
 focus_neighbor_right = NodePath("%ClassicSkinButton")
-focus_neighbor_bottom = NodePath("%SettingsBackButton")
+focus_neighbor_bottom = NodePath("%MusicVolume")
 theme_override_font_sizes/font_size = 18
 theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
 theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
@@ -274,18 +287,64 @@ mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath("%ModernSkinButton")
 focus_neighbor_top = NodePath(".")
 focus_neighbor_right = NodePath(".")
-focus_neighbor_bottom = NodePath("%SettingsBackButton")
+focus_neighbor_bottom = NodePath("%MusicVolume")
 theme_override_font_sizes/font_size = 18
 theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
 theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
 toggle_mode = true
 text = "经典版"
 
+[node name="Music" type="HBoxContainer" parent="Frame/Artwork/SettingsPage/Content"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MusicLabel" type="Label" parent="Frame/Artwork/SettingsPage/Content/Music"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "背景音乐"
+
+[node name="MusicVolume" type="HSlider" parent="Frame/Artwork/SettingsPage/Content/Music"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_neighbor_bottom = NodePath("%SettingsBackButton")
+theme_override_styles/slider = SubResource("MusicTrack")
+theme_override_styles/grabber_area = SubResource("MusicFill")
+theme_override_styles/grabber_area_highlight = SubResource("MusicFocus")
+step = 5.0
+
+[node name="Focus" type="Panel" parent="Frame/Artwork/SettingsPage/Content/Music/MusicVolume"]
+visible = false
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -6.0
+offset_top = -8.0
+offset_right = 6.0
+offset_bottom = 8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_skin_selected")
+
+[node name="MusicValue" type="Label" parent="Frame/Artwork/SettingsPage/Content/Music"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "70%"
+horizontal_alignment = 2
+
 [node name="SettingsStatus" type="Label" parent="Frame/Artwork/SettingsPage/Content"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-text = "无法保存皮肤设置"
+text = "无法保存设置"
 horizontal_alignment = 1
 
 [node name="SettingsBackButton" type="Button" parent="Frame/Artwork/SettingsPage/Content"]
@@ -294,6 +353,7 @@ custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath("%MusicVolume")
 focus_neighbor_right = NodePath(".")
 focus_neighbor_bottom = NodePath(".")
 theme_override_font_sizes/font_size = 18
@@ -321,4 +381,6 @@ color = Color(0, 0, 0, 0)
 [connection signal="pressed" from="Frame/Artwork/EmptyPage/BackButton" to="." method="_close_page"]
 [connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ModernSkinButton" to="." method="_select_skin" binds=[false]]
 [connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ClassicSkinButton" to="." method="_select_skin" binds=[true]]
+[connection signal="focus_entered" from="Frame/Artwork/SettingsPage/Content/Music/MusicVolume" to="Frame/Artwork/SettingsPage/Content/Music/MusicVolume/Focus" method="show"]
+[connection signal="focus_exited" from="Frame/Artwork/SettingsPage/Content/Music/MusicVolume" to="Frame/Artwork/SettingsPage/Content/Music/MusicVolume/Focus" method="hide"]
 [connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SettingsBackButton" to="." method="_close_page"]

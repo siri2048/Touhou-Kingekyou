@@ -22,6 +22,7 @@
 | --- | --- |
 | 地图、摆怪、关卡数值 | `level/LevelN/main.tscn` 与同目录的 `dungeon_tileset.tres`。各关及战斗调试场景使用的火把在 [level/shared/](../level/shared/)。 |
 | 标题、选关、HUD、相机 | [ui/](../ui/)，重点是 `start`、`level_select`、`duel_hud`、`screen_layout` 和 `vertical_follow_camera.gd`。 |
+| 背景音乐 | [曲目表与分轨 MIDI](../tools/music/README.md)、[游戏用 OGG](../assets/bgm/) 和 [Bgm 播放器](../autoload/bgm.gd)。标题「设置」中用 W/S 选择「背景音乐」，A/D 或左右键调节，音量自动保存。 |
 | 咲夜移动、攻击、时能技 | [player/](../player/) 的 `player.tscn`、`player.gd`、`basic_attack.gd`、`time_arts.gd`。 |
 | 敌人、地面寻路和飞行路径 | [enemies/](../enemies/) 的 `enemy_base.gd`、`enemy_melee`、`kedama`、`ruin_hazard`、`ruin_fighter`、`ruin_sword` 与导航脚本。 |
 | 命中判定、顿帧、输入缓存 | [common/](../common/) 的 `attack_data.gd`、`hitbox.gd`、`hurtbox.gd`，以及 [autoload/](../autoload/) 的 `Juice` 和 `InputBuffer`。 |
@@ -44,6 +45,7 @@ godot --headless --path . res://level/Level1/main.tscn --quit-after 60
 godot --headless --path . --script res://tests/combat_test.gd
 godot --headless --path . --script res://tests/ruins_test.gd
 godot --headless --path . --script res://tests/kisume_boss_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/bgm_test.gd
 ```
 
 改动流程时，从标题画面分别进入三关，确认选关映射。改动光照或像素特效时，用图形模式打开 [法线测试场景](../tests/normal-map-test.tscn) 或受影响的新关卡，并检查日志中的脚本和资源加载错误。

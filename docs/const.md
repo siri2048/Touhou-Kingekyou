@@ -11,6 +11,7 @@
 * **全局单例（Autoload）：**
   * `Juice`（`res://autoload/juice.gd`）：全局顿帧、单轴/双轴震屏、冻结期输入采样与补发。
   * `InputBuffer`（`res://autoload/input_buffer.tscn`）：按角色维护的攻击/冲刺预输入队列。
+  * `Bgm`（`res://autoload/bgm.gd`）用独立的 `BGM` 总线播放背景音乐。音量默认 70%，保存在 `user://music.cfg`，三个存档槽共用。
 * **`project.godot` 与场景隔离：** 修改物理层、输入映射、Autoload 或窗口设置前先与团队同步；尽量避免随意打开并保存他人负责的 `.tscn`，防止无关的节点序列化重排冲突。
 * **资源命名**。新资源优先用小写下划线，例如 `sakuya_run_atlas.png`。引用现有的 `level/`、`begin story/` 等路径时，沿用仓库里的大小写与空格。预览图（`*_preview.gif` / `*_4x.png`）放在 `assets/` 之外。
 
