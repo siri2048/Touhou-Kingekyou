@@ -206,9 +206,26 @@ func _check_lower_passage(world: Node2D, camera: Camera2D, player: CharacterBody
 	check(is_equal_approx(_visible_playfield(world).end.x, lower_right),
 		"lower passage camera still stops at the actual right wall")
 
+	world._teleport_player(Vector2(112.5, 149.5) * 32.0)
+	var ceiling := _wall_rect(world, ^"StaticBody2D8/CollisionShape2D").end.y
+	var top := _visible_playfield(world).position.y
+	check(is_equal_approx(top, ceiling),
+		"the view at tile (112, 149) stops at the lower passage ceiling (top %.1f, wall %.1f)" % [top, ceiling])
+	camera.set_feedback_offset(Vector2(0.0, -12.0))
+	check(is_equal_approx(_visible_playfield(world).position.y, ceiling),
+		"upward shake keeps the view below the lower passage ceiling")
+	camera.set_feedback_offset(Vector2.ZERO)
+	player.position.y += 700.0
+	camera._process(0.2)
+	check(_visible_playfield(world).position.y > ceiling + 100.0,
+		"the camera follows the player down into the lower passage")
+
 
 func _run() -> void:
 	var world := preload("res://ui/main.tscn").instantiate() as Node2D
+	# 纵向死区和自由视角的通用测试在顶墙限位之外运行。
+	var ceiling := world.get_node(^"CeilingBoundary") as StaticBody2D
+	ceiling.position.y -= 900.0
 	root.add_child(world)
 	current_scene = world
 	await physics_frame
