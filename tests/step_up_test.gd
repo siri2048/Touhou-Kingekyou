@@ -78,6 +78,7 @@ func _run() -> void:
 	_make_box(Vector2(0.0, 32.0), Vector2(3000.0, 64.0))
 
 	actor = preload("res://player/player.tscn").instantiate() as CharacterBody2D
+	actor.use_classic_skin = false
 	room.add_child(actor)
 	actor.get_node("BasicAttack").set_physics_process(false)
 	await frames(3)
@@ -113,7 +114,7 @@ func _run() -> void:
 	actor.set_process(false)
 	actor._snap_sprite_to_pixel_grid()
 	var sprite := actor.get_node("Sprite") as Sprite2D
-	var pre_step_sprite_y := sprite.global_position.y
+	var pre_step_sprite_y := sprite.global_position.y + sprite.offset.y
 	Input.action_press("move_right")
 	var climbed_step := false
 	for _tick in range(25):
@@ -130,16 +131,18 @@ func _run() -> void:
 		"hurtbox.global_position.y teleports immediately with player (got %.3f)" % actor.hurtbox.global_position.y)
 	check(actor.is_on_floor() and not actor.is_on_wall() and actor.velocity.x > 0.0,
 		"player stays grounded, unblocked, and keeps horizontal velocity after step-up")
-	check(absf(actor._step_visual_offset_y - 16.0) < 0.1 and absf(sprite.global_position.y - pre_step_sprite_y) < 1.5,
+	check(absf(actor._step_visual_offset_y - 16.0) < 0.1 and absf(sprite.global_position.y + sprite.offset.y - pre_step_sprite_y) < 1.5,
 		"immediately after logical teleport, sprite stays near pre-step visual height")
 
 	var dt := 1.0 / 60.0
 	var start_offset: float = actor._step_visual_offset_y
 	actor._process(dt)
 	var expected_f1 := lerpf(start_offset, 0.0, clampf(dt / actor.step_up_visual_duration, 0.0, 1.0))
-	var final_sprite_y: float = actor.global_position.y + actor._sprite_offset.y
+	# 动画带有逐帧偏移，检查实际绘制位置。
+	var drawn_y := sprite.global_position.y + sprite.offset.y
+	var final_sprite_y: float = roundf(actor.global_position.y + actor._sprite_offset.y + sprite.offset.y)
 	check(absf(actor._step_visual_offset_y - expected_f1) < 0.01
-		and sprite.global_position.y > final_sprite_y and sprite.global_position.y < pre_step_sprite_y,
+		and drawn_y > final_sprite_y and drawn_y < pre_step_sprite_y,
 		"frame 1 interpolates sprite linearly upward")
 
 	actor._process(dt)
@@ -149,10 +152,9 @@ func _run() -> void:
 		"frame 2 continues linear interpolation before converging")
 
 	actor._process(dt)
-	var snapped_target_y: float = roundf(actor.global_position.y + actor._sprite_offset.y)
-	check(is_zero_approx(actor._step_visual_offset_y)
-		and is_equal_approx(sprite.global_position.y, snapped_target_y),
-		"frame 3 completes visual interpolation onto %.1f (got sprite_y=%.3f, offset=%.3f)" % [snapped_target_y, sprite.global_position.y, actor._step_visual_offset_y])
+	drawn_y = sprite.global_position.y + sprite.offset.y
+	check(is_zero_approx(actor._step_visual_offset_y) and is_equal_approx(drawn_y, final_sprite_y),
+		"frame 3 completes visual interpolation onto %.1f (got %.3f)" % [final_sprite_y, drawn_y])
 	await _clear_obstacles(obstacles)
 
 	# 4. 大于半格高（17px、24px、32px）均不得自动走上去，必须跳跃。
