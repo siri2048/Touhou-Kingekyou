@@ -221,6 +221,57 @@ func _check_lower_passage(world: Node2D, camera: Camera2D, player: CharacterBody
 		"the camera follows the player down into the lower passage")
 
 
+func _check_level_two_camera() -> void:
+	var world := load("res://level/Level2/main.tscn").instantiate() as Node2D
+	var camera := world.get_node(^"Camera2D") as Camera2D
+	var player := world.get_node(^"Player") as CharacterBody2D
+	var spawn_y := player.position.y
+	root.add_child(world)
+	current_scene = world
+	player.set_physics_process(false)
+	await process_frame
+
+	var left := _wall_rect(world, ^"StaticBody2D3/CollisionShape2D").end.x
+	var right := _wall_rect(world, ^"StaticBody2D/CollisionShape2D").position.x
+	var ceiling := _wall_rect(world, ^"StaticBody2D2/CollisionShape2D").end.y
+	var floor := _wall_rect(world, ^"StaticBody2D4/CollisionShape2D").position.y
+	var view := _visible_playfield(world)
+	check(is_equal_approx(view.get_center().y, spawn_y),
+		"level two centers Y on its start position (center %.1f, spawn %.1f)" % [view.get_center().y, spawn_y])
+	check(is_equal_approx(view.end.x, right) and view.position.y > ceiling,
+		"level two starts inside the right wall with space below the ceiling limit")
+
+	player.position = Vector2(5104.0, 720.0)
+	camera._process(0.5)
+	view = _visible_playfield(world)
+	check(is_equal_approx(view.get_center().x, player.position.x) and view.has_point(player.position),
+		"level two follows into the right-hand shaft")
+
+	player.position = Vector2(3800.0, 1370.0)
+	camera._process(0.5)
+	view = _visible_playfield(world)
+	check(is_equal_approx(view.get_center().x, player.position.x) and view.has_point(player.position),
+		"level two follows across the middle passage")
+
+	player.position = Vector2(2380.0, -780.0)
+	camera._snap_follow_y()
+	view = _visible_playfield(world)
+	check(is_equal_approx(view.position.x, left) and is_equal_approx(view.position.y, ceiling),
+		"level two honors the left wall and ceiling in the upper room")
+
+	player.position = Vector2(2440.0, 3640.0)
+	camera._snap_follow_y()
+	view = _visible_playfield(world)
+	check(is_equal_approx(view.end.y, floor),
+		"level two stops at the lower air wall (edge %.1f, wall %.1f)" % [view.end.y, floor])
+	camera.set_feedback_offset(Vector2(0.0, 12.0))
+	check(is_equal_approx(_visible_playfield(world).end.y, floor),
+		"level two stays above the lower air wall during downward shake")
+	camera.set_feedback_offset(Vector2.ZERO)
+	world.queue_free()
+	await process_frame
+
+
 func _run() -> void:
 	var world := preload("res://ui/main.tscn").instantiate() as Node2D
 	# 纵向死区和自由视角的通用测试在顶墙限位之外运行。
@@ -306,5 +357,6 @@ func _run() -> void:
 	world.queue_free()
 	await process_frame
 	await _check_guarded_door()
+	await _check_level_two_camera()
 	print("FREE CAMERA: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

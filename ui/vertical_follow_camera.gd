@@ -4,12 +4,16 @@ const DEAD_ZONE_HEIGHT_RATIO := 0.2
 
 @export var follow_target: Node2D
 @export_range(0.1, 30.0, 0.1) var follow_speed := 10.0
+## 场景加载时用主角出生位置初始化纵向取景。
+@export var center_y_on_spawn := false
 
 @export_group("Follow Boundaries")
 ## 可用 Marker2D 为瓦片墙补充左边界。
 @export var left_limit_markers: Array[Marker2D] = []
 ## 可用 Marker2D 为瓦片墙补充右边界。
 @export var right_limit_markers: Array[Marker2D] = []
+## 横跨游戏画面的底部空气墙参与下缘限位。
+@export var limit_to_floor := false
 
 @export_group("Debug Free Camera")
 @export var free_camera_enabled: bool = true
@@ -29,7 +33,10 @@ var _hint_layer: CanvasLayer
 
 
 func _ready() -> void:
-	_follow_y = roundf(global_position.y)
+	var initial_y := global_position.y
+	if center_y_on_spawn and is_instance_valid(follow_target):
+		initial_y = follow_target.global_position.y
+	_follow_y = roundf(initial_y)
 	_follow_zoom = zoom
 	_playfield = get_tree().get_first_node_in_group(&"playfield_frame") as Control
 	get_viewport().size_changed.connect(_on_playfield_changed)
@@ -163,11 +170,14 @@ func _update_follow_view(delta: float = 0.0) -> void:
 	# 与视野等宽或更窄的房间使用固定基准，保留横向震屏。
 	var can_scroll_x := max_x - min_x > 1.0
 	var unshaken_x := clampf(target_x, min_x, max_x) if can_scroll_x else min_x
-	var ceiling := _find_ceiling_limit(target.y, unshaken_x - half_width, unshaken_x + half_width, collision_mask)
-	var min_y := ceiling + playfield_rect.size.y / (2.0 * zoom.y)
-	_follow_y = maxf(_follow_y, min_y)
-	# 上缘限位包含震屏位移，纵向跟随基准只受墙体和玩家位置影响。
-	var center := Vector2(unshaken_x, maxf(roundf(_follow_y) + offset.y, min_y) - offset.y)
+	var vertical_limits := _find_vertical_limits(target.y, unshaken_x - half_width, unshaken_x + half_width, collision_mask)
+	var half_height := playfield_rect.size.y / (2.0 * zoom.y)
+	var min_y := vertical_limits.x + half_height
+	var max_y := maxf(min_y, vertical_limits.y - half_height)
+	_follow_y = clampf(_follow_y, min_y, max_y)
+	# 纵向跟随基准独立于震屏，实际画面边缘也受限位约束。
+	var center_y := clampf(roundf(_follow_y) + offset.y, min_y, max_y) - offset.y
+	var center := Vector2(unshaken_x, center_y)
 	if can_scroll_x:
 		# 宽房间内用加上震屏的坐标限位，避免向外震屏越过空气墙。
 		center.x = clampf(target_x + offset.x, min_x, max_x) - offset.x
@@ -239,25 +249,32 @@ func _find_horizontal_limits(target: Vector2, collision_mask: int) -> Vector2:
 	return limits
 
 
-func _find_ceiling_limit(player_y: float, view_left: float, view_right: float, collision_mask: int) -> float:
-	var ceiling := -INF
+func _find_vertical_limits(player_y: float, view_left: float, view_right: float, collision_mask: int) -> Vector2:
+	var limits := Vector2(-INF, INF)
 	for collider in _static_wall_shapes:
 		if not _is_blocking_wall(collider, collision_mask):
 			continue
 		var shape := collider.shape
 		if shape is RectangleShape2D:
 			var bounds: Rect2 = collider.global_transform * shape.get_rect()
-			# 顶墙须横跨游戏画面，局部平台的边缘仍可自由穿过。
-			if bounds.end.y <= player_y and bounds.position.x <= view_left and bounds.end.x >= view_right:
-				ceiling = maxf(ceiling, bounds.end.y)
+			# 只采用横跨游戏画面的顶墙和底墙。
+			if bounds.position.x > view_left or bounds.end.x < view_right:
+				continue
+			if bounds.end.y <= player_y:
+				limits.x = maxf(limits.x, bounds.end.y)
+			elif limit_to_floor and bounds.position.y >= player_y:
+				limits.y = minf(limits.y, bounds.position.y)
 		elif shape is WorldBoundaryShape2D:
 			var tangent := collider.global_transform.basis_xform(shape.normal.orthogonal())
+			if not is_zero_approx(tangent.y):
+				continue
 			var inward_y := collider.global_transform.basis_xform(shape.normal).y
-			if is_zero_approx(tangent.y) and inward_y > 0.0:
-				var wall_y := collider.to_global(shape.normal * shape.distance).y
-				if wall_y <= player_y:
-					ceiling = maxf(ceiling, wall_y)
-	return ceiling
+			var wall_y := collider.to_global(shape.normal * shape.distance).y
+			if inward_y > 0.0 and wall_y <= player_y:
+				limits.x = maxf(limits.x, wall_y)
+			elif limit_to_floor and inward_y < 0.0 and wall_y >= player_y:
+				limits.y = minf(limits.y, wall_y)
+	return limits
 
 
 func _process_free_camera(delta: float) -> void:
