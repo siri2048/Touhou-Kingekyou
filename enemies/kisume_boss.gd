@@ -71,6 +71,11 @@ const PEEK_INTRO_FRAMES := 32
 const PEEK_INTRO_FPS := 16.0
 const PEEK_INTRO_DURATION := PEEK_INTRO_FRAMES / PEEK_INTRO_FPS
 const PEEK_INTRO_OFFSET := Vector2(0.0, -8.0)
+const DEFEAT_VISUAL_GROUP := &"kisume_defeat_animations"
+const DEFEAT_COLUMNS := 20
+const DEFEAT_ROWS := 2
+const DEFEAT_FRAMES := DEFEAT_COLUMNS * DEFEAT_ROWS
+const DEFEAT_FPS := 16.0
 const SPIKE_COUNT_PER_RING := 6
 const TERRAIN_MASK := 1
 
@@ -84,6 +89,8 @@ const TERRAIN_MASK := 1
 @export var show_boss_hp_bar: bool = true
 ## 32 张横排的 48×64 登场帧，桶底与原木桶贴图对齐。
 @export var peek_intro_texture: Texture2D
+## 20 列 2 行的 152×64 击败帧，与登场共用桶底锚点。
+@export var defeat_texture: Texture2D
 
 @export_group("Tuck-In Reserve")
 ## 预留缩进木桶动画时长；设为 0 时直接跳过动画，仍会经过 TUCK_IN 状态槽位。
@@ -2092,7 +2099,8 @@ func take_damage(attack_data: AttackData, attacker: Node2D) -> void:
 	if is_debris and applied > 0:
 		_record_debris_damage(applied)
 	current_hp = maxi(0, current_hp - damage)
-	show_hit_reaction(attacker, current_hp <= 0)
+	if current_hp > 0 or defeat_texture == null:
+		show_hit_reaction(attacker, current_hp <= 0)
 	hit_received.emit(attack_data, attacker)
 	if current_hp <= 0:
 		die()
@@ -2162,6 +2170,8 @@ func _on_contact_hit_confirmed(_data: AttackData, target: Node2D, _hit_pos: Vect
 
 
 func die() -> void:
+	if state == State.DEAD:
+		return
 	_contact_hitbox.deactivate()
 	_release_slam_trail()
 	_clear_zigzag_line()
@@ -2175,7 +2185,49 @@ func die() -> void:
 		_spawned_minions.clear()
 	if is_instance_valid(_hp_canvas):
 		_hp_canvas.queue_free()
+	if defeat_texture != null:
+		_play_defeat_animation()
 	super.die()
+
+
+func _play_defeat_animation() -> void:
+	# 击败演出独立于碰撞体，Boss 与召唤物照常在死亡时清理。
+	var pose := Sprite2D.new()
+	pose.name = "KisumeDefeatAnimation"
+	pose.texture = defeat_texture
+	pose.hframes = DEFEAT_COLUMNS
+	pose.vframes = DEFEAT_ROWS
+	pose.offset = PEEK_INTRO_OFFSET
+	pose.texture_filter = _sprite.texture_filter
+	pose.light_mask = _sprite.light_mask
+	pose.z_index = z_index + _sprite.z_index
+	var flash := ShaderMaterial.new()
+	flash.shader = HIT_FLASH_SHADER
+	pose.material = flash
+	pose.add_to_group(DEFEAT_VISUAL_GROUP)
+	_spawn_parent().add_child(pose)
+	pose.global_position = to_global(BARREL_VISUAL_OFFSET)
+	pose.global_scale = _sprite.global_scale
+	_damage_reaction.play(pose, Vector2.UP, HIT_FLASH_COLOR, minf(hit_flash_duration, 0.10), 0.0)
+
+	var tween := pose.create_tween()
+	tween.tween_property(pose, ^"frame", DEFEAT_FRAMES - 1, (DEFEAT_FRAMES - 1) / DEFEAT_FPS)
+	if not is_on_floor():
+		var ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2.DOWN * 600.0, TERRAIN_MASK)
+		var floor_hit := get_world_2d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty():
+			var distance: float = floor_hit.position.y - global_position.y
+			if distance > 1.0:
+				var fall_time := sqrt(2.0 * distance / maxf(get_gravity().length(), 1.0))
+				tween.parallel().tween_property(pose, ^"global_position:y", pose.global_position.y + distance,
+					clampf(fall_time, 0.12, 0.85)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_interval(0.18)
+	tween.tween_callback(func() -> void:
+		var powder := SpritePixelDeathVfx.spawn_from_sprite(pose, pose.get_parent())
+		if powder != null:
+			powder.add_to_group(DEFEAT_VISUAL_GROUP)
+		pose.queue_free()
+	)
 
 
 func _ensure_default_spawn_table() -> void:

@@ -381,8 +381,14 @@ func _queue_result() -> void:
 
 
 func _show_result() -> void:
-	if _level_completed:
+	if _level_completed or not is_inside_tree():
 		return
+	if _opponent_defeated and (_player.is_dead or not hide_victory_ui):
+		var animation := get_tree().get_first_node_in_group(KisumeBoss.DEFEAT_VISUAL_GROUP)
+		if animation != null:
+			if not animation.tree_exited.is_connected(_queue_result):
+				animation.tree_exited.connect(_queue_result, CONNECT_ONE_SHOT)
+			return
 	if _player.is_dead:
 		_duel_hud.show_result("同归于尽" if _opponent_defeated else "你已倒下")
 	elif _opponent_defeated and not hide_victory_ui:

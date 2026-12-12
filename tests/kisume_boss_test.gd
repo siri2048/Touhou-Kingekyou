@@ -181,9 +181,40 @@ func _check_boss_test_scene() -> void:
 						and boss._zigzag_line_root == null
 						and action_panel.is_action_highlighted(KisumeScript.ActionKind.SPIRAL_WISP),
 						"clicking SPIRAL_WISP button cleanly cancels ZIGZAG_WARN and switches to SPIRAL_WISP")
+		await _check_defeat_animation(boss, world)
 	root.remove_child(world)
 	world.queue_free()
 	await process_frame
+
+
+func _check_defeat_animation(boss: KisumeBoss, world: Node) -> void:
+	var player_node := world.get_node(^"Player") as Node2D
+	var damage := AttackData.new()
+	damage.damage = boss.max_hp
+	boss.take_damage(damage, player_node)
+	await _wait_until(func(): return boss.boss_state == KisumeScript.BossState.SLAM_LOCK, 2.0)
+	var start := boss.to_global(KisumeScript.BARREL_VISUAL_OFFSET)
+	var result := world.get_node(^"DuelHUD/Result") as Control
+	var defeat_texture := boss.defeat_texture
+	boss.take_damage(damage, player_node)
+	var pose := get_first_node_in_group(KisumeScript.DEFEAT_VISUAL_GROUP) as Sprite2D
+	check(boss.state == EnemyBase.State.DEAD and boss.is_queued_for_deletion()
+		and not boss._contact_hitbox.active and world.enemies_remaining == 0,
+		"Kisume stops combat and counts as defeated as soon as the lethal hit lands")
+	check(pose != null and pose.texture == defeat_texture and pose.frame == 0
+		and pose.global_position.is_equal_approx(start),
+		"The defeat animation starts at Kisume's barrel anchor on the lethal frame")
+	await _frames(60)
+	check(is_instance_valid(pose) and pose.frame > 0 and pose.global_position.y > start.y and not result.visible,
+		"The airborne defeat animation settles to the ground before displaying the result")
+	await _wait_until(func(): return not is_instance_valid(pose), 2.5)
+	var powder := get_first_node_in_group(KisumeScript.DEFEAT_VISUAL_GROUP) as SpritePixelDeathVfx
+	check(is_instance_valid(powder) and powder.pixel_count > 0 and not result.visible,
+		"Kisume and the broken barrel turn into pixel particles before victory")
+	await _wait_until(func(): return result.visible, 3.0)
+	check(not is_instance_valid(powder) and result.visible
+		and result.get_node(^"Center/Card/Copy/Title").text == "敌人已击败",
+		"Victory appears after the defeat particles clear")
 
 
 func _check_action1_slam_miss_and_debris_parry() -> void:
