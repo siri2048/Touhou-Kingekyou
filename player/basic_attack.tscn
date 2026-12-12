@@ -29,11 +29,11 @@ height = 22.5
 
 [node name="BasicAttack" type="Node2D" unique_id=1955937119]
 script = ExtResource("1")
-attack_data = SubResource("AttackData_basic")
 attack_range_scale = 0.5
 attack_windup = 0.1
 attack_recovery = 0.15
 frame_duration = 0.045
+attack_data = SubResource("AttackData_basic")
 slash_scale = 0.7
 sweep_particle_count = 48
 vertical_attack_interval = 0.15

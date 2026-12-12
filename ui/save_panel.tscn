@@ -1,19 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cp5idet86r1o4"]
 
-[ext_resource type="Script" path="res://ui/save_panel.gd" id="1"]
-[ext_resource type="Theme" path="res://ui/menu_theme.tres" id="2"]
-
-[sub_resource type="StyleBoxFlat" id="Card"]
-content_margin_left = 26.0
-content_margin_top = 20.0
-content_margin_right = 26.0
-content_margin_bottom = 17.0
-bg_color = Color(0.052, 0.072, 0.108, 0.98)
-border_width_left = 1
-border_width_top = 2
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.38, 0.60, 0.73, 1)
+[ext_resource type="Script" uid="uid://din7yikoq1n04" path="res://ui/save_panel.gd" id="1"]
+[ext_resource type="Theme" uid="uid://cwg8er8otmw74" path="res://ui/menu_theme.tres" id="2"]
 
 [sub_resource type="StyleBoxFlat" id="Slot"]
 content_margin_left = 14.0
@@ -35,7 +23,19 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.16, 0.87, 1, 0.84)
 
-[node name="SavePanel" type="CanvasLayer"]
+[sub_resource type="StyleBoxFlat" id="Card"]
+content_margin_left = 26.0
+content_margin_top = 20.0
+content_margin_right = 26.0
+content_margin_bottom = 17.0
+bg_color = Color(0.052, 0.072, 0.108, 0.98)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.38, 0.6, 0.73, 1)
+
+[node name="SavePanel" type="CanvasLayer" unique_id=726069885]
 process_mode = 3
 layer = 30
 visible = false
@@ -43,44 +43,44 @@ script = ExtResource("1")
 slot_style = SubResource("Slot")
 selected_slot_style = SubResource("SelectedSlot")
 
-[node name="Backdrop" type="ColorRect" parent="."]
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1109311174]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.012, 0.016, 0.029, 0.68)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Center" type="CenterContainer" parent="." unique_id=888344998]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 theme = ExtResource("2")
 
-[node name="Card" type="PanelContainer" parent="Center"]
+[node name="Card" type="PanelContainer" parent="Center" unique_id=1637098135]
 custom_minimum_size = Vector2(456, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("Card")
 
-[node name="Content" type="VBoxContainer" parent="Center/Card"]
+[node name="Content" type="VBoxContainer" parent="Center/Card" unique_id=1792298524]
 layout_mode = 2
 theme_override_constants/separation = 11
 
-[node name="Title" type="Label" parent="Center/Card/Content"]
+[node name="Title" type="Label" parent="Center/Card/Content" unique_id=1418225934]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "存档 / 读档"
 
-[node name="Slots" type="VBoxContainer" parent="Center/Card/Content"]
+[node name="Slots" type="VBoxContainer" parent="Center/Card/Content" unique_id=1786144780]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Actions" type="HBoxContainer" parent="Center/Card/Content"]
+[node name="Actions" type="HBoxContainer" parent="Center/Card/Content" unique_id=2126062560]
 layout_mode = 2
 theme_override_constants/separation = 9
 
-[node name="SaveButton" type="Button" parent="Center/Card/Content/Actions"]
+[node name="SaveButton" type="Button" parent="Center/Card/Content/Actions" unique_id=182500624]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
@@ -89,7 +89,7 @@ mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 17
 text = "保存游戏"
 
-[node name="LoadButton" type="Button" parent="Center/Card/Content/Actions"]
+[node name="LoadButton" type="Button" parent="Center/Card/Content/Actions" unique_id=985459803]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
@@ -98,7 +98,7 @@ mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 17
 text = "读取存档"
 
-[node name="BackButton" type="Button" parent="Center/Card/Content/Actions"]
+[node name="BackButton" type="Button" parent="Center/Card/Content/Actions" unique_id=1056330778]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
@@ -107,16 +107,16 @@ mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 17
 text = "返回"
 
-[node name="Footer" type="HBoxContainer" parent="Center/Card/Content"]
+[node name="Footer" type="HBoxContainer" parent="Center/Card/Content" unique_id=1294574160]
 layout_mode = 2
 
-[node name="Status" type="Label" parent="Center/Card/Content/Footer"]
+[node name="Status" type="Label" parent="Center/Card/Content/Footer" unique_id=1157451464]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.56, 0.94, 1, 1)
 
-[node name="Keys" type="Label" parent="Center/Card/Content/Footer"]
+[node name="Keys" type="Label" parent="Center/Card/Content/Footer" unique_id=1861480122]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
 text = "W/S 选槽    J 确认    Esc 返回"

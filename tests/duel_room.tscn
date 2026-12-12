@@ -1,13 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://diny2oc5g25tm"]
 
-[ext_resource type="PackedScene" path="res://ui/main.tscn" id="1_arena"]
+[ext_resource type="PackedScene" uid="uid://2rbg2y5e113i" path="res://ui/main.tscn" id="1_arena"]
 
-[node name="World" instance=ExtResource("1_arena")]
-enemy_count = 1
-enemy_lives = 1
+[node name="World" unique_id=135476319 instance=ExtResource("1_arena")]
 player_lives = 1
 hide_victory_ui = false
 kedama_enabled = false
-
-[node name="DuelHUD" parent="." index="11"]
-visible = true

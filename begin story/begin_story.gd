@@ -37,6 +37,7 @@ var _transitioning := true
 
 
 func _ready() -> void:
+	get_node("/root/Bgm").play(BackgroundMusic.STORY)
 	_next.pressed.connect(_advance)
 	var popup := _menu.get_popup()
 	popup.add_item("继续阅读", MenuItem.RESUME)

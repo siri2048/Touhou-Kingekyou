@@ -46,6 +46,9 @@ func _run() -> void:
 		and ctex.diffuse_texture.resource_path.ends_with("/sakuya_standing.png"),
 		"Player starts with the front three-quarter standing pose")
 	check(ctex != null and ctex.normal_texture == null, "Standing pose uses a diffuse-only texture")
+	check(sprite.region_rect == Rect2(0, 0, 64, 128) and sprite.scale == Vector2.ONE
+		and sprite.position + sprite.offset == Vector2(0, -46),
+		"Idle displays the original frame at 1:1 with the feet at (32, 110)")
 
 	var smat := sprite.material as ShaderMaterial if sprite != null else null
 	check(smat != null and smat.shader != null and smat.shader.resource_path.ends_with("pixel_outline.gdshader"),
@@ -54,9 +57,9 @@ func _run() -> void:
 	var phys_rect := phys_box.shape as RectangleShape2D if phys_box != null else null
 	var hurt_rect := hurt_shape.shape as RectangleShape2D if hurt_shape != null else null
 	check(phys_rect != null and phys_rect.size.is_equal_approx(Vector2(16, 56)) and phys_box.position.is_equal_approx(Vector2(0, -28)),
-		"PhysicsBox matches 64px character (16x56 at y=-28)")
+		"PhysicsBox keeps its 16x56 gameplay bounds at y=-28")
 	check(hurt_rect != null and hurt_rect.size.is_equal_approx(Vector2(16, 56)) and hurt_box.position.is_equal_approx(Vector2(0, -28)),
-		"Hurtbox matches 64px character (16x56 at y=-28)")
+		"Hurtbox keeps its 16x56 gameplay bounds at y=-28")
 
 	var expected_anims := {
 		&"idle": {"frames": 1, "loop": Animation.LOOP_LINEAR, "fps": 20.0},
@@ -64,11 +67,8 @@ func _run() -> void:
 		&"walk": {"frames": 33, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
 		&"idle_to_run": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 25.0},
 		&"run_to_idle": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 25.0},
-		&"jump_start": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"jump_rise": {"frames": 30, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
-		&"jump_apex": {"frames": 4, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"jump_fall": {"frames": 60, "loop": Animation.LOOP_LINEAR, "fps": 24.0},
-		&"jump_land": {"frames": 5, "loop": Animation.LOOP_NONE, "fps": 20.0},
 		&"attack_1": {"frames": 32, "loop": Animation.LOOP_NONE, "fps": 60.0},
 		&"attack_1_windup": {"frames": 3, "loop": Animation.LOOP_NONE, "fps": 60.0},
 		&"attack_2": {"frames": 32, "loop": Animation.LOOP_NONE, "fps": 60.0},
@@ -83,6 +83,11 @@ func _run() -> void:
 			if a != null:
 				check(a.get_track_count() >= 4 and a.track_get_key_count(2) == int(spec.frames),
 					"'%s' has %d discrete region_rect frames" % [String(anim_name), int(spec.frames)])
+				var native_frames := true
+				for frame in range(a.track_get_key_count(2)):
+					var rect: Rect2 = a.track_get_key_value(2, frame)
+					native_frames = native_frames and rect.size == Vector2(64, 128)
+				check(native_frames, "%s uses original 64x128 frames throughout" % anim_name)
 				check(a.loop_mode == int(spec.loop),
 					"'%s' has expected loop_mode (%d)" % [String(anim_name), int(spec.loop)])
 				check(is_equal_approx(a.step, 1.0 / float(spec.fps)),
@@ -114,17 +119,16 @@ func _run() -> void:
 			&"attack_1_windup": "sakuya_attack_down.png",
 			&"attack_1": "sakuya_attack_down.png",
 			&"attack_2": "sakuya_attack_up.png",
+			&"attack_3": "sakuya_attack_down.png",
+			&"idle_to_run": "sakuya_walk_loop.png",
+			&"run_to_idle": "sakuya_walk_loop.png",
 		}
-		for clip in [
-			&"walk", &"idle_to_run", &"run_to_idle",
-			&"jump_start", &"jump_rise", &"jump_apex", &"jump_fall", &"jump_land",
-			&"attack_1_windup", &"attack_1", &"attack_2", &"attack_3",
-		]:
+		for clip in clip_atlases:
 			anim_player.play(clip)
 			var motion_start := anim_player.get_animation(clip).step if clip == &"idle_to_run" else 0.0
 			anim_player.seek(motion_start, true)
 			var clip_canvas := sprite.texture as CanvasTexture
-			var atlas_name: String = clip_atlases.get(clip, "sakuya_gemini_%s.png" % clip)
+			var atlas_name: String = clip_atlases[clip]
 			check(clip_canvas != null and clip_canvas.diffuse_texture != null
 				and clip_canvas.diffuse_texture.resource_path.ends_with("/" + atlas_name)
 				and clip_canvas.normal_texture == null,
@@ -137,7 +141,7 @@ func _run() -> void:
 		anim_player.seek(idle_anim.length * 0.5, true)
 		check(sprite.texture == ctex and irect0 == sprite.region_rect and ioff0 == sprite.offset,
 			"Idle holds the new standing pose")
-		for clip in [&"idle_to_run", &"run_to_idle", &"jump_land"]:
+		for clip in [&"idle_to_run", &"run_to_idle"]:
 			var transition := anim_player.get_animation(clip)
 			anim_player.play(clip)
 			anim_player.seek(0.0 if clip == &"idle_to_run" else transition.length - transition.step * 0.5, true)
@@ -234,12 +238,13 @@ func _run() -> void:
 				descent_before_fall = player.global_position.y - highest_y
 			if jump_seq.is_empty() or jump_seq[-1] != cur:
 				jump_seq.append(cur)
-			if player.is_on_floor() and cur == &"idle" and jump_seq.has(&"jump_land"):
+			if player.is_on_floor() and cur == &"idle" and jump_seq.has(&"jump_fall"):
 				break
 		_send_key_action(&"jump", KEY_SPACE, false)
-		check(player.is_on_floor() and jump_seq.has(&"jump_start") and jump_seq.has(&"jump_rise") and jump_seq.has(&"jump_apex")
-			and jump_seq.has(&"jump_fall") and jump_seq.has(&"jump_land") and jump_seq[-1] == &"idle",
-			"Holding Space allows a full jump and landing animation cycle (seq=%s)" % [jump_seq])
+		if not jump_seq.is_empty() and jump_seq[0] == &"idle":
+			jump_seq.pop_front()
+		check(player.is_on_floor() and jump_seq == [&"jump_rise", &"jump_fall", &"idle"],
+			"Jump plays flight, freefall, then idle without extra transitions (seq=%s)" % [jump_seq])
 		check(descent_before_fall < 12.0,
 			"Jump switches to the falling pose near the apex (%.1f px of descent)" % descent_before_fall)
 
@@ -338,9 +343,10 @@ func _run() -> void:
 			var motion: Vector2 = player.motion_this_physics_frame()
 			var target := player.global_position + sprite_origin
 			target.y -= motion.y * (1.0 - Engine.get_physics_interpolation_fraction())
-			target.x -= 2.0 * sprite.offset.x
+			target += Vector2(-sprite.offset.x, sprite.offset.y)
 			fast_fall_samples += 1
-			fall_positions_match = fall_positions_match and sprite.global_position.is_equal_approx(target.round())
+			var drawn := sprite.global_position + sprite.offset
+			fall_positions_match = fall_positions_match and drawn.is_equal_approx(target.round())
 		check(fast_fall_samples > 15 and sprite.flip_h and fall_positions_match,
 			"Fast right-facing fall interpolates vertical motion and aligns each current pose")
 		ledge.queue_free()

@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bk2uau5nfmuad"]
 
-[ext_resource type="Script" path="res://ui/start.gd" id="1_start"]
-[ext_resource type="Texture2D" path="res://assets/start-screen.png" id="2_art"]
-[ext_resource type="Theme" path="res://ui/menu_theme.tres" id="3_theme"]
-[ext_resource type="PackedScene" path="res://ui/save_panel.tscn" id="4_save"]
+[ext_resource type="Script" uid="uid://blmq77v6crlld" path="res://ui/start.gd" id="1_start"]
+[ext_resource type="Texture2D" uid="uid://brhcwku3jprog" path="res://assets/start-screen.png" id="2_art"]
+[ext_resource type="Theme" uid="uid://cwg8er8otmw74" path="res://ui/menu_theme.tres" id="3_theme"]
+[ext_resource type="PackedScene" uid="uid://cp5idet86r1o4" path="res://ui/save_panel.tscn" id="4_save"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_confirm_key"]
 bg_color = Color(0.97, 0.98, 1, 1)
@@ -32,7 +32,20 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.56, 0.94, 1, 1)
 
-[node name="Start" type="Control"]
+[sub_resource type="StyleBoxFlat" id="MusicTrack"]
+content_margin_top = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.13, 0.24, 0.35, 1)
+
+[sub_resource type="StyleBoxFlat" id="MusicFill"]
+bg_color = Color(0.35, 0.69, 0.81, 1)
+
+[sub_resource type="StyleBoxFlat" id="MusicFocus"]
+bg_color = Color(0.16, 0.87, 1, 1)
+expand_margin_top = 1.0
+expand_margin_bottom = 1.0
+
+[node name="Start" type="Control" unique_id=792139343]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -42,7 +55,7 @@ grow_vertical = 2
 theme = ExtResource("3_theme")
 script = ExtResource("1_start")
 
-[node name="Frame" type="Control" parent="."]
+[node name="Frame" type="Control" parent="." unique_id=997056232]
 clip_contents = true
 layout_mode = 1
 anchors_preset = 15
@@ -52,7 +65,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Artwork" type="ColorRect" parent="Frame"]
+[node name="Artwork" type="ColorRect" parent="Frame" unique_id=2100346418]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -63,8 +76,9 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.035, 0.055, 0.125, 1)
 
-[node name="Illustration" type="TextureRect" parent="Frame/Artwork"]
+[node name="Illustration" type="TextureRect" parent="Frame/Artwork" unique_id=375565962]
 layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
@@ -72,46 +86,50 @@ texture = ExtResource("2_art")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="Menu" type="Control" parent="Frame/Artwork"]
+[node name="Menu" type="Control" parent="Frame/Artwork" unique_id=1939678310]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 
-[node name="SettingsButton" type="Button" parent="Frame/Artwork/Menu"]
+[node name="SettingsButton" type="Button" parent="Frame/Artwork/Menu" unique_id=1987567191]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 40.0
 offset_top = 38.0
 offset_right = 152.0
 offset_bottom = 76.0
-mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath(".")
 focus_neighbor_right = NodePath("%StartButton")
 focus_neighbor_bottom = NodePath("%StartButton")
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
 text = "设置"
 
-[node name="CreditsButton" type="Button" parent="Frame/Artwork/Menu"]
+[node name="CreditsButton" type="Button" parent="Frame/Artwork/Menu" unique_id=72042704]
 unique_name_in_owner = true
 layout_mode = 1
+anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -152.0
 offset_top = 38.0
 offset_right = -40.0
 offset_bottom = 76.0
-mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath("%QuitButton")
 focus_neighbor_right = NodePath(".")
 focus_neighbor_bottom = NodePath("%QuitButton")
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
 text = "制作人员"
 
-[node name="BottomArea" type="CenterContainer" parent="Frame/Artwork/Menu"]
+[node name="BottomArea" type="CenterContainer" parent="Frame/Artwork/Menu" unique_id=1929723847]
 layout_mode = 1
+anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -119,41 +137,42 @@ offset_top = -87.0
 offset_bottom = -41.0
 mouse_filter = 2
 
-[node name="Actions" type="HBoxContainer" parent="Frame/Artwork/Menu/BottomArea"]
+[node name="Actions" type="HBoxContainer" parent="Frame/Artwork/Menu/BottomArea" unique_id=1273729775]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="StartButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions"]
+[node name="StartButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions" unique_id=715121461]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(164, 46)
 layout_mode = 2
-mouse_default_cursor_shape = 2
-focus_neighbor_top = NodePath("%SettingsButton")
 focus_neighbor_left = NodePath("%SettingsButton")
+focus_neighbor_top = NodePath("%SettingsButton")
 focus_neighbor_right = NodePath("%LoadButton")
+mouse_default_cursor_shape = 2
 text = "开始游戏"
 
-[node name="LoadButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions"]
+[node name="LoadButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions" unique_id=2128659]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(164, 46)
 layout_mode = 2
-mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath("%StartButton")
 focus_neighbor_right = NodePath("%QuitButton")
+mouse_default_cursor_shape = 2
 text = "读取存档"
 
-[node name="QuitButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions"]
+[node name="QuitButton" type="Button" parent="Frame/Artwork/Menu/BottomArea/Actions" unique_id=386710933]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(164, 46)
 layout_mode = 2
-mouse_default_cursor_shape = 2
-focus_neighbor_top = NodePath("%CreditsButton")
 focus_neighbor_left = NodePath("%LoadButton")
+focus_neighbor_top = NodePath("%CreditsButton")
 focus_neighbor_right = NodePath("%CreditsButton")
+mouse_default_cursor_shape = 2
 text = "退出游戏"
 
-[node name="ConfirmHint" type="HBoxContainer" parent="Frame/Artwork/Menu"]
+[node name="ConfirmHint" type="HBoxContainer" parent="Frame/Artwork/Menu" unique_id=722035017]
 layout_mode = 1
+anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
@@ -166,23 +185,23 @@ mouse_filter = 2
 theme_override_constants/separation = 5
 alignment = 2
 
-[node name="Confirm" type="Label" parent="Frame/Artwork/Menu/ConfirmHint"]
+[node name="Confirm" type="Label" parent="Frame/Artwork/Menu/ConfirmHint" unique_id=151856492]
 layout_mode = 2
-mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0.03, 0.06, 0.12, 1)
 theme_override_constants/outline_size = 2
 text = "确认"
 vertical_alignment = 1
 
-[node name="Keycap" type="Panel" parent="Frame/Artwork/Menu/ConfirmHint"]
+[node name="Keycap" type="Panel" parent="Frame/Artwork/Menu/ConfirmHint" unique_id=1131163128]
 custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_confirm_key")
 
-[node name="Key" type="Label" parent="Frame/Artwork/Menu/ConfirmHint/Keycap"]
+[node name="Key" type="Label" parent="Frame/Artwork/Menu/ConfirmHint/Keycap" unique_id=824575461]
 layout_mode = 1
+anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -193,17 +212,17 @@ offset_right = 9.5
 offset_bottom = 7.5
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.03, 0.06, 0.12, 1)
 theme_override_font_sizes/font_size = 10
 text = "J"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="EmptyPage" type="CenterContainer" parent="Frame/Artwork"]
+[node name="EmptyPage" type="CenterContainer" parent="Frame/Artwork" unique_id=1333086644]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
+anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -211,14 +230,14 @@ offset_top = -87.0
 offset_bottom = -41.0
 mouse_filter = 2
 
-[node name="BackButton" type="Button" parent="Frame/Artwork/EmptyPage"]
+[node name="BackButton" type="Button" parent="Frame/Artwork/EmptyPage" unique_id=1089857781]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(234, 46)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 text = "返回"
 
-[node name="SettingsPage" type="PanelContainer" parent="Frame/Artwork"]
+[node name="SettingsPage" type="PanelContainer" parent="Frame/Artwork" unique_id=97157457]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -228,78 +247,125 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -170.0
-offset_top = -197.0
+offset_top = -243.0
 offset_right = 170.0
 offset_bottom = -41.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_settings")
 
-[node name="Content" type="VBoxContainer" parent="Frame/Artwork/SettingsPage"]
+[node name="Content" type="VBoxContainer" parent="Frame/Artwork/SettingsPage" unique_id=1016936420]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="SkinLabel" type="Label" parent="Frame/Artwork/SettingsPage/Content"]
+[node name="SkinLabel" type="Label" parent="Frame/Artwork/SettingsPage/Content" unique_id=417384664]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "咲夜皮肤"
 horizontal_alignment = 1
 
-[node name="SkinChoices" type="HBoxContainer" parent="Frame/Artwork/SettingsPage/Content"]
+[node name="SkinChoices" type="HBoxContainer" parent="Frame/Artwork/SettingsPage/Content" unique_id=1186740705]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="ModernSkinButton" type="Button" parent="Frame/Artwork/SettingsPage/Content/SkinChoices"]
+[node name="ModernSkinButton" type="Button" parent="Frame/Artwork/SettingsPage/Content/SkinChoices" unique_id=166256013]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath(".")
 focus_neighbor_top = NodePath(".")
 focus_neighbor_right = NodePath("%ClassicSkinButton")
-focus_neighbor_bottom = NodePath("%SettingsBackButton")
+focus_neighbor_bottom = NodePath("%MusicVolume")
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
 theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
 theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
 toggle_mode = true
 text = "新版"
 
-[node name="ClassicSkinButton" type="Button" parent="Frame/Artwork/SettingsPage/Content/SkinChoices"]
+[node name="ClassicSkinButton" type="Button" parent="Frame/Artwork/SettingsPage/Content/SkinChoices" unique_id=319581099]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath("%ModernSkinButton")
 focus_neighbor_top = NodePath(".")
 focus_neighbor_right = NodePath(".")
-focus_neighbor_bottom = NodePath("%SettingsBackButton")
+focus_neighbor_bottom = NodePath("%MusicVolume")
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
 theme_override_styles/pressed = SubResource("StyleBoxFlat_skin_selected")
 theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_skin_selected")
 toggle_mode = true
 text = "经典版"
 
-[node name="SettingsStatus" type="Label" parent="Frame/Artwork/SettingsPage/Content"]
+[node name="Music" type="HBoxContainer" parent="Frame/Artwork/SettingsPage/Content" unique_id=450968847]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MusicLabel" type="Label" parent="Frame/Artwork/SettingsPage/Content/Music" unique_id=666376354]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "背景音乐"
+
+[node name="MusicVolume" type="HSlider" parent="Frame/Artwork/SettingsPage/Content/Music" unique_id=65827030]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_neighbor_bottom = NodePath("%SettingsBackButton")
+theme_override_styles/slider = SubResource("MusicTrack")
+theme_override_styles/grabber_area = SubResource("MusicFill")
+theme_override_styles/grabber_area_highlight = SubResource("MusicFocus")
+step = 5.0
+
+[node name="Focus" type="Panel" parent="Frame/Artwork/SettingsPage/Content/Music/MusicVolume" unique_id=939183846]
+visible = false
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -6.0
+offset_top = -8.0
+offset_right = 6.0
+offset_bottom = 8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_skin_selected")
+
+[node name="MusicValue" type="Label" parent="Frame/Artwork/SettingsPage/Content/Music" unique_id=1542999902]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "70%"
+horizontal_alignment = 2
+
+[node name="SettingsStatus" type="Label" parent="Frame/Artwork/SettingsPage/Content" unique_id=592213335]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-text = "无法保存皮肤设置"
+text = "无法保存设置"
 horizontal_alignment = 1
 
-[node name="SettingsBackButton" type="Button" parent="Frame/Artwork/SettingsPage/Content"]
+[node name="SettingsBackButton" type="Button" parent="Frame/Artwork/SettingsPage/Content" unique_id=956347791]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-mouse_default_cursor_shape = 2
 focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath("%MusicVolume")
 focus_neighbor_right = NodePath(".")
 focus_neighbor_bottom = NodePath(".")
+mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
 text = "返回"
 
-[node name="Fade" type="ColorRect" parent="."]
+[node name="Fade" type="ColorRect" parent="." unique_id=308126518]
 unique_name_in_owner = true
 visible = false
 z_index = 1
@@ -311,7 +377,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0)
 
-[node name="SavePanel" parent="." instance=ExtResource("4_save")]
+[node name="SavePanel" parent="." unique_id=553059004 instance=ExtResource("4_save")]
 
 [connection signal="pressed" from="Frame/Artwork/Menu/SettingsButton" to="." method="_open_settings"]
 [connection signal="pressed" from="Frame/Artwork/Menu/CreditsButton" to="." method="_open_credits"]
@@ -319,6 +385,8 @@ color = Color(0, 0, 0, 0)
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/LoadButton" to="." method="_open_save_panel"]
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/QuitButton" to="." method="_quit_game"]
 [connection signal="pressed" from="Frame/Artwork/EmptyPage/BackButton" to="." method="_close_page"]
-[connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ModernSkinButton" to="." method="_select_skin" binds=[false]]
-[connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ClassicSkinButton" to="." method="_select_skin" binds=[true]]
+[connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ModernSkinButton" to="." method="_select_skin" binds= [false]]
+[connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SkinChoices/ClassicSkinButton" to="." method="_select_skin" binds= [true]]
+[connection signal="focus_entered" from="Frame/Artwork/SettingsPage/Content/Music/MusicVolume" to="Frame/Artwork/SettingsPage/Content/Music/MusicVolume/Focus" method="show"]
+[connection signal="focus_exited" from="Frame/Artwork/SettingsPage/Content/Music/MusicVolume" to="Frame/Artwork/SettingsPage/Content/Music/MusicVolume/Focus" method="hide"]
 [connection signal="pressed" from="Frame/Artwork/SettingsPage/Content/SettingsBackButton" to="." method="_close_page"]

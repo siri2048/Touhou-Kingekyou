@@ -1,7 +1,7 @@
-[gd_scene format=4]
+[gd_scene format=4 uid="uid://bigfjudh35kux"]
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
-[ext_resource type="PackedScene" path="res://enemies/enemy_melee.tscn" id="3_melee"]
+[ext_resource type="PackedScene" uid="uid://4vn1nni7ocbp" path="res://enemies/enemy_melee.tscn" id="3_melee"]
 [ext_resource type="TileSet" path="res://level/Level3/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
@@ -32,13 +32,13 @@ distance = -320.0
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ceiling"]
 size = Vector2(640, 32)
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_level_exit"]
-size = Vector2(56, 36)
-
 [sub_resource type="CanvasTexture" id="CanvasTexture_main_props"]
 diffuse_texture = ExtResource("12_dungeon_diff")
 normal_texture = ExtResource("13_dungeon_norm")
 texture_filter = 1
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_level_exit"]
+size = Vector2(56, 36)
 
 [node name="World" type="Node2D" unique_id=329961337 node_paths=PackedStringArray("level_exit")]
 script = ExtResource("7_world")
@@ -255,13 +255,13 @@ offset = Vector2(-31, -87)
 region_enabled = true
 region_rect = Rect2(257, 372, 62, 87)
 
-[node name="LevelExit" type="Area2D" parent="Props/WoodenDoorBottom"]
+[node name="LevelExit" type="Area2D" parent="Props/WoodenDoorBottom" unique_id=690955260]
 position = Vector2(0, -24)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WoodenDoorBottom/LevelExit"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Props/WoodenDoorBottom/LevelExit" unique_id=2024414505]
 shape = SubResource("RectangleShape2D_level_exit")
 
 [node name="LargeCrateBottom" type="Sprite2D" parent="Props" unique_id=808616900]
