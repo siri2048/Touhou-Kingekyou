@@ -58,6 +58,8 @@ var _wisp_hitbox_offset := Vector2(-1.0, 10.0)
 var _wisp_hitbox_rotation := 0.0
 var _wisp_hitbox_scale := Vector2.ONE
 var _wisp_hitbox_shape: Shape2D
+var _fire_audio: AudioStreamPlayer2D
+var _fire_base_pitch: float = 1.0
 
 
 ## 读取 ruin_hazard.tscn 中可视编辑节点 Contact/WispHitbox 的形状与相对 Sprite 焰心偏移，
@@ -235,6 +237,7 @@ func _ready() -> void:
 				self, Color(0.28, 0.82, 1.0, 1.0), 1.8, 1.5, 32.0, $Body.position
 			)
 			_setup_bubble_overlay()
+		_setup_fire_audio()
 	if kind != Kind.SPIDER:
 		remove_from_group(&"enemies")
 	if kind == Kind.WISP or kind == Kind.BUBBLE:
@@ -261,6 +264,12 @@ func _physics_process(delta: float) -> void:
 		return
 	var rate := _time_rate()
 	var elapsed := delta * rate
+	if is_instance_valid(_fire_audio):
+		if elapsed <= 0.000001:
+			_fire_audio.stream_paused = true
+		else:
+			_fire_audio.stream_paused = false
+			_fire_audio.pitch_scale = clampf(_fire_base_pitch * rate, 0.35, 2.0)
 	_age += elapsed
 	if kind == Kind.WISP and _age >= wisp_lifetime:
 		queue_free()
@@ -472,7 +481,20 @@ func on_stomped() -> float:
 
 func die() -> void:
 	_contact.deactivate()
+	if is_instance_valid(_fire_audio):
+		_fire_audio.stop()
 	super.die()
+
+
+func _setup_fire_audio() -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx == null:
+		return
+	var vol_offset := 0.0 if kind == Kind.WISP else -1.0
+	var max_dist := 260.0 if kind == Kind.WISP else 300.0
+	_fire_audio = sfx.attach_ambient_loop_2d(self, &"fire_burning", $Body.position, vol_offset, max_dist, 1.8)
+	if is_instance_valid(_fire_audio):
+		_fire_base_pitch = _fire_audio.pitch_scale
 
 
 func _on_contact_hit(_data: AttackData, _victim: Node2D, _point: Vector2) -> void:

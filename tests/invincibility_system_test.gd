@@ -175,6 +175,79 @@ func _run() -> void:
 	await process_frame
 	check(not monitor.visible, "numpad 7 hides invincibility monitor")
 
+	# 4. 金光攻击穿透 dash_dodge 闪避无敌帧（但仍受其他无敌来源保护，且仍可弹反）。
+	hurtbox.clear_invincibility()
+	var gold_data := AttackData.new()
+	gold_data.is_parryable = true
+	gold_data.ignores_dodge_invincibility = true
+
+	hurtbox.grant_invincibility(Invincibility.SOURCE_DASH_DODGE, 0.3, Invincibility.RefreshMode.REPLACE)
+	check(not hurtbox.invincibility.is_active_excluding([Invincibility.SOURCE_DASH_DODGE]),
+		"is_active_excluding ignores dash_dodge when it is the only active source")
+	check(not hurtbox.is_invincible_to(gold_data),
+		"hurtbox is NOT invincible to gold-flash attack while only dash_dodge is active")
+	check(hurtbox.is_invincible_to(AttackData.new()),
+		"hurtbox remains invincible to normal attack while dash_dodge is active")
+
+	player.lives_left = 4
+	player.hurtbox.is_parrying = false
+	var gold_hit_landed := hurtbox.receive_hit(gold_data, world, hurtbox.global_position)
+	check(gold_hit_landed and player.lives_left == 3
+		and hurtbox.has_invincibility(Invincibility.SOURCE_DAMAGE_PROTECTION),
+		"gold-flash attack damages player through dash_dodge and grants damage_protection")
+	check(hurtbox.invincibility.is_active_excluding([Invincibility.SOURCE_DASH_DODGE])
+		and hurtbox.is_invincible_to(gold_data),
+		"gold-flash attack is still blocked when damage_protection is active")
+
+	hurtbox.clear_invincibility()
+	hurtbox.grant_invincibility(Invincibility.SOURCE_MANUAL, INF)
+	check(hurtbox.is_invincible_to(gold_data), "gold-flash attack is still blocked by manual invincibility")
+
+	hurtbox.clear_invincibility()
+	hurtbox.grant_invincibility(Invincibility.SOURCE_DEATH, INF)
+	check(hurtbox.is_invincible_to(gold_data), "gold-flash attack is still blocked by death invincibility")
+
+	hurtbox.clear_invincibility()
+	hurtbox.grant_invincibility(Invincibility.SOURCE_DASH_DODGE, 0.3, Invincibility.RefreshMode.REPLACE)
+	player.lives_left = 4
+	player.hurtbox.is_parrying = true
+	var parried_count := [0]
+	var on_parry := func(_d: AttackData, _a: Node2D, _p: Vector2) -> void: parried_count[0] += 1
+	hurtbox.parried.connect(on_parry)
+	var parry_hit_landed := hurtbox.receive_hit(gold_data, world, hurtbox.global_position)
+	hurtbox.parried.disconnect(on_parry)
+	player.hurtbox.is_parrying = false
+	check(not parry_hit_landed and parried_count[0] == 1 and player.lives_left == 4,
+		"player can still parry gold-flash attack while dash_dodge is active")
+
+	# 实际验证古剑与琪斯美 Boss 招式生成的 AttackData 标志位。
+	var sword := (load("res://enemies/ruin_sword.tscn") as PackedScene).instantiate()
+	world.add_child(sword)
+	sword.set_physics_process(false)
+	sword._begin_dash()
+	check(sword._strike.attack_data != null and sword._strike.attack_data.ignores_dodge_invincibility,
+		"RuinSword dash thrust sets ignores_dodge_invincibility = true")
+	sword.queue_free()
+
+	var boss := (load("res://enemies/kisume_boss.tscn") as PackedScene).instantiate()
+	world.add_child(boss)
+	boss.set_physics_process(false)
+	boss._arena_rect = Rect2(Vector2(-320, -240), Vector2(640, 240))
+	boss._zigzag_waypoints = PackedVector2Array([Vector2(0, -100), Vector2(100, 0)])
+	boss._zigzag_seg_index = 0
+	boss._zigzag_seg_dist = 0.0
+	boss._begin_zigzag_dash_move()
+	check(boss._contact_hitbox.attack_data != null and boss._contact_hitbox.attack_data.ignores_dodge_invincibility,
+		"Kisume ZIGZAG_DASH sets ignores_dodge_invincibility = true")
+	boss._begin_swoop_dash()
+	check(boss._contact_hitbox.attack_data != null and boss._contact_hitbox.attack_data.ignores_dodge_invincibility,
+		"Kisume SWOOP_DASH sets ignores_dodge_invincibility = true")
+	boss._begin_slam_fall()
+	check(boss._contact_hitbox.attack_data != null and not boss._contact_hitbox.attack_data.ignores_dodge_invincibility,
+		"Kisume red-flash SLAM_FALL keeps ignores_dodge_invincibility = false")
+	boss.queue_free()
+	await process_frame
+
 	# 兼容旧接口：hurtbox.is_invincible = false 清空全部来源，死亡授予 death 持久来源。
 	hurtbox.is_invincible = false
 	check(not hurtbox.is_invincible and hurtbox.get_active_invincibility_sources().is_empty(),

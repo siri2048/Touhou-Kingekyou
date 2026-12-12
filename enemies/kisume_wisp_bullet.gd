@@ -39,6 +39,8 @@ var _hitbox_rotation := 0.0
 var _hitbox_scale := Vector2.ONE
 var _hitbox_shape: Shape2D
 var _target_sprite_scale := Vector2(1.05, 1.05)
+var _fire_audio: AudioStreamPlayer2D
+var _fire_base_pitch: float = 1.0
 
 
 func _ready() -> void:
@@ -55,6 +57,16 @@ func _ready() -> void:
 	_target_sprite_scale = cfg["sprite_scale"]
 	_setup_visuals()
 	_setup_hitbox()
+	_setup_fire_audio()
+
+
+func _setup_fire_audio() -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx == null:
+		return
+	_fire_audio = sfx.attach_ambient_loop_2d(self, &"fire_burning", _hitbox_offset, -10.0, 260.0, 1.8)
+	if is_instance_valid(_fire_audio):
+		_fire_base_pitch = _fire_audio.pitch_scale
 
 
 func _setup_visuals() -> void:
@@ -142,6 +154,12 @@ func has_active_collision() -> bool:
 func _physics_process(delta: float) -> void:
 	var rate := _time_rate()
 	var elapsed := delta * rate
+	if is_instance_valid(_fire_audio):
+		if elapsed <= 0.000001:
+			_fire_audio.stream_paused = true
+		else:
+			_fire_audio.stream_paused = false
+			_fire_audio.pitch_scale = clampf(_fire_base_pitch * rate, 0.35, 2.0)
 	if elapsed <= 0.000001:
 		return
 	_age += elapsed

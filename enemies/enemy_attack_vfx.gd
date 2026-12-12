@@ -38,7 +38,7 @@ func advance(phase: int, remaining: float, facing: float) -> void:
 		_charge.scale = Vector2.ONE * lerpf(0.35, 1.2, progress)
 		_charge.rotation = -0.25 + progress * 0.5
 		_charge_material.set_shader_parameter("energy", 0.8 + progress * 2.4)
-	if phase == 2 and _previous_phase != 2:
+	if phase == 2 and _previous_phase != 2 and enemy.get("custom_attack_trail") != true:
 		var cut := TRAIL.new()
 		cut.wielder = enemy
 		cut.attack_direction = direction
@@ -46,6 +46,7 @@ func advance(phase: int, remaining: float, facing: float) -> void:
 		cut.half_width = shape.size.y * 0.5
 		cut.duration = maxf(0.04, remaining)
 		cut.tint = color
+		cut.disable_bloom = enemy.get("disable_trail_bloom") == true
 		get_tree().current_scene.add_child(cut)
 		cut.global_position = enemy.global_position + center
 	_previous_phase = phase

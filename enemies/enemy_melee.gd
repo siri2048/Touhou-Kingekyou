@@ -124,6 +124,9 @@ func _update_attack(delta: float) -> void:
 			phase = AttackPhase.SWING
 			_phase_time = swing_time
 			weapon.activate()
+			var sfx := get_node_or_null("/root/Sfx")
+			if sfx != null:
+				sfx.play(&"enemy_slash")
 		AttackPhase.SWING:
 			weapon.deactivate()
 			phase = AttackPhase.RECOVER

@@ -30,14 +30,19 @@ var hit_flash: float = 0.0
 var swing: TerraBladeSwing
 var direction: float = 1.0
 var sweep_reduction: float = 0.0
+var sweep_tick_limit: int = 0
 var symmetric_sweep: bool = false
 var slash_scale: float = DEFAULT_SLASH_SCALE
 var source_tick: int = TerraBladeSwing.FIRST_ACTIVE_TICK
 var main_vector := Vector2.ZERO
 var center_offset := Vector2.ZERO
 var follow_actor: Node2D
+var follow_offset := Vector2(0.0, -28.0)
 var fade_duration: float = 0.2
 var sweep_particle_count: int = 112
+var custom_palette: Texture2D
+var show_sword_sprite: bool = true
+var disable_bloom: bool = false
 var released: bool = false
 var trail_opacity: float = 1.0
 var emitted_particle_count: int = 0
@@ -58,10 +63,11 @@ var _light: PointLight2D
 
 func _ready() -> void:
 	add_to_group("slash_effects")
+	var active_palette := custom_palette if custom_palette != null else PALETTE
 	material = ShaderMaterial.new()
 	(material as ShaderMaterial).shader = SLASH_SHADER
 	(material as ShaderMaterial).set_shader_parameter("blade_shape", SHAPE)
-	(material as ShaderMaterial).set_shader_parameter("color_palette", PALETTE)
+	(material as ShaderMaterial).set_shader_parameter("color_palette", active_palette)
 	distortion = AttackDistortion.new()
 	distortion.z_index = -1
 	add_child(distortion)
@@ -76,9 +82,18 @@ func _ready() -> void:
 	particle_material.damping_min *= size_ratio
 	particle_material.damping_max *= size_ratio
 	_particles.process_material = particle_material
+	if custom_palette != null and _particles.material is ShaderMaterial:
+		var p_canvas_mat := (_particles.material as ShaderMaterial).duplicate() as ShaderMaterial
+		p_canvas_mat.set_shader_parameter("color_palette", custom_palette)
+		_particles.material = p_canvas_mat
 	_particles.visibility_rect = Rect2(_particles.visibility_rect.position * size_ratio,
 		_particles.visibility_rect.size * size_ratio)
 	add_child(_particles)
+	if disable_bloom:
+		var bloom := BloomControl.new()
+		bloom.name = "BloomControl"
+		bloom.bloom_enabled = false
+		add_child(bloom)
 	_light = AttackLightHelper.create(self, light_color, 0.0, 1.35 * size_ratio, 34.0)
 	sword_sprite = Sprite2D.new()
 	sword_sprite.name = "Sword"
@@ -125,7 +140,7 @@ func _physics_process(delta: float) -> void:
 
 func _follow_owner() -> void:
 	if is_instance_valid(follow_actor):
-		global_position = follow_actor.global_position + Vector2(0.0, -28.0)
+		global_position = follow_actor.global_position + follow_offset
 
 
 func advance_active(delta: float) -> void:
@@ -187,8 +202,9 @@ func is_active_pose() -> bool:
 
 func _apply_pose() -> void:
 	# 跳过准备动作，从原版首个有效挥砍姿态开始渲染。
+	var ticks := mini(sweep_tick_limit, PLAYBACK_TICKS) if sweep_tick_limit > 0 else PLAYBACK_TICKS
 	source_tick = mini(TerraBladeSwing.TICK_COUNT - 1, TerraBladeSwing.FIRST_ACTIVE_TICK
-		+ floori(phase * PLAYBACK_TICKS + 0.00001))
+		+ floori(phase * ticks + 0.00001))
 	main_vector = raw_vector_at(source_tick) * Vector2(1.0, direction)
 	center_offset = _center_at(source_tick)
 	_update_light()
@@ -201,7 +217,7 @@ func _update_sword_pose() -> void:
 	if sword_sprite == null:
 		return
 	var blade_alpha := _blade_opacity()
-	var show_blade := not _hide_sword and cross_lane == 0.0 and blade_alpha > 0.001 and main_vector.length_squared() > 0.0001
+	var show_blade := show_sword_sprite and not _hide_sword and cross_lane == 0.0 and blade_alpha > 0.001 and main_vector.length_squared() > 0.0001
 	sword_sprite.visible = show_blade
 	if not show_blade:
 		return

@@ -290,6 +290,9 @@ func _enter_flash() -> void:
 		flash.decay_power = flash_decay_power
 		flash.global_position = _blade_tip_position()
 		parent.add_child(flash)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play(&"combat_warning")
 
 
 func _begin_dash() -> void:
@@ -297,6 +300,7 @@ func _begin_dash() -> void:
 	_left = 1.6
 	_facing_angle = _dash_dir.angle()
 	_afterimage_clock = 0.0
+	hurtbox.is_invincible = false
 	_strike.owner_actor = self
 	_strike.set_melee_body($Body)
 	_strike.collision_mask = 32
@@ -309,10 +313,14 @@ func _begin_dash() -> void:
 	var data := AttackData.new()
 	data.is_clashable = false
 	data.is_parryable = true
+	data.ignores_dodge_invincibility = true
 	_strike.activate(data)
 	_update_art()
 	_spawn_trail()
 	_spawn_afterimage()
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play(&"ancient_sword_thrust")
 
 
 func _tick_dash(delta: float) -> void:
@@ -336,6 +344,7 @@ func _tick_dash(delta: float) -> void:
 	if reached_left or reached_right or reached_top or reached_bottom or _left <= 0.0:
 		global_position = _clamp_center_in_screen(center, _facing_angle) - hurtbox.position
 		_update_art()
+		hurtbox.is_invincible = true
 		_strike.deactivate()
 		_release_trail()
 		attack_index += 1
@@ -351,9 +360,18 @@ func _tick_dash(delta: float) -> void:
 		phase = Phase.ALIGN
 
 
+func take_damage(_attack_data: AttackData, attacker: Node2D) -> void:
+	if state == State.DEAD or phase != Phase.DASH:
+		return
+	if attacker == null or (attacker != target_player and not attacker.is_in_group(&"player")):
+		return
+	on_parried(attacker)
+
+
 func on_parried(parrier: Node2D) -> void:
 	if phase != Phase.DASH:
 		return
+	hurtbox.is_invincible = true
 	_strike.deactivate()
 	_release_trail()
 	parries += 1

@@ -1,9 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://do6xc07alginx"]
 
-[ext_resource type="Script" path="res://enemies/kedama.gd" id="1"]
-[ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
-[ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
-[ext_resource type="Script" path="res://common/bloom_control.gd" id="4_bloom"]
+[ext_resource type="Script" uid="uid://delxljv7ig3t0" path="res://enemies/kedama.gd" id="1"]
+[ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="2"]
+[ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="3"]
+[ext_resource type="Script" uid="uid://cdnpkv14p4dnp" path="res://common/bloom_control.gd" id="4_bloom"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(24, 20)
@@ -11,31 +11,30 @@ size = Vector2(24, 20)
 [sub_resource type="RectangleShape2D" id="Shape_hurt"]
 size = Vector2(28, 26)
 
-[node name="Kedama" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
+[node name="Kedama" type="CharacterBody2D" unique_id=722193309 node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
 collision_layer = 4
-collision_mask = 1
 script = ExtResource("1")
 hurtbox = NodePath("Hurtbox")
 hit_flash_sprite = NodePath("Sprite")
 
-[node name="Body" type="CollisionShape2D" parent="."]
+[node name="Body" type="CollisionShape2D" parent="." unique_id=1848348624]
 position = Vector2(0, -10)
 shape = SubResource("Shape_body")
 
-[node name="Sprite" type="Sprite2D" parent="."]
+[node name="Sprite" type="Sprite2D" parent="." unique_id=530746777]
 texture_filter = 1
 position = Vector2(0, -10)
 scale = Vector2(2, 2)
 region_enabled = true
 
-[node name="Flame" type="Sprite2D" parent="."]
+[node name="Flame" type="Sprite2D" parent="." unique_id=2029922821]
 visible = false
 texture_filter = 1
 position = Vector2(0, -26)
 scale = Vector2(2, 2)
 region_enabled = true
 
-[node name="Hurtbox" type="Area2D" parent="."]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=214670614]
 position = Vector2(0, -13)
 collision_layer = 64
 collision_mask = 8
@@ -43,20 +42,20 @@ monitoring = false
 script = ExtResource("2")
 check_exposed_edges = true
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=115460788]
 shape = SubResource("Shape_hurt")
 
-[node name="Contact" type="Area2D" parent="."]
+[node name="Contact" type="Area2D" parent="." unique_id=216000813]
 position = Vector2(0, -10)
 collision_layer = 16
 collision_mask = 32
 monitoring = false
 script = ExtResource("3")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact" unique_id=615613449]
 shape = SubResource("Shape_body")
 
-[node name="BloomControl" type="Node" parent="."]
+[node name="BloomControl" type="Node" parent="." unique_id=383221724]
 script = ExtResource("4_bloom")
 bloom_enabled = false
 bloom_strength = 0.0

@@ -23,16 +23,19 @@ func _run() -> void:
 	_setup_arena()
 	await _check_action1_slam_miss_and_debris_parry()
 	await _check_debris_parry_reflect_to_boss()
+	await _check_debris_parry_short_immunity()
 	await _check_debris_dynamic_dr_and_3s_cap()
 	await _check_slam_no_teleport_and_vfx()
 	await _check_action1_slam_hit_unparryable()
 	await _check_action2_roll_and_parry()
 	await _check_phase2_lock_and_faster_slam()
+	await _check_phase2_heart_pickups()
 	await _check_action3_ricochet_and_parry()
 	await _check_phase2_zigzag_dash()
 	await _check_phase2_spiral_wisp()
 	await _check_phase2_swoop_combo()
 	await _check_weighted_table_and_interleaving()
+	await _check_barrel_sfx()
 	print("KISUME BOSS TEST: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -742,8 +745,17 @@ func _check_action2_roll_and_parry() -> void:
 		"rolling ground particles pause emitting while airborne in ROLL_WALL_BOUNCE")
 	check(spawned_minions.size() == 1, "wall bounce spawns 1 random minion")
 	if spawned_minions.size() == 1:
-		check(spawned_minions[0].global_position.x < 0.0,
+		var m := spawned_minions[0] as Node2D
+		var cam_top := boss._camera_top_y()
+		var expected_sky_limit := minf(cam_top, boss._arena_rect.position.y)
+		check(m.global_position.x < 0.0,
 			"bouncing off right wall spawns minion on the opposite (left) side")
+		check(m.global_position.y < expected_sky_limit,
+			"wall bounce minion spawns above camera top and arena ceiling (y=%.1f < %.1f)" % [m.global_position.y, expected_sky_limit])
+		check(m is CharacterBody2D and (m.collision_mask & 1) == 0,
+			"sky-dropped minion initially disables terrain collision to pass through ceiling")
+		check("kind" in m and (int(m.kind) == 0 or int(m.kind) == 1),
+			"Phase 1 roll bounce spawns sword skeleton (0) or shield skeleton (1)")
 
 	# 等待落地触发微小二次弹起，再落地继续滚动
 	await _wait_until(func(): return boss.boss_state == KisumeScript.BossState.ROLL_WALL_BOUNCE and boss._roll_bounce_stage == 1, 2.0)
@@ -828,6 +840,84 @@ func _check_phase2_lock_and_faster_slam() -> void:
 	_cleanup_kisume(boss)
 
 
+func _check_phase2_heart_pickups() -> void:
+	for old_h in get_nodes_in_group(&"heart_pickups"):
+		if is_instance_valid(old_h):
+			old_h.queue_free()
+	await process_frame
+
+	var boss := _spawn_kisume(Vector2(0.0, 0.0))
+	player.global_position = Vector2(-180.0, 0.0)
+	player.life_count = 50
+	player.lives_left = 50
+	player.hurtbox.clear_invincibility()
+
+	boss._enter_phase_two()
+	await _frames(2)
+	var hearts := get_nodes_in_group(&"heart_pickups")
+	check(hearts.size() == 2, "Phase 2 transition pops out 2 heart pickups (count=%d)" % hearts.size())
+	if hearts.size() != 2:
+		_cleanup_kisume(boss)
+		return
+	var h1 := hearts[0] as CharacterBody2D
+	var h2 := hearts[1] as CharacterBody2D
+	var h1_sprite := h1.get_node_or_null(^"Sprite") as Sprite2D
+	check(h1_sprite != null and h1_sprite.hframes == 6 and h1_sprite.texture != null
+		and h1_sprite.texture.resource_path.ends_with("heart_object.png"),
+		"heart pickup uses 6-frame horizontal heart_object.png spritesheet")
+
+	# 等待红心落到地面并超过 pickup_delay
+	await _wait_until(func(): return is_instance_valid(h1) and h1.is_on_floor() and h1._age >= h1.pickup_delay, 2.0)
+
+	# 满血触碰不吸收红心
+	player.global_position = h1.global_position
+	await _frames(4)
+	check(is_instance_valid(h1) and player.lives_left == player.life_count,
+		"touching heart pickup at full HP does NOT absorb the heart")
+
+	# 未满血触碰回复 1 血量，吸收红心，播放 heart_pickup 音效，并在碰撞箱区域生成竖向细长亮红光粒子
+	var sfx := root.get_node_or_null("Sfx")
+	var heart_sfx_events: Array[StringName] = []
+	var sfx_listener := func(id: StringName, _pitch: float, _vol: float) -> void:
+		if id == &"heart_pickup":
+			heart_sfx_events.append(id)
+	if sfx != null:
+		sfx.reset_cooldowns()
+		sfx.sfx_played.connect(sfx_listener)
+	player.lives_left = player.life_count - 2
+	await _frames(4)
+	if sfx != null:
+		sfx.sfx_played.disconnect(sfx_listener)
+	check(not is_instance_valid(h1) and player.lives_left == player.life_count - 1,
+		"touching heart pickup below full HP heals 1 life and consumes the heart (lives=%d/%d)" % [player.lives_left, player.life_count])
+	check(heart_sfx_events.size() == 1, "picking up heart plays heart_pickup SFX once")
+
+	var heal_fx := get_nodes_in_group(&"heart_heal_particles")
+	check(not heal_fx.is_empty(), "picking up heart spawns red glow heal particles")
+	if not heal_fx.is_empty():
+		var p := heal_fx[heal_fx.size() - 1] as CPUParticles2D
+		check(p != null
+			and p.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
+			and p.texture != null and p.texture.get_width() < p.texture.get_height()
+			and p.texture.get_height() == 64
+			and p.gravity == Vector2.ZERO
+			and is_zero_approx(p.initial_velocity_max)
+			and p.emission_shape == CPUParticles2D.EMISSION_SHAPE_RECTANGLE,
+			"heal particles are non-pixel (LINEAR), slender vertical (24x64), zero-gravity, stationary, and emitted across player box")
+
+	# 拾取第 2 颗红心回复至满血
+	await _wait_until(func(): return is_instance_valid(h2) and h2.is_on_floor() and h2._age >= h2.pickup_delay, 2.0)
+	player.global_position = h2.global_position
+	await _frames(4)
+	check(not is_instance_valid(h2) and player.lives_left == player.life_count,
+		"picking up second heart heals back to full HP (lives=%d/%d)" % [player.lives_left, player.life_count])
+
+	for fx in get_nodes_in_group(&"heart_heal_particles"):
+		if is_instance_valid(fx):
+			fx.queue_free()
+	_cleanup_kisume(boss)
+
+
 func _check_action3_ricochet_and_parry() -> void:
 	var boss := _spawn_kisume(Vector2(0.0, 0.0))
 	boss.boss_phase = 2
@@ -843,12 +933,19 @@ func _check_action3_ricochet_and_parry() -> void:
 	check(boss.get_node_or_null(^"WhiteGlow") == null
 		and boss._outline.visible and boss._outline_material.get_shader_parameter(&"outline_color") == boss.red_outline_color,
 		"action 3 windup keeps persistent red outline without white glow")
-	check(spawned.size() == 2, "action 3 spawns random minions on BOTH sides simultaneously")
+	var wave_ok := false
 	if spawned.size() == 2:
 		var xs := [spawned[0].global_position.x, spawned[1].global_position.x]
 		xs.sort()
-		check(xs[0] < 0.0 and xs[1] > 0.0,
-			"action 3 minions appear on left and right sides (%s)" % [xs])
+		wave_ok = xs[0] < 0.0 and xs[1] > 0.0 \
+			and spawned[0].global_position.y < boss._arena_rect.position.y \
+			and spawned[1].global_position.y < boss._arena_rect.position.y \
+			and "kind" in spawned[0] and int(spawned[0].kind) == 0 \
+			and "kind" in spawned[1] and int(spawned[1].kind) == 0
+	elif spawned.size() == 1:
+		wave_ok = spawned[0].global_position.y < boss._arena_rect.position.y \
+			and "_anchor" in spawned[0] and "phase" in spawned[0]
+	check(wave_ok, "action 3 spawns either 2 sword skeletons from both sides above ceiling OR 1 ancient sword from above (count=%d)" % spawned.size())
 
 	await _wait_until(func(): return boss.boss_state == KisumeScript.BossState.RICOCHET_ACTIVE, 1.0)
 	check(boss.boss_state == KisumeScript.BossState.RICOCHET_ACTIVE,
@@ -1431,20 +1528,94 @@ func _check_phase2_swoop_combo() -> void:
 
 func _check_weighted_table_and_interleaving() -> void:
 	var boss := _spawn_kisume(Vector2(0.0, 0.0))
-	# 检查默认带权表不包含“太阴”的小怪（鬼火、蜘蛛、古剑、旧都妖精、刀盾骷髅）
-	var forbidden := [
-		KisumeSpawnEntry.MinionKind.RUIN_SPIDER,
-		KisumeSpawnEntry.MinionKind.RUIN_WISP,
-		KisumeSpawnEntry.MinionKind.RUIN_SHIELD,
-		KisumeSpawnEntry.MinionKind.RUIN_SWORD,
-		KisumeSpawnEntry.MinionKind.RUIN_FAIRY,
-	]
-	var has_forbidden := false
+	# 检查一阶段默认出怪表：70% 持剑骷髅、30% 持盾骷髅
+	var skel_weight := 0.0
+	var shield_weight := 0.0
 	for entry in boss.minion_spawn_table:
-		if entry.kind in forbidden:
-			has_forbidden = true
-	check(boss.minion_spawn_table.size() >= 3 and not has_forbidden,
-		"default exported weighted spawn table excludes overly punishing minions")
+		if entry.kind == KisumeSpawnEntry.MinionKind.RUIN_SKELETON:
+			skel_weight += entry.weight
+		elif entry.kind == KisumeSpawnEntry.MinionKind.RUIN_SHIELD:
+			shield_weight += entry.weight
+	var total_w := skel_weight + shield_weight
+	check(boss.minion_spawn_table.size() == 2 and total_w > 0.0
+		and is_equal_approx(skel_weight / total_w, 0.7)
+		and is_equal_approx(shield_weight / total_w, 0.3),
+		"Phase 1 default spawn table is 70%% sword skeleton and 30%% shield skeleton (skel=%.1f, shield=%.1f)" % [skel_weight, shield_weight])
+
+	# 天降穿透天花板验证：从封闭顶壁上方生成持剑骷髅，前段无墙壁碰撞，落地前恢复并稳稳落到地面
+	boss.max_active_minions = 6
+	var drop_skel := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SKELETON, -1.0) as CharacterBody2D
+	check(drop_skel != null and drop_skel.global_position.y < boss._arena_rect.position.y
+		and (drop_skel.collision_mask & 1) == 0,
+		"sky-dropped skeleton spawns above ceiling with terrain collision disabled")
+	if drop_skel != null:
+		await _wait_until(func(): return is_instance_valid(drop_skel) and drop_skel.is_on_floor(), 2.5)
+		check(is_instance_valid(drop_skel) and drop_skel.is_on_floor()
+			and (drop_skel.collision_mask & 1) != 0 and absf(drop_skel.global_position.y) <= 2.5,
+			"sky-dropped skeleton passes through ceiling, restores terrain collision, and lands on floor (y=%.1f, mask=%d)" % [drop_skel.global_position.y, drop_skel.collision_mask])
+		if is_instance_valid(drop_skel):
+			drop_skel.queue_free()
+		await process_frame
+
+	# 二阶段出怪验证（0% 古剑 -> 两只持剑骷髅；100% 古剑 -> 一只古剑并落入场内）
+	boss.p2_sword_spawn_chance = 0.0
+	var p2_skels := boss.spawn_phase2_wave()
+	check(p2_skels.size() == 2
+		and "kind" in p2_skels[0] and int(p2_skels[0].kind) == 0
+		and "kind" in p2_skels[1] and int(p2_skels[1].kind) == 0
+		and p2_skels[0].global_position.x < 0.0 and p2_skels[1].global_position.x > 0.0
+		and p2_skels[0].global_position.y < boss._arena_rect.position.y
+		and p2_skels[1].global_position.y < boss._arena_rect.position.y,
+		"Phase 2 wave spawns 2 sword skeletons from left/right skies when sword chance is 0")
+	for m in p2_skels:
+		if is_instance_valid(m):
+			m.queue_free()
+	await process_frame
+
+	boss.p2_sword_spawn_chance = 1.0
+	var p2_swords := boss.spawn_phase2_wave()
+	check(p2_swords.size() == 1 and "_anchor" in p2_swords[0] and "phase" in p2_swords[0]
+		and p2_swords[0].global_position.y < boss._arena_rect.position.y,
+		"Phase 2 wave spawns 1 ancient sword from above when sword chance is 1")
+	if p2_swords.size() == 1:
+		var sw := p2_swords[0] as Node2D
+		await _wait_until(func(): return is_instance_valid(sw) and (int(sw.get("phase")) != 0 or sw.global_position.y > boss._arena_rect.position.y), 1.5)
+		check(is_instance_valid(sw) and (int(sw.get("phase")) != 0 or sw.global_position.y > boss._arena_rect.position.y),
+			"sky-dropped ancient sword descends into the arena (y=%.1f, phase=%d)" % [sw.global_position.y, int(sw.get("phase"))])
+		if is_instance_valid(sw):
+			sw.queue_free()
+		await process_frame
+
+	# 防止堆怪上限验证：场上存在 2 只持剑骷髅 / 1 只持盾骷髅 / 1 只古剑任一条件即停止出怪
+	boss.max_active_minions = 6
+	var s1 := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SKELETON, -1.0)
+	check(s1 != null and not boss.is_minion_spawn_blocked(),
+		"1 sword skeleton on field does NOT block further spawns")
+	var s2 := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SKELETON, 1.0)
+	check(s2 != null and boss.is_minion_spawn_blocked()
+		and boss.spawn_random_minion(-1.0) == null
+		and boss.spawn_phase2_wave().is_empty(),
+		"2 sword skeletons on field block further minion spawns")
+	for m in [s1, s2]:
+		if is_instance_valid(m):
+			m.queue_free()
+	await process_frame
+
+	var sh := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SHIELD, -1.0)
+	check(sh != null and boss.is_minion_spawn_blocked()
+		and boss.spawn_random_minion(1.0) == null,
+		"1 shield skeleton on field blocks further minion spawns")
+	if is_instance_valid(sh):
+		sh.queue_free()
+	await process_frame
+
+	var sw_cap := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SWORD, 1.0)
+	check(sw_cap != null and boss.is_minion_spawn_blocked()
+		and boss.spawn_random_minion(-1.0) == null,
+		"1 ancient sword on field blocks further minion spawns")
+	if is_instance_valid(sw_cap):
+		sw_cap.queue_free()
+	await process_frame
 
 	# 自定义权重验证：仅白色毛玉权重大于 0，验证必出白色毛玉及数量上限
 	var e_white := KisumeSpawnEntry.new()
@@ -1515,6 +1686,204 @@ func _check_weighted_table_and_interleaving() -> void:
 		and ricochet_count > slam_count and ricochet_repeat_rate < 0.35,
 		"Phase 2 600-step mix (slam=%d, ricochet=%d, zigzag=%d, spiral=%d, swoop=%d, repeat=%.3f)" % [slam_count, ricochet_count, zigzag_count, spiral_count, swoop_count, ricochet_repeat_rate])
 	_cleanup_kisume(boss)
+
+
+func _check_debris_parry_short_immunity() -> void:
+	var boss := _spawn_kisume(Vector2(100.0, 0.0))
+	player.global_position = Vector2(-100.0, 0.0)
+	player.hurtbox.clear_invincibility()
+	player.hurtbox.is_parrying = true
+	player.lives_left = 50
+	await _frames(2)
+
+	# 1. 弹反第 1 块碎石后立刻获得短期碎石专属免疫
+	var rock1 := Node2D.new()
+	rock1.set_script(DebrisRockScript)
+	rock1.source_boss = boss
+	rock1.direction = 1.0
+	rock1.global_position = player.global_position
+	arena.add_child(rock1)
+	await _frames(3)
+	check(rock1.rock_state == DebrisRockScript.RockState.REFLECTED
+		and DebrisRockScript.is_target_debris_immune(player),
+		"parrying a debris rock grants short-term debris immunity to the player")
+
+	# 2. 关闭弹反与全局无敌后，免疫期内的第 2 块碎石不能伤到玩家
+	player.hurtbox.is_parrying = false
+	player.hurtbox.clear_invincibility()
+	var lives_before: int = player.lives_left
+	var rock2 := Node2D.new()
+	rock2.set_script(DebrisRockScript)
+	rock2.source_boss = boss
+	rock2.direction = -1.0
+	rock2.global_position = player.global_position
+	arena.add_child(rock2)
+	await _frames(4)
+	check(player.lives_left == lives_before,
+		"second debris rock does not damage player during short-term debris immunity")
+
+	# 3. 免疫只针对碎石，不影响其他非碎石伤害
+	var other_hit := AttackData.new()
+	other_hit.damage = 5
+	other_hit.is_parryable = false
+	var non_debris_landed: bool = player.hurtbox.receive_hit(other_hit, boss, player.global_position)
+	check(non_debris_landed,
+		"short-term debris immunity does NOT block non-debris attacks")
+	player.hurtbox.clear_invincibility()
+
+	# 4. 超过免疫时间后，第 3 块碎石重新可以命中玩家
+	await _frames(35)
+	check(not DebrisRockScript.is_target_debris_immune(player),
+		"short-term debris immunity expires after duration")
+	var lives_before_expire: int = player.lives_left
+	var rock3 := Node2D.new()
+	rock3.set_script(DebrisRockScript)
+	rock3.source_boss = boss
+	rock3.direction = 1.0
+	rock3.global_position = player.global_position
+	arena.add_child(rock3)
+	await _frames(4)
+	check(player.lives_left < lives_before_expire or player.hurtbox.has_invincibility(Invincibility.SOURCE_DAMAGE_PROTECTION),
+		"debris rock damages player again after short-term debris immunity expires")
+
+	player.hurtbox.clear_invincibility()
+	_cleanup_kisume(boss)
+
+
+func _check_barrel_sfx() -> void:
+	var sfx := root.get_node_or_null("Sfx")
+	check(sfx != null, "Sfx autoload available for Kisume barrel SFX test")
+	if sfx == null:
+		return
+	var recorded: Array[StringName] = []
+	var listener := func(id: StringName, _pitch: float, _vol: float) -> void:
+		recorded.append(id)
+	sfx.sfx_played.connect(listener)
+
+	# 1. SLAM 落地触发 barrel_hit_wall
+	sfx.reset_cooldowns()
+	recorded.clear()
+	var boss := _spawn_kisume(Vector2(0.0, 0.0))
+	await _frames(3)
+	boss.force_action(KisumeScript.ActionKind.SLAM)
+	boss._on_slam_landed()
+	check(recorded.has(&"barrel_hit_wall"), "SLAM landing plays barrel_hit_wall")
+
+	# 2. ROLL 贴地滚动启动 barrel_rolling 循环，撞墙停止循环并播放 barrel_hit_wall
+	sfx.reset_cooldowns()
+	recorded.clear()
+	boss.force_action(KisumeScript.ActionKind.ROLL)
+	boss.global_position = Vector2(0.0, 0.0)
+	boss._begin_roll_active()
+	await _frames(3)
+	var roll_key: StringName = boss._roll_sfx_key()
+	check(sfx.is_loop_playing(roll_key) and recorded.has(&"barrel_rolling"),
+		"ROLL active on floor starts barrel_rolling loop")
+	sfx.reset_cooldowns()
+	recorded.clear()
+	boss._on_roll_wall_bounce(-1.0)
+	check(not sfx.is_loop_playing(roll_key) and recorded.has(&"barrel_hit_wall"),
+		"ROLL wall bounce stops barrel_rolling loop and plays barrel_hit_wall")
+
+	# 3. 弹反晕眩播放 barrel_break 且停止滚动循环
+	sfx.reset_cooldowns()
+	recorded.clear()
+	boss.force_action(KisumeScript.ActionKind.ROLL)
+	boss.global_position = Vector2(0.0, 0.0)
+	boss._begin_roll_active()
+	await _frames(2)
+	boss.on_parried(player)
+	check(not sfx.is_loop_playing(roll_key) and recorded.has(&"barrel_break"),
+		"Parry stun stops barrel_rolling loop and plays barrel_break")
+
+	# 4. RICOCHET 弹墙播放 barrel_hit_wall
+	sfx.reset_cooldowns()
+	recorded.clear()
+	boss.force_action(KisumeScript.ActionKind.RICOCHET)
+	boss.global_position = Vector2(0.0, -290.0)
+	boss._ricochet_dir = Vector2(0.7, -0.7).normalized()
+	boss._begin_ricochet_active()
+	boss._ricochet_dir = Vector2(0.7, -0.7).normalized()
+	boss._step_ricochet_motion(0.05)
+	check(recorded.has(&"barrel_hit_wall"), "RICOCHET bounce plays barrel_hit_wall")
+
+	# 5. ZIGZAG_DASH 锐角拐点播放 barrel_hit_wall
+	sfx.reset_cooldowns()
+	recorded.clear()
+	boss.force_action(KisumeScript.ActionKind.ZIGZAG_DASH)
+	boss._zigzag_waypoints = PackedVector2Array([
+		Vector2(-100.0, -200.0),
+		Vector2(-80.0, 0.0),
+		Vector2(-60.0, -200.0),
+	])
+	boss._zigzag_seg_index = 0
+	boss._zigzag_seg_dist = 0.0
+	boss._begin_zigzag_dash_move()
+	boss._step_zigzag_dash(0.12)
+	check(recorded.has(&"barrel_hit_wall"), "ZIGZAG_DASH corner impact plays barrel_hit_wall")
+
+	# 5b. 螺旋鬼火每次生成播放小音量 generate_fire 音效
+	sfx.reset_cooldowns()
+	recorded.clear()
+	var fire_vols: Array[float] = []
+	var vol_listener := func(id: StringName, _pitch: float, vol: float) -> void:
+		if id == &"generate_fire":
+			fire_vols.append(vol)
+	sfx.sfx_played.connect(vol_listener)
+	boss._spawn_spiral_wisp(Vector2(0.0, -120.0), Vector2.UP)
+	sfx.sfx_played.disconnect(vol_listener)
+	check(recorded.has(&"generate_fire") and not fire_vols.is_empty() and fire_vols[0] <= -10.0,
+		"spawning spiral wisp plays quiet generate_fire SFX (vol=%.1f dB)" % (fire_vols[0] if not fire_vols.is_empty() else 0.0))
+
+	# 5c. 鬼火弹幕、怪物鬼火与鬼火泡中心挂载常驻微弱 fire_burning 2D 音效，蜘蛛不挂载
+	var wisp_bullet := boss._spiral_wisps[boss._spiral_wisps.size() - 1]
+	var bullet_audio := wisp_bullet.get_node_or_null(^"AmbientSfx_fire_burning") as AudioStreamPlayer2D
+	var bullet_wav := bullet_audio.stream as AudioStreamWAV if bullet_audio != null else null
+	check(bullet_audio != null and bullet_audio.playing and bullet_audio.volume_db <= -24.0
+		and bullet_audio.position.is_equal_approx(wisp_bullet._hitbox_offset)
+		and bullet_wav != null and bullet_wav.loop_mode == AudioStreamWAV.LOOP_FORWARD and bullet_wav.loop_end > 0,
+		"KisumeWispBullet plays very quiet looping fire_burning centered at flame core (vol=%.1f dB)" % (bullet_audio.volume_db if bullet_audio != null else 0.0))
+	var hazard_scene := load("res://enemies/ruin_hazard.tscn") as PackedScene
+	var wisp_mob := hazard_scene.instantiate()
+	wisp_mob.kind = 1
+	arena.add_child(wisp_mob)
+	var bubble_mob := hazard_scene.instantiate()
+	bubble_mob.kind = 2
+	arena.add_child(bubble_mob)
+	var spider_mob := hazard_scene.instantiate()
+	spider_mob.kind = 0
+	arena.add_child(spider_mob)
+	var wisp_audio := wisp_mob.get_node_or_null(^"AmbientSfx_fire_burning") as AudioStreamPlayer2D
+	var bubble_audio := bubble_mob.get_node_or_null(^"AmbientSfx_fire_burning") as AudioStreamPlayer2D
+	var spider_audio := spider_mob.get_node_or_null(^"AmbientSfx_fire_burning")
+	check(wisp_audio != null and wisp_audio.playing and wisp_audio.volume_db <= -16.0
+		and wisp_audio.position.is_equal_approx(wisp_mob.get_node("Body").position),
+		"RuinHazard WISP plays subtle looping fire_burning centered at flame core")
+	check(bubble_audio != null and bubble_audio.playing and bubble_audio.volume_db <= -16.0
+		and bubble_audio.position.is_equal_approx(bubble_mob.get_node("Body").position),
+		"RuinHazard BUBBLE plays subtle looping fire_burning centered at bubble core")
+	check(spider_audio == null, "RuinHazard SPIDER does not attach fire_burning audio")
+	wisp_mob.queue_free()
+	bubble_mob.queue_free()
+	spider_mob.queue_free()
+
+	# 6. 二阶段转阶段播放 barrel_break
+	sfx.reset_cooldowns()
+	recorded.clear()
+	boss._enter_phase_two()
+	check(recorded.has(&"barrel_break"), "Phase 2 transition plays barrel_break")
+
+	# 7. Boss 死亡停止滚动循环并播放 barrel_break
+	sfx.reset_cooldowns()
+	recorded.clear()
+	boss.die()
+	check(not sfx.is_loop_playing(roll_key) and recorded.has(&"barrel_break"),
+		"Kisume die() stops rolling loop and plays barrel_break")
+
+	sfx.sfx_played.disconnect(listener)
+	for child in arena.get_children():
+		if child != player and not (child is StaticBody2D):
+			child.queue_free()
 
 
 func _spawn_kisume(pos: Vector2) -> KisumeBoss:

@@ -1,6 +1,17 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dnqv5uylupoml"]
 
-[ext_resource type="PackedScene" path="res://begin story/begin_story.tscn" id="1_opening"]
+[ext_resource type="PackedScene" uid="uid://cakj5880y1wnd" path="res://begin story/begin_story.tscn" id="1_opening"]
 
-[node name="BeginStory" instance=ExtResource("1_opening")]
+[node name="BeginStory" unique_id=1285818498 instance=ExtResource("1_opening")]
 next_scene_path = "res://ui/level_select.tscn"
+
+[node name="Line" parent="Dialogue" parent_id_path=PackedInt32Array(2117718347) index="1" unique_id=804347798]
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Next" parent="Dialogue" parent_id_path=PackedInt32Array(2117718347) index="2" unique_id=1246899207]
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="Menu" parent="." index="6" unique_id=1410885257]
+grow_horizontal = 0

@@ -1,8 +1,8 @@
-[gd_scene format=4 uid="uid://d3x3c7rdo2rwv"]
+[gd_scene format=4 uid="uid://cp0dq8rcajc67"]
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
-[ext_resource type="PackedScene" path="res://enemies/enemy_melee.tscn" id="3_melee"]
-[ext_resource type="TileSet" uid="uid://b8bspg1jbu1eu" path="res://level/level2/dungeon_tileset.tres" id="5_tileset"]
+[ext_resource type="PackedScene" uid="uid://4vn1nni7ocbp" path="res://enemies/enemy_melee.tscn" id="3_melee"]
+[ext_resource type="TileSet" uid="uid://b8bspg1jbu1eu" path="res://level/Level2/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
 [ext_resource type="PackedScene" path="res://ui/duel_hud.tscn" id="8_duel_hud"]

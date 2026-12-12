@@ -17,6 +17,7 @@ var step_distance: float = 32.0
 var step_interval: float = 0.14
 var base_hop_speed: float = 360.0
 var reflected_damage: int = 5
+var parry_debris_immunity_duration: float = 0.50
 
 var _step_index: int = 0
 var _timer: float = 0.0
@@ -96,6 +97,7 @@ func _spawn_next_rock() -> void:
 		source_boss = null
 		rock.source_boss = null
 	rock.reflected_damage = reflected_damage
+	rock.parry_debris_immunity_duration = parry_debris_immunity_duration
 	rock.hop_speed = base_hop_speed + sin(float(_step_index) * 0.85) * 28.0
 	var world_pos := Vector2(_current_x, _last_floor_y)
 	rock.position = parent_node.to_local(world_pos) if parent_node is Node2D else world_pos

@@ -1,9 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3 uid="uid://cbij0a0t0id73"]
 
-[ext_resource type="Script" path="res://enemies/ruin_sword.gd" id="1"]
-[ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
-[ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
-[ext_resource type="Texture2D" path="res://assets/characters/muramasa.png" id="4"]
+[ext_resource type="Script" uid="uid://gkbxc3830svf" path="res://enemies/ruin_sword.gd" id="1"]
+[ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="2"]
+[ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="3"]
+[ext_resource type="Texture2D" uid="uid://dcdliy63amtpi" path="res://assets/characters/muramasa.png" id="4"]
 
 [sub_resource type="RectangleShape2D" id="BodyShape"]
 size = Vector2(26, 22)
@@ -12,38 +12,38 @@ size = Vector2(26, 22)
 resource_local_to_scene = true
 size = Vector2(54, 18)
 
-[node name="RuinSword" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox")]
+[node name="RuinSword" type="CharacterBody2D" unique_id=1498662942 node_paths=PackedStringArray("hurtbox")]
 z_index = 2
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("1")
 hurtbox = NodePath("Hurtbox")
 
-[node name="Body" type="CollisionShape2D" parent="."]
+[node name="Body" type="CollisionShape2D" parent="." unique_id=540287918]
 position = Vector2(0, -11)
 shape = SubResource("BodyShape")
 
-[node name="Sprite" type="Sprite2D" parent="."]
-position = Vector2(0, -11)
+[node name="Sprite" type="Sprite2D" parent="." unique_id=375236883]
 texture_filter = 1
+position = Vector2(0, -11)
 texture = ExtResource("4")
 
-[node name="Hurtbox" type="Area2D" parent="."]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=185914025]
 position = Vector2(0, -11)
 collision_layer = 64
 collision_mask = 8
 monitoring = false
 script = ExtResource("2")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=273982211]
 shape = SubResource("BodyShape")
 
-[node name="Contact" type="Area2D" parent="."]
+[node name="Contact" type="Area2D" parent="." unique_id=1473798026]
 position = Vector2(0, -11)
 collision_layer = 16
 collision_mask = 32
 monitoring = false
 script = ExtResource("3")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Contact" unique_id=1221713912]
 shape = SubResource("StrikeShape")

@@ -25,6 +25,9 @@ const TIP_POINT_TEX := preload("res://assets/vfx/meac/light_point.png")
 const TIP_HALO_TEX := preload("res://assets/vfx/meac/light_point_soft.png")
 const SHIELD_BLOCK_VFX := preload("res://enemies/shield_block_vfx.gd")
 const PIXEL_DEATH_VFX := preload("res://enemies/sprite_pixel_death_vfx.gd")
+const AFTERIMAGE := preload("res://common/afterimage.gd")
+const SLASH_SCENE := preload("res://player/slash_effect.tscn")
+const SKELETON_SLASH_RADIUS := 120.0
 const SKELETON_SPRITE_SCALE := 1.25
 const SKELETON_SPRITE_OFFSET_Y := -31.25
 const FAIRY_SPRITE_SCALE := 1.75
@@ -46,9 +49,32 @@ const SKELETON_ATTACK_TIP_OFFSETS := [
 	Vector2(-20.625, -69.375),
 ]
 
+## 敌人变种类型（持刀骷髅、刀盾骷髅或旧都妖精）。
 @export var kind: Kind = Kind.SKELETON
-@export_range(0.2, 4.0, 0.05) var windup_glint_scale: float = 1.5
+## 骷髅前摇刀尖白色闪光的缩放倍率。
+@export_range(0.2, 4.0, 0.05) var windup_glint_scale: float = 2.5
+## 骷髅前摇刀尖白色闪光的亮度倍率。
 @export_range(0.2, 4.0, 0.1) var windup_glint_energy: float = 1.2
+## 触发骷髅穿墙大跳的纵向高度差阈值（像素）。
+@export_range(10.0, 120.0, 2.0) var leap_height_threshold: float = 28.0
+## 骷髅大跳落地后的冷却时间（秒）。
+@export_range(0.2, 1.5, 0.05) var leap_cooldown: float = 0.25
+## 骷髅穿墙大跳的参考速度（像素/秒），用于计算跳跃时长。
+@export_range(180.0, 700.0, 10.0) var leap_speed: float = 360.0
+## 骷髅穿墙大跳期间生成红色残影的时间间隔（秒）。
+@export_range(0.015, 0.2, 0.005) var leap_afterimage_interval: float = 0.035
+## 骷髅穿墙大跳红色残影的初始不透明度。
+@export_range(0.05, 1.0, 0.05) var leap_afterimage_opacity: float = 0.35
+## 骷髅纯白刀光特效的缩放倍率（同步决定水平攻击判定半径 120 * scale）。
+@export_range(0.25, 1.2, 0.05) var skeleton_slash_scale: float = 0.55
+## 骷髅纯白刀光特效的发光强度（经 BloomControl 限制不产生泛光）。
+@export_range(0.5, 6.0, 0.1) var skeleton_slash_glow_energy: float = 2.6
+## 骷髅刀光与水平判定框相对身体中心沿朝向的前移偏移（像素）。
+@export_range(-20.0, 40.0, 1.0) var skeleton_slash_forward_offset: float = 10.0
+## 骷髅刀光与水平判定框相对身体中心的向上偏移（像素，正值向上）。
+@export_range(-40.0, 60.0, 1.0) var skeleton_slash_up_offset: float = 18.0
+## 骷髅刀光从起始角度划过的采样 tick 数（越小收尾越早，最大 21）。
+@export_range(4, 21, 1) var skeleton_slash_sweep_ticks: int = 11
 
 @onready var _held_weapon: Sprite2D = $HeldWeapon
 @onready var _shield: Sprite2D = $Shield
@@ -61,8 +87,20 @@ var _guard_flash := 0.0
 var _art_time := 0.0
 var _death_time := 0.0
 var custom_windup_glint := false
+var disable_trail_bloom := false
+var custom_attack_trail := false
+var _active_slash: SlashVisual
+var _white_slash_palette: Texture2D
 var _tip_glow: Node2D
 var _tip_glow_material: ShaderMaterial
+var _leap_active := false
+var _leap_start := Vector2.ZERO
+var _leap_target := Vector2.ZERO
+var _leap_elapsed := 0.0
+var _leap_duration := 0.5
+var _leap_arc_height := 72.0
+var _leap_cooldown_left := 0.0
+var _leap_afterimage_timer := 0.0
 
 
 func prepare_variant() -> void:
@@ -79,13 +117,15 @@ func _ready() -> void:
 	prepare_variant()
 	life_count = 1
 	move_speed = 218.0 if kind != Kind.FAIRY else 153.0
-	attack_distance = 52.0 if kind != Kind.FAIRY else 71.0
+	attack_distance = (SKELETON_SLASH_RADIUS * skeleton_slash_scale) if kind != Kind.FAIRY else 71.0
 	super._ready()
 	hurtbox.trade_weapon = null
 	weapon.allows_melee_trade = false
 	hurtbox.accepts_hit = _accept_strike
 	if _is_skeleton_sheet():
 		custom_windup_glint = true
+		disable_trail_bloom = true
+		custom_attack_trail = true
 		var outline_material := ShaderMaterial.new()
 		outline_material.shader = OUTLINE_FLASH_SHADER
 		hit_flash_sprite.material = outline_material
@@ -108,6 +148,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _is_skeleton_sheet() and state == State.DEAD:
+		_leap_active = false
 		_death_time += delta * _time_rate()
 		_update_skeleton_pose()
 		if _death_time >= SKELETON_DEATH_DURATION:
@@ -115,10 +156,67 @@ func _physics_process(delta: float) -> void:
 			PIXEL_DEATH_VFX.spawn_from_sprite(hit_flash_sprite, fx_parent)
 			queue_free()
 		return
+	var time_rate := _time_rate()
+	if _is_skeleton_sheet() and _leap_active:
+		_art_time += delta * time_rate
+		_guard_flash = maxf(0.0, _guard_flash - delta * time_rate)
+		_advance_skeleton_leap(delta * time_rate)
+		_update_pose()
+		return
+	_leap_cooldown_left = maxf(0.0, _leap_cooldown_left - delta * time_rate)
 	super._physics_process(delta)
-	_art_time += delta * _time_rate()
-	_guard_flash = maxf(0.0, _guard_flash - delta * _time_rate())
+	if is_instance_valid(_active_slash):
+		if phase == AttackPhase.SWING and state == State.IDLE:
+			_active_slash.advance_active(delta * time_rate)
+		else:
+			_release_active_slash()
+	if _is_skeleton_sheet():
+		_eject_from_wall()
+	_art_time += delta * time_rate
+	_guard_flash = maxf(0.0, _guard_flash - delta * time_rate)
 	_update_pose()
+
+
+func _tracks_player() -> bool:
+	if not _is_skeleton_sheet():
+		return super._tracks_player()
+	if not is_instance_valid(target_player) or target_player.is_dead:
+		if _engaged:
+			_engaged = false
+			_reset_navigation()
+		return false
+	if _engaged:
+		return true
+	if global_position.distance_squared_to(target_player.global_position) > engage_distance * engage_distance:
+		return false
+	if not _is_skeleton_on_screen() or not _has_line_of_sight_to_player():
+		return false
+	_engaged = true
+	return true
+
+
+func _is_skeleton_on_screen() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var inv := vp.get_canvas_transform().affine_inverse()
+	var rect := vp.get_visible_rect()
+	var p0 := inv * rect.position
+	var p1 := inv * rect.end
+	var world_rect := Rect2(p0, p1 - p0).abs()
+	return world_rect.has_point(hurtbox.global_position)
+
+
+func _has_line_of_sight_to_player() -> bool:
+	if not is_instance_valid(target_player) or target_player.hurtbox == null:
+		return false
+	var ray := PhysicsRayQueryParameters2D.create(
+		hurtbox.global_position,
+		target_player.hurtbox.global_position,
+		collision_mask
+	)
+	ray.exclude = [get_rid()]
+	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _update_attack(delta: float) -> void:
@@ -131,17 +229,15 @@ func _update_attack(delta: float) -> void:
 			var offset := target - hurtbox.global_position
 			if absf(offset.x) > 2.0:
 				_facing = signf(offset.x)
-			var above := kind != Kind.SKELETON and offset.y < -22.0 and offset.y > -105.0 and absf(offset.x) < 37.0
+			var above := kind == Kind.FAIRY and offset.y < -22.0 and offset.y > -105.0 and absf(offset.x) < 37.0
 			var horizontal_range := (attack_distance + 10.0) if kind == Kind.SHIELD else (
 				118.0 if kind != Kind.FAIRY else (200.0 if _sweep_next else 116.0))
 			var side := absf(offset.y) < 42.0 and absf(offset.x) < horizontal_range
 			if kind == Kind.SHIELD:
-				if above and _shield_can_hit(Strike.UPPERCUT, Vector2.UP):
-					_begin_windup(Strike.UPPERCUT)
-				elif side and _shield_can_hit(Strike.RUSH, Vector2(_facing, 0.0)):
+				if side and _shield_can_hit(Strike.RUSH, Vector2(_facing, 0.0)):
 					_begin_windup(Strike.RUSH)
 				else:
-					_follow_route(delta)
+					_follow_skeleton_route()
 				return
 			if (above or side) and weapon.has_clear_path_to(target):
 				var attack := Strike.RUSH
@@ -151,6 +247,8 @@ func _update_attack(delta: float) -> void:
 					attack = Strike.SWEEP if _sweep_next else Strike.HEAVY
 					_sweep_next = not _sweep_next
 				_begin_windup(attack)
+			elif kind == Kind.SKELETON:
+				_follow_skeleton_route()
 			else:
 				_follow_route(delta)
 		AttackPhase.WINDUP:
@@ -159,13 +257,11 @@ func _update_attack(delta: float) -> void:
 				return
 			_phase_time -= delta
 			if _phase_time <= 0.0:
-				if kind == Kind.SHIELD and not _shield_can_hit(_strike, _strike_direction):
-					phase = AttackPhase.CHASE
-					return
 				_begin_swing()
 		AttackPhase.SWING:
 			_phase_time -= delta
 			if _phase_time <= 0.0:
+				_release_active_slash()
 				weapon.deactivate()
 				velocity.x = 0.0
 				phase = AttackPhase.RECOVER
@@ -174,6 +270,163 @@ func _update_attack(delta: float) -> void:
 			_phase_time -= delta
 			if _phase_time <= 0.0:
 				phase = AttackPhase.CHASE
+
+
+func _find_ground_below_player() -> Vector2:
+	var origin: Vector2 = target_player.global_position + Vector2(0.0, -8.0)
+	var dest: Vector2 = target_player.global_position + Vector2(0.0, 640.0)
+	var ray := PhysicsRayQueryParameters2D.create(origin, dest, collision_mask)
+	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty():
+		return hit.position
+	return target_player.global_position
+
+
+func _has_ground_ahead(dir_x: float) -> bool:
+	var foot := global_position + Vector2(dir_x * 16.0, 0.0)
+	var ray := PhysicsRayQueryParameters2D.create(foot + Vector2(0.0, -4.0), foot + Vector2(0.0, 12.0), collision_mask)
+	return not get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _follow_skeleton_route() -> void:
+	_reset_navigation()
+	if not is_instance_valid(target_player):
+		velocity.x = 0.0
+		return
+	var landing := _find_ground_below_player()
+	var dx := target_player.global_position.x - global_position.x
+	var dy := landing.y - global_position.y
+	var dir_x := signf(dx)
+	if is_zero_approx(dir_x):
+		dir_x = _facing
+	var need_leap := absf(dy) > leap_height_threshold
+	if not need_leap and is_on_floor() and absf(dx) > 16.0:
+		var wall_ahead := test_move(global_transform, Vector2(dir_x * 12.0, 0.0))
+		if wall_ahead or not _has_ground_ahead(dir_x):
+			need_leap = true
+	if need_leap and is_on_floor() and _leap_cooldown_left <= 0.0:
+		_start_skeleton_leap(landing)
+		return
+	velocity.x = dir_x * move_speed if absf(dx) > 2.0 else 0.0
+
+
+func _is_position_clear(pos: Vector2) -> bool:
+	var col := get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if col == null or col.shape == null:
+		return true
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = col.shape
+	query.transform = Transform2D(0.0, pos + col.position + Vector2(0.0, -1.0))
+	query.collision_mask = collision_mask
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	query.margin = 0.0
+	query.exclude = [get_rid()]
+	return get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _find_safe_position(candidate: Vector2, prefer_dir_x: float = 1.0) -> Vector2:
+	if _is_position_clear(candidate):
+		return candidate
+	var dir := 1.0 if prefer_dir_x >= 0.0 else -1.0
+	var directions := [
+		Vector2(dir, 0.0),
+		Vector2(-dir, 0.0),
+		Vector2(0.0, -1.0),
+		Vector2(dir, -1.0).normalized(),
+		Vector2(-dir, -1.0).normalized(),
+		Vector2(0.0, 1.0),
+	]
+	for radius in [8.0, 16.0, 24.0, 32.0, 44.0, 56.0, 72.0, 92.0]:
+		for d in directions:
+			var test_pos: Vector2 = candidate + d * radius
+			if _is_position_clear(test_pos):
+				return test_pos
+	if _is_position_clear(_leap_start):
+		return _leap_start
+	if is_instance_valid(target_player) and _is_position_clear(target_player.global_position):
+		return target_player.global_position
+	return candidate
+
+
+func _eject_from_wall() -> void:
+	if _is_position_clear(global_position):
+		return
+	var prefer_dir := -_facing
+	if is_instance_valid(target_player) and absf(target_player.global_position.x - global_position.x) > 1.0:
+		prefer_dir = signf(target_player.global_position.x - global_position.x)
+	global_position = _find_safe_position(global_position, prefer_dir)
+	velocity.y = minf(velocity.y, 0.0)
+
+
+func _spawn_leap_afterimage() -> void:
+	if not is_inside_tree() or hit_flash_sprite == null or hit_flash_sprite.texture == null:
+		return
+	var parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+	if parent == null:
+		return
+	var ghost := AFTERIMAGE.new()
+	ghost.texture = hit_flash_sprite.texture
+	ghost.hframes = hit_flash_sprite.hframes
+	ghost.vframes = hit_flash_sprite.vframes
+	ghost.frame = hit_flash_sprite.frame
+	ghost.flip_h = hit_flash_sprite.flip_h
+	ghost.flip_v = hit_flash_sprite.flip_v
+	ghost.texture_filter = hit_flash_sprite.texture_filter
+	ghost.global_position = hit_flash_sprite.global_position
+	ghost.global_rotation = hit_flash_sprite.global_rotation
+	ghost.global_scale = hit_flash_sprite.global_scale
+	ghost.z_as_relative = false
+	ghost.z_index = -1
+	ghost.tint = Color(1.0, 0.22, 0.18, 1.0)
+	ghost.lifetime = 0.26
+	ghost.initial_opacity = leap_afterimage_opacity
+	parent.add_child(ghost)
+	parent.move_child(ghost, 0)
+
+
+func _start_skeleton_leap(landing: Vector2) -> void:
+	_reset_navigation()
+	_leap_active = true
+	_leap_start = global_position
+	var back_dir := -signf(landing.x - _leap_start.x)
+	if is_zero_approx(back_dir):
+		back_dir = -_facing
+	_leap_target = _find_safe_position(landing, back_dir)
+	_leap_elapsed = 0.0
+	_leap_afterimage_timer = 0.0
+	var dy := _leap_target.y - _leap_start.y
+	_leap_arc_height = maxf(72.0, -dy * 0.35 + 56.0) if dy < 0.0 else 52.0
+	var dist := _leap_start.distance_to(_leap_target)
+	_leap_duration = clampf(dist / maxf(leap_speed, 100.0), 0.38, 0.85)
+	if absf(_leap_target.x - _leap_start.x) > 2.0:
+		_facing = signf(_leap_target.x - _leap_start.x)
+	velocity = Vector2(_facing * move_speed, 0.0)
+	_spawn_leap_afterimage()
+
+
+func _advance_skeleton_leap(delta: float) -> void:
+	if state == State.DEAD or state == State.STAGGERED or not is_instance_valid(target_player) or target_player.is_dead:
+		_leap_active = false
+		_eject_from_wall()
+		velocity = Vector2.ZERO
+		return
+	_leap_elapsed += delta
+	_leap_afterimage_timer += delta
+	var t := clampf(_leap_elapsed / maxf(_leap_duration, 0.01), 0.0, 1.0)
+	var next_pos := _leap_start.lerp(_leap_target, t)
+	next_pos.y -= 4.0 * _leap_arc_height * t * (1.0 - t)
+	global_position = next_pos
+	velocity = Vector2(_facing * move_speed, 0.0)
+	if _leap_afterimage_timer >= leap_afterimage_interval:
+		_leap_afterimage_timer = 0.0
+		_spawn_leap_afterimage()
+	if t >= 1.0:
+		_leap_active = false
+		global_position = _find_safe_position(_leap_target, -_facing)
+		_eject_from_wall()
+		velocity = Vector2.ZERO
+		_leap_cooldown_left = leap_cooldown
 
 
 func _begin_windup(attack: Strike) -> void:
@@ -196,10 +449,67 @@ func _shield_can_hit(attack: Strike, direction: Vector2) -> bool:
 	return weapon._combat_overlaps().has(target_player.hurtbox)
 
 
+func _get_white_slash_palette() -> Texture2D:
+	if _white_slash_palette != null:
+		return _white_slash_palette
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.25, 0.65, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.0),
+		Color(1.0, 1.0, 1.0, 0.55),
+		Color(1.0, 1.0, 1.0, 0.9),
+		Color(1.0, 1.0, 1.0, 1.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.width = 128
+	tex.height = 3
+	_white_slash_palette = tex
+	return tex
+
+
+func _spawn_skeleton_slash() -> void:
+	_release_active_slash()
+	if not is_inside_tree():
+		return
+	var parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+	if parent == null:
+		return
+	var slash := SLASH_SCENE.instantiate() as SlashVisual
+	slash.follow_actor = self
+	slash.follow_offset = hurtbox.position + Vector2(_facing * skeleton_slash_forward_offset, -skeleton_slash_up_offset)
+	slash.slash_scale = skeleton_slash_scale
+	slash.sweep_tick_limit = skeleton_slash_sweep_ticks
+	slash.direction = 1.0
+	slash.rotation = _strike_direction.angle() if _strike_direction.y != 0.0 else 0.0
+	slash.scale = Vector2.ONE if _strike_direction.y != 0.0 else Vector2(_facing, 1.0)
+	slash.fade_duration = 0.14
+	slash.sweep_particle_count = 48
+	slash.distortion_strength = 0.0
+	slash.custom_palette = _get_white_slash_palette()
+	slash.light_color = Color.WHITE
+	slash.show_sword_sprite = false
+	slash.disable_bloom = true
+	parent.add_child(slash)
+	slash.global_position = global_position + slash.follow_offset
+	slash.start(_swing_total, skeleton_slash_glow_energy)
+	_active_slash = slash
+
+
+func _release_active_slash() -> void:
+	if is_instance_valid(_active_slash):
+		_active_slash.release()
+	_active_slash = null
+
+
 func _position_strike_hitbox(attack: Strike, direction: Vector2) -> void:
-	var reach := 75.0 if attack == Strike.UPPERCUT else attack_distance
-	_weapon_shape.size = Vector2(reach, 46.0)
-	weapon.position = hurtbox.position + direction * reach * 0.5
+	var reach := 75.0 if attack == Strike.UPPERCUT else (
+		SKELETON_SLASH_RADIUS * skeleton_slash_scale if _is_skeleton_sheet() else attack_distance
+	)
+	var height := 46.0 if not _is_skeleton_sheet() else maxf(34.0, SKELETON_SLASH_RADIUS * skeleton_slash_scale * 0.72)
+	var slash_offset := Vector2(_facing * skeleton_slash_forward_offset, -skeleton_slash_up_offset) if (_is_skeleton_sheet() and attack != Strike.UPPERCUT) else Vector2.ZERO
+	_weapon_shape.size = Vector2(reach, height)
+	weapon.position = hurtbox.position + slash_offset + direction * reach * 0.5
 	weapon.rotation = direction.angle()
 	weapon.attack_direction = direction
 
@@ -213,6 +523,12 @@ func _begin_swing() -> void:
 	data.is_clashable = false
 	data.is_parryable = _strike != Strike.SWEEP
 	weapon.activate(data)
+	if _is_skeleton_sheet():
+		_spawn_skeleton_slash()
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		var pitch_mult := 0.90 if (_strike == Strike.HEAVY or _strike == Strike.RUSH) else 1.0
+		sfx.play(&"enemy_slash", pitch_mult)
 	if kind == Kind.SHIELD:
 		velocity.x = 0.0
 	elif _strike == Strike.RUSH or _strike == Strike.HEAVY:
@@ -239,20 +555,27 @@ func _should_cancel_windup_to_guard() -> bool:
 	return thrust != null and thrust.active
 
 
+func _spawn_guard_vfx() -> void:
+	if not is_inside_tree():
+		return
+	var fx_parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+	if fx_parent != null:
+		var fx := SHIELD_BLOCK_VFX.new()
+		fx.facing = _facing
+		fx.global_position = global_position + Vector2(_facing * SHIELD_FACE_OFFSET.x, SHIELD_FACE_OFFSET.y)
+		fx_parent.add_child(fx)
+
+
 func _enter_guard(spawn_vfx: bool) -> void:
+	_release_active_slash()
 	weapon.deactivate()
 	_reset_navigation()
 	phase = AttackPhase.CHASE
 	_phase_time = 0.0
 	velocity.x = 0.0
 	_guard_flash = SHIELD_GUARD_DURATION
-	if spawn_vfx and is_inside_tree():
-		var fx_parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
-		if fx_parent != null:
-			var fx := SHIELD_BLOCK_VFX.new()
-			fx.facing = _facing
-			fx.global_position = global_position + Vector2(_facing * SHIELD_FACE_OFFSET.x, SHIELD_FACE_OFFSET.y)
-			fx_parent.add_child(fx)
+	if spawn_vfx:
+		_spawn_guard_vfx()
 	_update_skeleton_pose()
 	queue_redraw()
 
@@ -265,6 +588,9 @@ func _accept_strike(_data: AttackData, attacker: Node2D, direction: Vector2) -> 
 		incoming = global_position - attacker.global_position
 	if incoming.x * _facing > 0.001:
 		return true
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play(&"shield_block")
 	_enter_guard(true)
 	return false
 
@@ -272,6 +598,8 @@ func _accept_strike(_data: AttackData, attacker: Node2D, direction: Vector2) -> 
 func on_parried(parrier: Node2D) -> void:
 	if state == State.DEAD or _strike == Strike.SWEEP:
 		return
+	_release_active_slash()
+	_leap_active = false
 	parry_stagger_duration = 1.55 if kind == Kind.FAIRY else 1.25
 	super.on_parried(parrier)
 	_update_pose()
@@ -284,6 +612,8 @@ func die() -> void:
 	if state == State.DEAD:
 		return
 	state = State.DEAD
+	_release_active_slash()
+	_leap_active = false
 	_death_time = 0.0
 	weapon.deactivate()
 	velocity = Vector2.ZERO
@@ -362,6 +692,10 @@ func _setup_tip_glow() -> void:
 		sp.scale = dims / tex.get_size()
 		sp.modulate.a = alpha
 		_tip_glow.add_child(sp)
+	var tip_bloom := BloomControl.new()
+	tip_bloom.name = "BloomControl"
+	tip_bloom.bloom_enabled = false
+	_tip_glow.add_child(tip_bloom)
 
 
 func _update_tip_glow() -> void:

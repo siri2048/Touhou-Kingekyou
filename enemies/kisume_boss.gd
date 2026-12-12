@@ -58,6 +58,9 @@ const KEDAMA_SCENE := preload("res://enemies/kedama.tscn")
 const RUIN_HAZARD_SCENE := preload("res://enemies/ruin_hazard.tscn")
 const RUIN_FIGHTER_SCENE := preload("res://enemies/ruin_fighter.tscn")
 const RUIN_SWORD_SCENE := preload("res://enemies/ruin_sword.tscn")
+const RUIN_FIGHTER_SCRIPT := preload("res://enemies/ruin_fighter.gd")
+const RUIN_SWORD_SCRIPT := preload("res://enemies/ruin_sword.gd")
+const HEART_PICKUP_SCRIPT := preload("res://common/heart_pickup.gd")
 const OUTLINE_SHADER := preload("res://assets/shaders/kisume_outline_unshaded.gdshader")
 const ZIGZAG_WARNING_TRAIL_SHADER := preload("res://assets/shaders/zigzag_warning_trail.gdshader")
 const TIP_GLOW_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
@@ -135,6 +138,7 @@ const TERRAIN_MASK := 1
 @export_range(0.5, 10.0, 0.25, "suffix:s") var debris_dr_window: float = 3.0
 @export_range(0.2, 1.0, 0.05) var debris_dr_decay: float = 0.80
 @export_range(0.5, 6.0, 0.25) var debris_dr_max_basic_attacks: float = 2.0
+@export_range(0.0, 2.0, 0.05, "suffix:s") var debris_parry_immunity_duration: float = 0.50
 
 @export_group("Action 2 - Barrel Roll")
 @export_range(0.1, 2.0, 0.05, "suffix:s") var roll_windup_time: float = 0.45
@@ -208,6 +212,10 @@ const TERRAIN_MASK := 1
 @export var minion_spawn_table: Array[KisumeSpawnEntry] = []
 @export_range(0, 12, 1) var max_active_minions: int = 4
 @export var despawn_minions_on_death: bool = true
+@export_range(0.0, 1.0, 0.05) var p2_sword_spawn_chance: float = 0.5
+@export_range(16.0, 240.0, 4.0) var minion_sky_spawn_margin: float = 56.0
+@export_range(0.2, 5.0, 0.1) var minion_drop_nocollide_max_time: float = 2.5
+@export_range(120.0, 1200.0, 20.0) var minion_sword_drop_speed: float = 520.0
 
 @export_group("VFX")
 @export_range(0.0, 2.0, 0.05) var spike_bloom_strength: float = 0.1
@@ -306,6 +314,7 @@ var _last_action: ActionKind = ActionKind.NONE
 var _consecutive_same_action: int = 0
 var _arena_rect: Rect2 = Rect2(-260.0, -300.0, 520.0, 300.0)
 var _arena_initialized: bool = false
+var _dropping_minions: Array[Dictionary] = []
 
 var _spikes_container: Node2D
 var _spikes_bloom_control: BloomControl
@@ -372,6 +381,8 @@ func _exit_tree() -> void:
 	_release_slam_trail()
 	_clear_zigzag_line()
 	_clear_roll_particles()
+	_stop_roll_rolling_sfx()
+	_restore_all_dropping_minions()
 
 
 func _physics_process(delta: float) -> void:
@@ -380,6 +391,8 @@ func _physics_process(delta: float) -> void:
 	var time_rate := _time_rate()
 	var elapsed := delta * time_rate
 	if elapsed <= 0.000001:
+		if boss_state == BossState.ROLL_ACTIVE:
+			_pause_roll_rolling_sfx()
 		return
 	_anim_time += elapsed
 	_roll_bounce_cooldown = maxf(0.0, _roll_bounce_cooldown - elapsed)
@@ -389,8 +402,10 @@ func _physics_process(delta: float) -> void:
 		_refresh_arena_bounds()
 
 	_tick_boss_state(elapsed, time_rate)
+	_update_dropping_minions(elapsed)
 	if boss_state != BossState.ROLL_ACTIVE:
 		_set_roll_particles_emitting(false)
+		_stop_roll_rolling_sfx()
 	_step_afterimages(elapsed)
 	_sync_outline_visual()
 	_update_boss_hp_bar()
@@ -818,6 +833,7 @@ func force_action(kind: ActionKind) -> bool:
 	_release_slam_trail()
 	_clear_zigzag_line()
 	_set_roll_particles_emitting(false)
+	_stop_roll_rolling_sfx()
 	_clear_unlaunched_spiral_wisps()
 	_set_spikes_extension(0.0)
 	_use_barrel_idle_sprite()
@@ -897,6 +913,7 @@ func _on_slam_landed() -> void:
 	var juice := get_node_or_null("/root/Juice")
 	if juice != null:
 		juice.shake(3.8, 0.16, Vector2.DOWN)
+	_play_sfx(&"barrel_hit_wall", 0.82, 1.0)
 
 	if not _slam_hit_player:
 		boss_state = BossState.SLAM_STUCK
@@ -924,6 +941,7 @@ func _spawn_slam_debris() -> void:
 		wave.step_distance = debris_step_distance
 		wave.step_interval = wave_interval
 		wave.reflected_damage = debris_reflected_damage
+		wave.parry_debris_immunity_duration = debris_parry_immunity_duration
 		var world_pos := Vector2(global_position.x + dir * debris_step_distance, floor_y)
 		wave.position = parent_node.to_local(world_pos) if parent_node is Node2D else world_pos
 		parent_node.add_child(wave)
@@ -972,6 +990,7 @@ func _on_roll_wall_bounce(new_dir_x: float) -> void:
 	_roll_bounce_elapsed = 0.0
 	boss_state = BossState.ROLL_WALL_BOUNCE
 	_set_roll_particles_emitting(false)
+	_stop_roll_rolling_sfx()
 	velocity = Vector2(_roll_dir_x * roll_bounce_horiz_speed, -roll_bounce_up_speed)
 	_contact_hitbox._hit_targets.clear()
 	_contact_hitbox.impact_direction = Vector2(_roll_dir_x, -0.25).normalized()
@@ -1064,8 +1083,10 @@ func _ensure_roll_particles() -> void:
 func _update_roll_ground_feedback(time_rate: float) -> void:
 	if not is_on_floor():
 		_set_roll_particles_emitting(false)
+		_stop_roll_rolling_sfx()
 		return
 	_ensure_roll_particles()
+	_update_roll_rolling_sfx(time_rate)
 	var parent := _spawn_parent()
 	if is_instance_valid(_roll_arena_particles):
 		var floor_center := Vector2(_arena_rect.get_center().x, _arena_floor_y() - 2.0)
@@ -1092,6 +1113,7 @@ func _update_roll_ground_feedback(time_rate: float) -> void:
 
 func _trigger_roll_wall_impact_feedback(bounce_dir_x: float) -> void:
 	var dir_sign := 1.0 if bounce_dir_x >= 0.0 else -1.0
+	_play_sfx(&"barrel_hit_wall", 1.0, 0.0)
 	var juice := get_node_or_null("/root/Juice")
 	if juice != null and roll_wall_shake_intensity > 0.0 and roll_wall_shake_duration > 0.0:
 		juice.shake(roll_wall_shake_intensity, roll_wall_shake_duration, Vector2(dir_sign, 0.0))
@@ -1143,6 +1165,7 @@ func _clear_roll_particles() -> void:
 func _finish_roll_in_air() -> void:
 	_contact_hitbox.deactivate()
 	_set_roll_particles_emitting(false)
+	_stop_roll_rolling_sfx()
 	_use_barrel_idle_sprite()
 	_start_action(_pick_next_action())
 
@@ -1150,6 +1173,7 @@ func _finish_roll_in_air() -> void:
 func _end_roll_naturally() -> void:
 	_contact_hitbox.deactivate()
 	_set_roll_particles_emitting(false)
+	_stop_roll_rolling_sfx()
 	velocity.x = 0.0
 	_use_barrel_idle_sprite()
 	_begin_idle(action_cooldown)
@@ -1166,9 +1190,8 @@ func _begin_ricochet_windup() -> void:
 	_ricochet_dir = Vector2(horiz * cos(angle), -sin(angle)).normalized()
 	_contact_hitbox.deactivate()
 	_set_spikes_extension(0.0)
-	# 二阶段动作3启动时左右两侧同时刷新随机小怪。
-	spawn_random_minion(-1.0)
-	spawn_random_minion(1.0)
+	# 二阶段弹射启动时：一次出两只持剑骷髅，或出一只古剑。
+	spawn_phase2_wave()
 
 
 func _begin_ricochet_active() -> void:
@@ -1214,6 +1237,7 @@ func _step_ricochet_motion(elapsed: float) -> void:
 		_ricochet_bounce_cooldown = 0.04
 		_contact_hitbox._hit_targets.clear()
 		_contact_hitbox.impact_direction = _ricochet_dir
+		_play_sfx(&"barrel_hit_wall", 1.08, -2.5)
 		var juice := get_node_or_null("/root/Juice")
 		if juice != null:
 			juice.shake(2.4, 0.10, _ricochet_dir)
@@ -1345,6 +1369,7 @@ func _begin_zigzag_dash_move() -> void:
 	data.damage = 10
 	data.is_parryable = true
 	data.is_clashable = false
+	data.ignores_dodge_invincibility = true
 	data.knockback = Vector2(_zigzag_dir_x * 200.0, -140.0)
 	_contact_hitbox.attack_direction = Vector2.ZERO
 	_contact_hitbox.impact_direction = init_dir
@@ -1380,6 +1405,7 @@ func _step_zigzag_dash(elapsed: float) -> void:
 				# 在锐角拐弯点用闪光掩盖并重新起段拖尾，避免拖尾网格折返畸变。
 				_spawn_zigzag_corner_flash(b + BARREL_VISUAL_OFFSET)
 				_spawn_slam_trail(BARREL_VISUAL_OFFSET, next_dir, true)
+				_play_sfx(&"barrel_hit_wall", 1.18, -4.5)
 				var juice := get_node_or_null("/root/Juice")
 				if juice != null:
 					juice.shake(2.4, 0.10, next_dir)
@@ -1738,6 +1764,7 @@ func _spawn_spiral_wisp(world_pos: Vector2, out_dir: Vector2) -> void:
 	parent.add_child(wisp)
 	_spiral_wisps.append(wisp)
 	_spiral_wisp_dirs.append(out_dir.normalized())
+	_play_sfx(&"generate_fire")
 
 
 func _begin_spiral_charge() -> void:
@@ -1934,6 +1961,7 @@ func _begin_swoop_dash() -> void:
 	data.damage = 10
 	data.is_parryable = true
 	data.is_clashable = false
+	data.ignores_dodge_invincibility = true
 	data.knockback = Vector2(-_swoop_side * 200.0, -140.0)
 	_contact_hitbox.attack_direction = Vector2.ZERO
 	_contact_hitbox.impact_direction = init_dir
@@ -2117,6 +2145,7 @@ func _enter_phase_two() -> void:
 	_release_slam_trail()
 	_clear_zigzag_line()
 	_set_roll_particles_emitting(false)
+	_stop_roll_rolling_sfx()
 	_set_spikes_extension(0.0)
 	_use_barrel_idle_sprite()
 	_sprite.rotation = 0.0
@@ -2125,11 +2154,25 @@ func _enter_phase_two() -> void:
 	_last_action = ActionKind.NONE
 	_consecutive_same_action = 0
 
+	_play_sfx(&"barrel_break", 0.92, 0.5)
 	var juice := get_node_or_null("/root/Juice")
 	if juice != null:
 		juice.shake(4.5, 0.25)
+	_spawn_phase2_hearts()
 
 	phase_changed.emit(2)
+
+
+func _spawn_phase2_hearts() -> void:
+	var parent_node := _spawn_parent()
+	if parent_node == null:
+		return
+	var origin := global_position + BARREL_VISUAL_OFFSET
+	for vx in [-130.0, 130.0]:
+		var heart := HEART_PICKUP_SCRIPT.new() as CharacterBody2D
+		heart.position = parent_node.to_local(origin) if parent_node is Node2D else origin
+		heart.velocity = Vector2(vx, -300.0)
+		parent_node.add_child(heart)
 
 
 func on_parried(_parrier: Node2D) -> void:
@@ -2150,6 +2193,7 @@ func _enter_parry_stun() -> void:
 	_release_slam_trail()
 	_clear_zigzag_line()
 	_set_roll_particles_emitting(false)
+	_stop_roll_rolling_sfx()
 	_set_spikes_extension(0.0)
 	_use_barrel_idle_sprite()
 	_sprite.rotation = 0.0
@@ -2157,6 +2201,7 @@ func _enter_parry_stun() -> void:
 	state = State.STAGGERED
 	stagger_time_left = stun_duration
 	boss_state = BossState.STUNNED
+	_play_sfx(&"barrel_break", 1.06, -2.0)
 	queue_redraw()
 
 
@@ -2176,8 +2221,11 @@ func die() -> void:
 	_release_slam_trail()
 	_clear_zigzag_line()
 	_clear_roll_particles()
+	_stop_roll_rolling_sfx()
 	_clear_unlaunched_spiral_wisps()
 	_set_spikes_extension(0.0)
+	_play_sfx(&"barrel_break", 0.85, 1.5)
+	_restore_all_dropping_minions()
 	if despawn_minions_on_death:
 		for minion in _spawned_minions:
 			if is_instance_valid(minion):
@@ -2234,11 +2282,8 @@ func _ensure_default_spawn_table() -> void:
 	if not minion_spawn_table.is_empty():
 		return
 	var defaults := [
-		[KisumeSpawnEntry.MinionKind.KEDAMA_WHITE, 3.0],
-		[KisumeSpawnEntry.MinionKind.KEDAMA_ROLLING, 2.5],
-		[KisumeSpawnEntry.MinionKind.RUIN_SKELETON, 2.0],
-		[KisumeSpawnEntry.MinionKind.RUIN_BUBBLE, 1.5],
-		[KisumeSpawnEntry.MinionKind.KEDAMA_SPIKED, 1.0],
+		[KisumeSpawnEntry.MinionKind.RUIN_SKELETON, 7.0],
+		[KisumeSpawnEntry.MinionKind.RUIN_SHIELD, 3.0],
 	]
 	for spec in defaults:
 		var entry := KisumeSpawnEntry.new()
@@ -2265,6 +2310,13 @@ func pick_weighted_spawn_entry() -> KisumeSpawnEntry:
 	return minion_spawn_table[minion_spawn_table.size() - 1]
 
 
+func spawn_minion_kind(kind: KisumeSpawnEntry.MinionKind, side: float) -> Node:
+	var entry := KisumeSpawnEntry.new()
+	entry.kind = kind
+	entry.weight = 1.0
+	return _spawn_minion_from_entry(entry, side)
+
+
 func spawn_random_minion(side: float) -> Node:
 	_prune_spawned_minions()
 	if _spawned_minions.size() >= max_active_minions:
@@ -2272,19 +2324,141 @@ func spawn_random_minion(side: float) -> Node:
 	var entry := pick_weighted_spawn_entry()
 	if entry == null:
 		return null
+	return _spawn_minion_from_entry(entry, side)
+
+
+func is_minion_spawn_blocked() -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return false
+	var skeleton_count := 0
+	var shield_count := 0
+	var sword_count := 0
+	for enemy in tree.get_nodes_in_group(&"enemies"):
+		if enemy == self or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+			continue
+		if "state" in enemy and int(enemy.get("state")) == State.DEAD:
+			continue
+		var script: Script = enemy.get_script()
+		if script == RUIN_FIGHTER_SCRIPT:
+			var kind_val := int(enemy.get("kind"))
+			if kind_val == 0:
+				skeleton_count += 1
+			elif kind_val == 1:
+				shield_count += 1
+		elif script == RUIN_SWORD_SCRIPT:
+			sword_count += 1
+	return skeleton_count >= 2 or shield_count >= 1 or sword_count >= 1
+
+
+func spawn_phase2_wave() -> Array[Node]:
+	if is_minion_spawn_blocked():
+		return []
+	var result: Array[Node] = []
+	if _rng.randf() < p2_sword_spawn_chance:
+		var side := -1.0 if _rng.randf() < 0.5 else 1.0
+		var sword := spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SWORD, side)
+		if sword != null:
+			result.append(sword)
+	else:
+		for side in [-1.0, 1.0]:
+			var skel := spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SKELETON, side)
+			if skel != null:
+				result.append(skel)
+	return result
+
+
+func _spawn_minion_from_entry(entry: KisumeSpawnEntry, side: float) -> Node:
+	_prune_spawned_minions()
+	if _spawned_minions.size() >= max_active_minions or is_minion_spawn_blocked():
+		return null
 	var minion := _instantiate_minion(entry)
 	if minion == null:
 		return null
 	var spawn_pos := _find_minion_spawn_position(side)
+	var floor_y := _arena_floor_y()
 	var parent_node := _spawn_parent()
 	if parent_node == null:
 		minion.free()
 		return null
 	minion.position = parent_node.to_local(spawn_pos) if parent_node is Node2D else spawn_pos
 	parent_node.add_child(minion)
+	_register_dropping_minion(minion, floor_y)
 	_spawned_minions.append(minion)
 	minion_spawned.emit(minion)
 	return minion
+
+
+func _register_dropping_minion(minion: Node2D, floor_y: float) -> void:
+	if minion is CharacterBody2D and (minion.collision_mask & TERRAIN_MASK) != 0:
+		var original_mask: int = minion.collision_mask
+		minion.collision_mask = original_mask & ~TERRAIN_MASK
+		minion.velocity = Vector2(0.0, 180.0)
+		_dropping_minions.append({
+			"node": minion,
+			"type": &"body",
+			"original_mask": original_mask,
+			"reenable_y": floor_y - 36.0,
+			"elapsed": 0.0,
+		})
+	elif "_anchor" in minion and "phase" in minion:
+		var target_y := _arena_rect.position.y + minf(110.0, _arena_rect.size.y * 0.4)
+		_dropping_minions.append({
+			"node": minion,
+			"type": &"sword",
+			"target_y": target_y,
+			"elapsed": 0.0,
+		})
+
+
+func _update_dropping_minions(elapsed: float) -> void:
+	if _dropping_minions.is_empty():
+		return
+	var remaining: Array[Dictionary] = []
+	for item in _dropping_minions:
+		var raw_node: Variant = item.get("node")
+		if not is_instance_valid(raw_node):
+			continue
+		var node := raw_node as Node2D
+		if node == null or node.is_queued_for_deletion():
+			continue
+		if "state" in node and int(node.get("state")) == State.DEAD:
+			if item.get("type") == &"body" and node is CharacterBody2D:
+				node.collision_mask = int(item.get("original_mask", node.collision_mask))
+			continue
+		var age := float(item.get("elapsed", 0.0)) + elapsed
+		item["elapsed"] = age
+		var drop_type: StringName = item.get("type", &"")
+		if drop_type == &"body":
+			var body := node as CharacterBody2D
+			var reenable_y := float(item.get("reenable_y", _arena_floor_y() - 36.0))
+			if body.global_position.y >= reenable_y or age >= minion_drop_nocollide_max_time:
+				body.collision_mask = int(item.get("original_mask", body.collision_mask))
+			else:
+				body.velocity.x = 0.0
+				remaining.append(item)
+		elif drop_type == &"sword":
+			if int(node.get("phase")) != 0 or age >= minion_drop_nocollide_max_time:
+				continue
+			var anchor: Vector2 = node.get("_anchor")
+			var target_y := float(item.get("target_y", _arena_rect.get_center().y))
+			anchor.y = move_toward(anchor.y, target_y, minion_sword_drop_speed * elapsed)
+			node.set("_anchor", anchor)
+			if anchor.y < target_y - 0.5:
+				remaining.append(item)
+	_dropping_minions = remaining
+
+
+func _restore_all_dropping_minions() -> void:
+	for item in _dropping_minions:
+		if item.get("type") == &"body":
+			var raw_body: Variant = item.get("node")
+			if not is_instance_valid(raw_body):
+				continue
+			var body := raw_body as CharacterBody2D
+			if body != null and not body.is_queued_for_deletion():
+				body.collision_mask = int(item.get("original_mask", body.collision_mask))
+	_dropping_minions.clear()
 
 
 func _instantiate_minion(entry: KisumeSpawnEntry) -> Node2D:
@@ -2343,6 +2517,19 @@ func _instantiate_minion(entry: KisumeSpawnEntry) -> Node2D:
 	return null
 
 
+func _camera_top_y() -> float:
+	var viewport := get_viewport()
+	if viewport != null:
+		var cam := viewport.get_camera_2d()
+		if cam != null:
+			var view_h := viewport.get_visible_rect().size.y
+			if view_h <= 0.0:
+				view_h = 640.0
+			var half_h := (view_h / maxf(cam.zoom.y, 0.01)) * 0.5
+			return cam.get_screen_center_position().y - half_h
+	return _arena_rect.position.y
+
+
 func _find_minion_spawn_position(side: float) -> Vector2:
 	_refresh_arena_bounds()
 	var side_sign := -1.0 if side < 0.0 else 1.0
@@ -2360,15 +2547,8 @@ func _find_minion_spawn_position(side: float) -> Vector2:
 				chosen_x = x
 				break
 
-	var floor_y := _arena_floor_y()
-	var space := get_world_2d().direct_space_state
-	if space != null:
-		var probe_start := Vector2(chosen_x, _arena_rect.get_center().y)
-		var ray := PhysicsRayQueryParameters2D.create(probe_start, Vector2(chosen_x, floor_y + 64.0), TERRAIN_MASK)
-		var hit := space.intersect_ray(ray)
-		if not hit.is_empty():
-			floor_y = hit.position.y
-	return Vector2(chosen_x, floor_y - 1.0)
+	var sky_y := minf(_camera_top_y(), _arena_rect.position.y) - minion_sky_spawn_margin
+	return Vector2(chosen_x, sky_y)
 
 
 func _prune_spawned_minions() -> void:
@@ -2601,6 +2781,40 @@ func _spawn_flash_vfx(flash_col: Color, core_col: Color) -> void:
 	flash.decay_power = slam_flash_decay_power
 	flash.global_position = global_position + BARREL_VISUAL_OFFSET
 	parent.add_child(flash)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play(&"combat_warning")
+
+
+func _roll_sfx_key() -> StringName:
+	return StringName("kisume_roll_loop_%d" % get_instance_id())
+
+
+func _play_sfx(id: StringName, pitch_multiplier: float = 1.0, volume_offset_db: float = 0.0) -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play(id, pitch_multiplier, volume_offset_db)
+
+
+func _update_roll_rolling_sfx(time_rate: float) -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx == null:
+		return
+	var speed_ratio := clampf((_roll_current_speed - roll_start_speed) / maxf(roll_max_speed - roll_start_speed, 1.0), 0.0, 1.0)
+	var pitch := lerpf(0.88, 1.18, speed_ratio) * clampf(time_rate, 0.35, 1.5)
+	sfx.play_loop(&"barrel_rolling", _roll_sfx_key(), pitch, 0.0)
+
+
+func _pause_roll_rolling_sfx() -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.update_loop(_roll_sfx_key(), 1.0, 0.0, true)
+
+
+func _stop_roll_rolling_sfx() -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.stop_loop(_roll_sfx_key())
 
 
 func _spawn_zigzag_corner_flash(world_pos: Vector2) -> void:
