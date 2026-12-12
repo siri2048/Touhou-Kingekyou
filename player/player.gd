@@ -939,8 +939,8 @@ func _finish_walk_stride() -> bool:
 	var position := animation_player.current_animation_position
 	if _walk_settle_window == Vector2.ZERO:
 		var step := animation_player.get_animation(&"walk").step
-		# Both strides already have frames that bring the feet back under the body.
-		for frames in [Vector2i(6, 16), Vector2i(21, 31)]:
+		# Each window ends just after the feet come together in the walk loop.
+		for frames in [Vector2i(0, 10), Vector2i(16, 27)]:
 			var window := Vector2(frames) * step
 			if position >= window.x and position < window.y:
 				_walk_settle_window = window
@@ -959,10 +959,19 @@ func _on_basic_attack_buffered(direction: Vector2, duration: float) -> void:
 		animation_player.speed_scale = length / maxf(length, duration)
 
 
+func _attack_animation_name(step: int) -> StringName:
+	if step == 3:
+		return &"attack_3"
+	# 空中上挑和下劈都按第一段结算，动画按这次出刀锁定的方向选择。
+	var attack := $BasicAttack as BasicAttack
+	var direction := attack._windup_direction if attack.is_winding_up() else attack.attack_direction
+	return &"attack_2" if step == 2 or direction.y < 0.0 else &"attack_1"
+
+
 func _on_basic_attack_started(step: int) -> void:
 	if animation_player == null or is_dead:
 		return
-	var anim_name := StringName("attack_%d" % clampi(step, 1, 3))
+	var anim_name := _attack_animation_name(step)
 	if animation_player.has_animation(anim_name):
 		var speed_ratio := 1.0
 		if step < 3:
@@ -977,7 +986,7 @@ func _hold_attack_pose(step: int, finishing := false) -> void:
 		return
 	if finishing and not ($BasicAttack as BasicAttack).is_recovering():
 		return
-	var anim_name := StringName("attack_%d" % clampi(step, 1, 3))
+	var anim_name := _attack_animation_name(step)
 	if _play_anim(anim_name, true, true, 0.0):
 		var clip := animation_player.get_animation(anim_name)
 		animation_player.seek(maxf(0.0, clip.length - 0.001) if finishing else 0.0, true)
