@@ -1,8 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://c5wcfcdbyppq5"]
 
-[ext_resource type="Script" path="res://enemies/ruin_fighter.gd" id="1"]
-[ext_resource type="Script" path="res://common/hurtbox.gd" id="2"]
-[ext_resource type="Script" path="res://common/hitbox.gd" id="3"]
+[ext_resource type="Script" uid="uid://cdxr3g8n0854c" path="res://enemies/ruin_fighter.gd" id="1"]
+[ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="2"]
+[ext_resource type="Script" uid="uid://6n2xlv67oo52" path="res://common/hitbox.gd" id="3"]
 
 [sub_resource type="RectangleShape2D" id="BodyShape"]
 size = Vector2(26, 39)
@@ -11,31 +11,31 @@ size = Vector2(26, 39)
 resource_local_to_scene = true
 size = Vector2(52, 46)
 
-[node name="RuinFighter" type="CharacterBody2D" node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
+[node name="RuinFighter" type="CharacterBody2D" unique_id=80469149 node_paths=PackedStringArray("hurtbox", "hit_flash_sprite")]
 collision_layer = 4
 script = ExtResource("1")
 hurtbox = NodePath("Hurtbox")
 hit_flash_sprite = NodePath("Sprite")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1943870854]
 position = Vector2(0, -19.5)
 shape = SubResource("BodyShape")
 
-[node name="Sprite" type="Sprite2D" parent="."]
+[node name="Sprite" type="Sprite2D" parent="." unique_id=622285734]
 texture_filter = 1
 position = Vector2(0, -19.5)
 
-[node name="HeldWeapon" type="Sprite2D" parent="."]
-texture_filter = 1
+[node name="HeldWeapon" type="Sprite2D" parent="." unique_id=2079188701]
 z_index = 1
+texture_filter = 1
 
-[node name="Shield" type="Sprite2D" parent="."]
+[node name="Shield" type="Sprite2D" parent="." unique_id=1224111546]
 visible = false
+z_index = 2
 texture_filter = 1
 scale = Vector2(2.2, 2.2)
-z_index = 2
 
-[node name="Hurtbox" type="Area2D" parent="."]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1836084469]
 position = Vector2(0, -19.5)
 collision_layer = 64
 collision_mask = 8
@@ -43,14 +43,14 @@ monitoring = false
 script = ExtResource("2")
 check_exposed_edges = true
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1758101431]
 shape = SubResource("BodyShape")
 
-[node name="AttackHitbox" type="Area2D" parent="."]
+[node name="AttackHitbox" type="Area2D" parent="." unique_id=2103574144]
 collision_layer = 16
 collision_mask = 32
 monitoring = false
 script = ExtResource("3")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox" unique_id=878727479]
 shape = SubResource("WeaponShape")

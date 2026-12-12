@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cw2y0qxdoa0dj"
-path="res://.godot/imported/dash.wav-ce142ca535368506390abc631f4a13c7.sample"
+uid="uid://cko1saj3s1srt"
+path="res://.godot/imported/sfx_warning.wav-080a003f2b44b8362afcc6627f7f62c2.sample"
 
 [deps]
 
-source_file="res://assets/sfx/dash.wav"
-dest_files=["res://.godot/imported/dash.wav-ce142ca535368506390abc631f4a13c7.sample"]
+source_file="res://assets/sfx/sfx_warning.wav"
+dest_files=["res://.godot/imported/sfx_warning.wav-080a003f2b44b8362afcc6627f7f62c2.sample"]
 
 [params]
 

@@ -26,6 +26,7 @@ func _run() -> void:
 	await scene_changed
 	var actor := current_scene.get_node("Player") as CharacterBody2D
 	actor.set_physics_process(false)
+	var ground_pos := actor.position
 	actor.position = Vector2(0, -1500)
 	actor.get_node("BasicAttack").set_physics_process(false)
 	root.get_node("Juice").hitstop_enabled = false
@@ -69,9 +70,20 @@ func _run() -> void:
 	actor.is_dashing = false
 	actor.velocity = Vector2.ZERO
 
+	# 先在空中位置验证滞空慢速自然恢复。
 	actor._set_dash_time(0.2)
 	actor._physics_process(0.4)
-	check(not actor._can_dash() and is_equal_approx(actor.dash_time_left, 0.296),
+	check(not actor.is_on_floor() and not actor._can_dash()
+		and is_equal_approx(actor.dash_time_left, 0.2 + 0.4 * actor.dash_air_recovery_rate),
+		"airborne natural recovery uses the reduced dash_air_recovery_rate")
+
+	# 回到地面位置并贴地后再验证地面自然恢复。
+	actor.position = ground_pos
+	actor.velocity = Vector2.ZERO
+	actor._physics_process(0.02)
+	actor._set_dash_time(0.2)
+	actor._physics_process(0.4)
+	check(actor.is_on_floor() and not actor._can_dash() and is_equal_approx(actor.dash_time_left, 0.296),
 		"natural recovery below 0.3 seconds does not unlock dash")
 	actor._physics_process(0.02)
 	check(actor._can_dash(), "natural recovery crossing 0.3 seconds unlocks dash")

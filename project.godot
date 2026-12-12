@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 Juice="*res://autoload/juice.gd"
 InputBuffer="*res://autoload/input_buffer.tscn"
+Sfx="*res://autoload/sfx.gd"
 
 [display]
 

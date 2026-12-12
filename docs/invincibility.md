@@ -55,6 +55,20 @@
     - `damage_protection_blink_min_alpha`（默认 `0.25`）：闪烁暗相时角色精灵的 `modulate.a` 不透明度。
   - 仅在 `damage_protection` 来源生效且未死亡期间闪烁，不与冲刺闪避无敌（`dash_dodge`）、受击红闪 Shader（`DamageReaction`）或死亡灰化（`self_modulate`）冲突；无敌结束或死亡时自动恢复 `modulate.a = 1.0`。
 
+## 穿透闪避无敌帧的攻击（金光攻击）
+
+部分敌人的高威胁**金光攻击**会标记 `AttackData.ignores_dodge_invincibility = true`，无法被玩家的冲刺闪避无敌帧（`Invincibility.SOURCE_DASH_DODGE`）免疫。
+
+- **判定机制**：
+  - `AttackData.ignores_dodge_invincibility`（默认 `false`）：在 `common/attack_data.gd` 中声明。
+  - `Invincibility.is_active_excluding(excluded_sources)`：判断当前是否存在除指定排除列表外的生效中无敌来源。
+  - `Hurtbox.is_invincible_to(data)`：当 `data.ignores_dodge_invincibility == true` 时，仅忽略 `dash_dodge`，仍受 `damage_protection`、`death`、`manual` 等其他无敌来源保护；`Hitbox` 与 `Hurtbox.receive_hit()` 统一走此入口判定。
+- **弹反交互**：
+  - 仅持有 `dash_dodge` 闪避无敌帧时，若玩家同时开启弹反窗口（`is_parrying`），依然可以正常弹反金光攻击（`parry_overlapping_attacks()` 同样按排除 `dash_dodge` 判断）；未开启弹反时则会正常命中扣血。
+- **当前已接入的金光攻击清单**：
+  - **怨灵附体的古剑**（`enemies/ruin_sword.gd`）：金光蓄力后的突刺（`_begin_dash()`）。弹反两次后的反击飞剑不标记此属性。
+  - **琪斯美 Boss**（`enemies/kisume_boss.gd`）：折线冲刺（`ZIGZAG_DASH` / `_begin_zigzag_dash_move()`）与三连俯冲（`SWOOP_DASH` / `_begin_swoop_dash()`）。红光下砸、地面滚桶与反弹滚桶仍可被闪避无敌帧免疫。
+
 ## 接口参考
 
 ### `Hurtbox` 方法
@@ -75,6 +89,7 @@ hurtbox.tick_invincibility(delta: float)
 
 # 查询接口
 hurtbox.is_invincible                                  # 是否存在任意生效中的无敌来源
+hurtbox.is_invincible_to(data: AttackData) -> bool     # 针对具体攻击是否无敌（金光攻击会忽略 dash_dodge）
 hurtbox.has_invincibility(source: StringName) -> bool  # 指定来源是否生效
 hurtbox.get_invincibility_remaining(source: StringName) -> float  # 剩余时长（未生效为 0.0，持久为 INF）
 hurtbox.get_active_invincibility_sources() -> Array[StringName]   # 当前全部生效来源列表
@@ -131,3 +146,4 @@ hurtbox.get_active_invincibility_sources() -> Array[StringName]   # 当前全部
 - 创建本文档并补充 [tests/invincibility_system_test.gd](../tests/invincibility_system_test.gd) 与 [tests/dash_interrupt_test.gd](../tests/dash_interrupt_test.gd) 回归用例。
 - 新增屏幕上方无敌帧显示器（`DuelHUD/InvincibilityMonitor`），支持按数字键 `7`（含小键盘 `7`）切换显隐，实时展示所有当前生效的无敌帧来源及剩余时长，并在 `Invincibility.source_display_name()` 中集中维护中文展示名。
 - 将玩家受击保护无敌帧（`damage_protection`）默认时长调整为 `0.5s`（导出为 `damage_protection_duration`），并新增受击保护生效期间的人物透明度闪烁效果（`damage_protection_blink_interval = 0.05s`、`damage_protection_blink_min_alpha = 0.25`）。
+- 新增 `AttackData.ignores_dodge_invincibility`、`Invincibility.is_active_excluding()` 与 `Hurtbox.is_invincible_to(data)`，让怪物的金光攻击（古剑突刺、琪斯美 Boss 折线冲刺与三连俯冲）无法被玩家的闪避无敌帧（`dash_dodge`）免疫，同时保留受击保护/死亡/手动无敌的保护以及闪避期间的弹反判定。

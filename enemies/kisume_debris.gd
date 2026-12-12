@@ -12,6 +12,7 @@ const OUTLINE_SHADER := preload("res://assets/shaders/kisume_outline_unshaded.gd
 const ROCK_MAIN_COLOR := Color("#2a3642")
 const ROCK_DARK_COLOR := Color("#1a222b")
 const ROCK_LIGHT_COLOR := Color("#495b6c")
+const DEBRIS_IMMUNITY_UNTIL_FRAME_META := &"kisume_debris_immune_until_frame"
 
 static var _rock_texture: ImageTexture
 
@@ -21,6 +22,7 @@ static var _rock_texture: ImageTexture
 @export_range(0.3, 3.0, 0.1, "suffix:s") var max_reflected_lifetime: float = 1.6
 @export_range(1, 30, 1) var damage_to_player: int = 10
 @export_range(1, 30, 1) var reflected_damage: int = 5
+@export_range(0.0, 2.0, 0.05, "suffix:s") var parry_debris_immunity_duration: float = 0.50
 @export var erupt_outline_color: Color = Color(1.15, 0.86, 0.22, 1.0)
 @export var reflected_color: Color = Color(0.28, 0.80, 1.0, 1.0)
 @export_range(0.0, 1.0, 0.05) var reflected_afterimage_opacity: float = 0.7
@@ -46,6 +48,22 @@ var _outline: Sprite2D
 var _outline_material: ShaderMaterial
 var _dust: CPUParticles2D
 var _cleaned_up: bool = false
+var _immunity_suppressed_player: bool = false
+
+
+static func grant_debris_immunity(target: Node, duration_sec: float) -> void:
+	if not is_instance_valid(target) or duration_sec <= 0.0:
+		return
+	var frames := maxi(1, ceili(duration_sec * float(Engine.physics_ticks_per_second)))
+	var until_frame := Engine.get_physics_frames() + frames
+	var current_until := int(target.get_meta(DEBRIS_IMMUNITY_UNTIL_FRAME_META, 0))
+	target.set_meta(DEBRIS_IMMUNITY_UNTIL_FRAME_META, maxi(current_until, until_frame))
+
+
+static func is_target_debris_immune(target: Node) -> bool:
+	if not is_instance_valid(target) or not target.has_meta(DEBRIS_IMMUNITY_UNTIL_FRAME_META):
+		return false
+	return Engine.get_physics_frames() < int(target.get_meta(DEBRIS_IMMUNITY_UNTIL_FRAME_META, 0))
 
 
 func _ready() -> void:
@@ -73,6 +91,7 @@ func _physics_process(delta: float) -> void:
 	_age += elapsed
 
 	if rock_state == RockState.ERUPTING:
+		_sync_debris_immunity()
 		_velocity.y += _gravity_y * elapsed
 		global_position += _velocity * elapsed
 		_sprite.rotation += _spin_speed * elapsed
@@ -108,6 +127,12 @@ func _tick_reflected(elapsed: float) -> void:
 func on_parried(parrier: Node2D) -> void:
 	if rock_state != RockState.ERUPTING:
 		return
+	grant_debris_immunity(parrier, parry_debris_immunity_duration)
+	var tree := get_tree()
+	if tree != null:
+		for rock in tree.get_nodes_in_group(&"kisume_debris_rocks"):
+			if is_instance_valid(rock) and rock != self and rock.has_method(&"_sync_debris_immunity"):
+				rock._sync_debris_immunity()
 	rock_state = RockState.REFLECTED
 	_parrier = parrier if is_instance_valid(parrier) else null
 	_age = 0.0
@@ -244,6 +269,19 @@ func _setup_hitbox() -> void:
 	data.knockback = Vector2(90.0, -100.0)
 	_hitbox.activate(data)
 	_hitbox.hit_confirmed.connect(_on_hit_confirmed)
+	_sync_debris_immunity()
+
+
+func _sync_debris_immunity() -> void:
+	if rock_state != RockState.ERUPTING or not is_instance_valid(_target_player):
+		return
+	if is_target_debris_immune(_target_player):
+		if not (_target_player in _hitbox._hit_targets):
+			_hitbox._hit_targets.append(_target_player)
+		_immunity_suppressed_player = true
+	elif _immunity_suppressed_player:
+		_hitbox._hit_targets.erase(_target_player)
+		_immunity_suppressed_player = false
 
 
 func _step_afterimages(delta: float) -> void:

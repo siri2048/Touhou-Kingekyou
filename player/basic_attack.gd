@@ -117,6 +117,7 @@ var _dash_end_attack_queued: bool:
 var _dash_combo_offset: int = 0
 
 @onready var juice: Node = get_node("/root/Juice")
+@onready var sfx: Node = get_node_or_null("/root/Sfx")
 @onready var inputs: Node = get_node("/root/InputBuffer")
 @onready var actor: CharacterBody2D = get_parent() as CharacterBody2D
 @onready var body_sprite: Sprite2D = actor.get_node("Sprite")
@@ -596,6 +597,9 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
 		cross_hitbox._hit_targets = _cross_hits
 	_update_sword_hitbox(i)
 	if is_attacking:
+		if sfx != null:
+			var pitch_mult := 1.06 if step == 2 else (1.03 if direction.y != 0.0 else 1.0)
+			sfx.play(&"combat_sword_light", pitch_mult)
 		attack_started.emit(step)
 
 
@@ -652,6 +656,8 @@ func play_hit_feedback(hit_pos: Vector2, direction: Vector2) -> void:
 	get_tree().current_scene.add_child(impact)
 	impact.global_position = hit_pos
 	actor.restore_dash_on_hit()
+	if sfx != null:
+		sfx.play(&"combat_hit_enemy")
 	juice.hitstop(hitstop_duration)
 	juice.shake(hit_shake_intensity, hit_shake_duration)
 
@@ -695,6 +701,8 @@ func _launch_knives(direction: Vector2 = Vector2.ZERO) -> void:
 	knives.returned.connect(_on_knives_returned.bind(knives))
 	flying_knives = knives
 	get_tree().current_scene.add_child(knives)
+	if sfx != null:
+		sfx.play(&"combat_sword_light", 1.14)
 	attack_started.emit(3)
 
 

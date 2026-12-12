@@ -76,7 +76,7 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 | 阶段 | 血量区间 | 可用招式池 | 调度规则 |
 | --- | --- | --- | --- |
 | **一阶段** | `200 → 100` | `SLAM`、`ROLL` | 首招固定 `SLAM`；之后以 `repeat_action_chance`（默认 `0.45`）概率连发同招，连续达到 `max_consecutive_same_action`（默认 `2`）次时强制切换另一招。 |
-| **转阶段** | `100`（锁血） | `PHASE_TRANSITION`（`0.85s`） | 一阶段任何伤害导致 `current_hp - damage <= 100` 时强制锁血于 `100`，立刻清理所有活动判定/拖尾/预警线并开启 `hurtbox.is_invincible = true`（免疫伤害与弹反），高频左右抖动并震屏 `Juice.shake(4.5, 0.25)`；结束后解除无敌并**必定立刻释放二阶段加速版 `SLAM`**。 |
+| **转阶段** | `100`（锁血） | `PHASE_TRANSITION`（`0.85s`） | 一阶段任何伤害导致 `current_hp - damage <= 100` 时强制锁血于 `100`，立刻清理所有活动判定/拖尾/预警线并开启 `hurtbox.is_invincible = true`（免疫伤害与弹反），高频左右抖动、震屏 `Juice.shake(4.5, 0.25)`，并向左右对称弹出 2 颗可拾取红心（[common/heart_pickup.gd](../common/heart_pickup.gd)，6 帧 `heart_object.png`，满血不吸收，未满血回复 1 血并在玩家碰撞箱内原地生成非像素、无重力的红色光粒子）；结束后解除无敌并**必定立刻释放二阶段加速版 `SLAM`**。 |
 | **二阶段** | `100 → 0` | `SLAM`（权 0.20）、`RICOCHET`（权 0.30）、`ZIGZAG_DASH`（权 0.20）、`SPIRAL_WISP`（权 0.20）、`SWOOP_COMBO`（权 0.22） | 每次按权重随机抽取；与上一招相同时，权重乘以重复系数（`RICOCHET` 为 `p2_ricochet_repeat_chance = 0.25`，其余为 `repeat_action_chance = 0.45`）；若连续次数达到 `max_consecutive_same_action`（默认 `2`），则该招权重归零强制换招。 |
 
 ---
@@ -86,8 +86,8 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 | 序号 | 枚举 / 中文名 | 阶段 | 使用贴图 | 接触伤害 | 提示闪光 | 能否完美弹反 | 弹反成功结果 | 衍生实体 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `SLAM` 尖刺下砸 | 一 / 二 | `barrel.png` + 12 尖刺 | 10 | 红色 | 本体不可；**碎石可弹** | 碎石变蓝反飞砸 Boss（基础 5 伤，带 3s 动态减伤与 2 倍普攻上限） | 左右贴地碎石波（`KisumeDebrisWave`） |
-| 2 | `ROLL` 弹墙滚动 | 一 | `barrel_roll.png` | 10 | 无 | **可弹反**（全向） | 立刻进入 `STUNNED`（1.0s） | 每次撞墙在对侧召唤 1 只随机小怪 |
-| 3 | `RICOCHET` 弹射冲击 | 二 | `barrel_roll.png` | 10 | 无 | **可弹反**（全向） | 立刻进入 `STUNNED`（1.0s） | 启动前摇左右各召唤 1 只随机小怪 |
+| 2 | `ROLL` 弹墙滚动 | 一 | `barrel_roll.png` | 10 | 无 | **可弹反**（全向） | 立刻进入 `STUNNED`（1.0s） | 每次撞墙在对侧天降 1 只小怪（70% 持剑骷髅 / 30% 持盾骷髅） |
+| 3 | `RICOCHET` 弹射冲击 | 二 | `barrel_roll.png` | 10 | 无 | **可弹反**（全向） | 立刻进入 `STUNNED`（1.0s） | 启动前摇天降 2 只持剑骷髅（左右各 1）或 1 只古剑 |
 | 4 | `ZIGZAG_DASH` 折线冲刺 | 二 | `barrel_roll.png` | 10 | 金色 + 流动红预警线 | **可弹反**（全向） | 立刻打断双趟冲刺并进入 `STUNNED` | 流动红预警线 + 白金拐点闪光 |
 | 5 | `SPIRAL_WISP` 螺旋鬼火 | 二 | `barrel_roll.png` | 无（本体）；鬼火 10 | 红色（齐射） | **不可弹反** | — | 约 20–24 颗青色鬼火弹幕（`KisumeWispBullet`） |
 | 6 | `SWOOP_COMBO` 三连俯冲 | 二 | `barrel_roll.png` | 10（仅冲刺段） | 金色（每段前） | **可弹反**（全向） | 累计弹反 ≥ 2 次 **且** 第 3 次弹反成功才进入 `STUNNED`，否则弹回悬停点继续 | 无 |
@@ -110,12 +110,13 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
   - 激活接触伤害（10 点、不可弹反、不可拼刀，击退 `(180, -140)`），生成加宽红色 `MuramasaDashTrail`（半宽 `48`，`energy = 3.0`）与红色残影，垂直砸向地面。
   - 二阶段全面提速：上升 `0.48s → 0.32s`、锁定 `0.18s → 0.11s`、下落速度 `900 → 1180 px/s`、砸空卡地 `1.0s → 0.60s`、命中收招 `0.35s → 0.22s`。
 - **落地结算与碎石冲击波**：
-  - 落地帧立即结算一次重叠伤害后关闭判定与拖尾，尖刺在 `0.05s` 内收回，触发垂直震屏 `Juice.shake(3.8, 0.16, DOWN)`。
+  - 落地帧立即结算一次重叠伤害后关闭判定与拖尾，尖刺在 `0.05s` 内收回，触发垂直震屏 `Juice.shake(3.8, 0.16, DOWN)` 与低音加重版木桶撞击音效 `barrel_hit_wall`（音高 `0.82`、音量 `+1.0 dB`）。
   - 若未砸中玩家，进入较长的 `SLAM_STUCK` 摇晃硬直（露出安全输出窗口）；若砸中玩家，仅经短暂 `SLAM_RECOVER` 即回归自由态。
   - **左右碎石波（`KisumeDebrisWave` + `KisumeDebris`）**：
     - 落地同时向左右双向发射，每步间隔 `32 px`，最远推进 `debris_max_range_tiles = 7` 格（`224 px`），波速间隔一阶段 `0.14s`、二阶段 `0.099s`。每步通过墙面与地面射线贴合地形，遇墙、断崖或场地边界自动终止。
     - 每块碎石（碰撞 `28×26`，`z_index = 4`）以 `360 ± 28 px/s` 上抛并旋转，附带灰土粒子和**金色外轮廓**，对玩家造成 10 点伤害、**可完美弹反**。
     - 碎石的 `Hitbox.owner_actor` 指向碎石自身，因此弹反碎石只会弹飞碎石，不会误把 Boss 击晕。
+    - **弹反后短期碎石免疫**：玩家成功弹反任意一块碎石后，立即获得 `debris_parry_immunity_duration`（默认 `0.50s`）的**仅针对碎石**的短期免疫（使用基于物理帧的 metadata 标记，不开启全局无敌，不影响其他招式或小怪伤害），避免连续跑动吃碎石导致判定重叠或误伤。
     - 被完美弹反后进入 `REFLECTED` 状态：外轮廓转为**亮蓝色**并生成 `0.7` 不透明度蓝色残影，以 `680 px/s` 追踪 Boss `Hurtbox`，撞击后造成基础 `5` 点伤害（不穿透无敌）、触发轻震屏和碎裂粒子；任何方式销毁时都会播放 `SpritePixelDeathVfx` 像素崩散特效（若 Boss 已阵亡则安全沿原方向飞至超时自毁）。
     - **弹反碎石动态减伤与 3 秒伤害上限**：碎石反弹的 `AttackData` 带有 `damage_source = &"kisume_debris"` 标记，仅作用于碎石来源（不影响咲夜普攻与其他技能）。Boss 维护 `debris_dr_window = 3.0s` 的滑动伤害记录窗口，上限动态取玩家普攻伤害的 `debris_dr_max_basic_attacks = 2.0` 倍（默认 `2 × 10 = 20`）；每次连续命中按 `debris_dr_decay ^ recent_hits`（默认 `0.80^n`）递减并受剩余上限严格钳制（默认连砸伤害序列 `5 → 4 → 3 → 3 → 2 → 2 → 1 → 0…`，即便处于 1.5 倍僵直增伤下也绝不超过 20）。达到上限后，后续碎石伤害为 `0`，但**仍保留全部受击特效**（Boss 受击闪白与位移、碎石蓝色碎裂粒子、轻震屏及像素崩散）；超过 3 秒的旧记录滑出窗口后自动恢复。
 
@@ -125,10 +126,10 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 - **方向与滚帧**：
   - 初始滚动方向优先采用咲夜当前普攻方向，其次取咲夜面朝方向（`Sprite.flip_h == true` 为右）。
   - 进入 `ROLL_ACTIVE` 后切换为 12 帧 `barrel_roll.png`，每横向移动 `10 px` 推进 1 帧（向左反向滚帧），速度由 `120 px/s` 以 `420 px/s²` 加速至 `460 px/s`。
-- **地面震动与石头粒子反馈**：
-  - 在 `ROLL_ACTIVE` 贴地滚动期间，以 `source_key = &"kisume_roll_rumble"` 触发持续低频小幅**上下垂直震屏**（`roll_rumble_shake_intensity = 0.55`、`roll_rumble_shake_duration = 0.12s`、`roll_rumble_shake_freq_scale = 0.45`，纯垂直轴 `Vector2.DOWN`，通过多源震屏系统与撞墙水平震屏及受击震屏独立叠加），同时在**场地整个地面范围**（`RollArenaStoneParticles`）与**木桶接地后方**（`RollBarrelStoneParticles`）持续生成小型 `#404839` 石头色像素碎石粒子（受 `TimeArts` 速率缩放，离地、晕眩或收招时立即停止发射让在空粒子自然落下）。
+- **地面震动、滚桶音效与石头粒子反馈**：
+  - 在 `ROLL_ACTIVE` 贴地滚动期间，循环播放 `barrel_rolling` 音效（音高随滚速在 `0.88–1.18` 间变化并受 `TimeArts` 缩放；时停时自动暂停，离地、撞墙、弹反晕眩、转阶段或死亡时立即停止），以 `source_key = &"kisume_roll_rumble"` 触发持续低频小幅**上下垂直震屏**（`roll_rumble_shake_intensity = 0.55`、`roll_rumble_shake_duration = 0.12s`、`roll_rumble_shake_freq_scale = 0.45`，纯垂直轴 `Vector2.DOWN`，通过多源震屏系统与撞墙水平震屏及受击震屏独立叠加），同时在**场地整个地面范围**（`RollArenaStoneParticles`）与**木桶接地后方**（`RollBarrelStoneParticles`）持续生成小型 `#404839` 石头色像素碎石粒子（受 `TimeArts` 速率缩放，离地、晕眩或收招时立即停止发射让在空粒子自然落下）。
 - **撞墙弹跳与召唤**：
-  - 本次招式随机抽取目标弹墙次数 `2–3` 次。撞墙时进入 `ROLL_WALL_BOUNCE`：触发**横向中规模震屏**（`roll_wall_shake_intensity = 5.8`、`roll_wall_shake_duration = 0.24s`，纯水平轴 `Vector2(±1, 0)`，与滚动震动平滑叠加）与墙面石头碎屑喷溅，同时以向上 `310`、水平 `195` 弹起，落地后自动追加一次 `95` 初速（水平 `×0.85`）的小跳，再次落地后恢复 `ROLL_ACTIVE` 加速滚动。
+  - 本次招式随机抽取目标弹墙次数 `2–3` 次。撞墙时进入 `ROLL_WALL_BOUNCE`：播放 `barrel_hit_wall` 音效（音高 `1.0`），触发**横向中规模震屏**（`roll_wall_shake_intensity = 5.8`、`roll_wall_shake_duration = 0.24s`，纯水平轴 `Vector2(±1, 0)`，与滚动震动平滑叠加）与墙面石头碎屑喷溅，同时以向上 `310`、水平 `195` 弹起，落地后自动追加一次 `95` 初速（水平 `×0.85`）的小跳，再次落地后恢复 `ROLL_ACTIVE` 加速滚动。
   - **每次撞墙重置命中记录**并在**弹射后的反方向场地边缘召唤 1 只随机小怪**。
   - 达到目标弹墙次数的最后一次弹起后，Boss 在空中越过顶点时直接结束滚动并衔接到下一个招式，形成流畅连段。
 - **弹反**：接触伤害 10，全向可弹反；完美弹反立即进入 `STUNNED`（`1.0s`）。
@@ -140,7 +141,7 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 - **斜向弹力球运动**：
   - 以 `28°–52°` 随机斜向上方向起射，恒速 `520 px/s`（`barrel_roll.png` 滚动 + 红色残影）。
   - 使用 `move_and_collide` 最多 3 次子步处理墙角连续反弹，并兼顾无实体天花板时的虚拟顶壁反射；每次反射经 `_clamp_diagonal_dir()` 将方向分量下限钳制在 `0.35`，防止出现纯水平或纯垂直死循环。
-  - 最多反弹 `8` 次或持续 `5.0s` 后自然结束。每次弹墙重置接触命中表并触发轻震屏。
+  - 最多反弹 `8` 次或持续 `5.0s` 后自然结束。每次弹墙重置接触命中表，播放 `barrel_hit_wall` 音效（音高 `1.08`、音量 `-2.5 dB`）并触发轻震屏。
 - **弹反与受击**：接触伤害 10，普通攻击命中只扣血不打断；**完美弹反**立即击晕进入 `STUNNED`。
 
 ### 招式 4：折线冲刺（`ZIGZAG_DASH`｜二阶段）
@@ -155,8 +156,8 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
   - 预警前 `0.50s` 从起点向终点渐进射出，推进前沿附带 `0.85×` MEAC 白色星芒光点；射过每个拐弯点以及最终尾端时逐一点亮脉冲白色星芒光点（`34×34` 柔光晕 + `32×8` 与 `8×32` 交叉星芒，尾端光点用于自然收口）。
 - **金闪与高速冲刺**：
   - 预警剩余 `min(slam_flash_duration, zigzag_warn_duration)`（默认 `0.18s`）时触发**金色闪光**。
-  - 随后以 `2200 px/s` 严格沿折线推进：已经过的预警线实时裁切消失、已越过的拐点光点隐藏；每抵达一个锐角拐点重置命中表、触发轻量柔化拐点闪光（`kisume_corner_flashes`，`duration = 0.10s`、`peak_circle_radius = 4.5`、`bloom_alpha = 0.20`，避免连续高速反弹晃眼）并重新起段 `MuramasaDashTrail`（`start_collapsed = true`，消除折返拖尾畸变）同时轻震屏。
-- **弹反**：接触伤害 10，全向可弹反；任意一趟被完美弹反都会立刻清空预警线、结束两趟循环并进入 `STUNNED`。
+  - 随后以 `2200 px/s` 严格沿折线推进：已经过的预警线实时裁切消失、已越过的拐点光点隐藏；每抵达一个锐角拐点重置命中表、触发轻量柔化拐点闪光（`kisume_corner_flashes`，`duration = 0.10s`、`peak_circle_radius = 4.5`、`bloom_alpha = 0.20`，避免连续高速反弹晃眼）、重新起段 `MuramasaDashTrail`（`start_collapsed = true`，消除折返拖尾畸变），同时播放清脆轻量的 `barrel_hit_wall`（音高 `1.18`、音量 `-4.5 dB`）并轻震屏。
+- **弹反**：接触伤害 10，全向可弹反；属于**金光攻击**（`ignores_dodge_invincibility = true`），无法被玩家的冲刺闪避无敌帧免疫（详见 [无敌帧系统](invincibility.md#穿透闪避无敌帧的攻击金光攻击)）。任意一趟被完美弹反都会立刻清空预警线、结束两趟循环并进入 `STUNNED`。
 
 ### 招式 5：螺旋鬼火（`SPIRAL_WISP`｜二阶段）
 
@@ -166,7 +167,7 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
   - 先以 `640 px/s` 飞至场地正上方起点（以场地中心为圆心，初始半径取场地可用半宽与半高的较小值）。
   - 随后沿阿基米德螺线顺时针旋转 `3` 圈收拢至场地中心：
     $$r(p) = R (1 - p), \qquad \theta(p) = -\frac{\pi}{2} + 3 \cdot 2\pi p, \qquad p \in [0, 1]$$
-  - 起点处以及之后每沿螺线行进 `spiral_wisp_spacing = 56 px` 生成 1 颗 `KisumeWispBullet`，并记录其生成瞬间的径向朝外方向 `Vector2(cos(theta), sin(theta))`（默认井室约生成 20–24 颗）。
+  - 起点处以及之后每沿螺线行进 `spiral_wisp_spacing = 56 px` 生成 1 颗 `KisumeWispBullet`，播放轻柔的 `generate_fire` 音效（`-14.0 dB`），并记录其生成瞬间的径向朝外方向 `Vector2(cos(theta), sin(theta))`（默认井室约生成 20–24 颗）。
 - **中心蓄力与齐射**：
   - 抵达中心后原地小幅水平抖动蓄力 `1.2s`（类似折线预警时的抖动），结束时触发**红色闪光**并同时调用所有鬼火的 `launch()`，随后原地停留 `1.2s` 进入 `IDLE`。
 - **专用鬼火弹幕（`KisumeWispBullet`）**：
@@ -194,7 +195,7 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
   - 持续 `swoop_flash_lead_time = 0.08s`，通过共用的 `_spawn_zigzag_flash()` 触发增强柔化金色 `MuramasaFlashVfx` 闪光（光学洛伦兹-高斯柔光晕 + 细长十字星芒 + 柔边扩散环，所有同类红/金攻击前摇闪光统一共享该柔化表现），期间无接触伤害，速度按二次衰减公式平滑降至 `Vector2.ZERO`：
     $$\vec{v}(t_{\text{rem}}) = \vec{v}_0 \cdot \left(\frac{t_{\text{rem}}}{T_{\text{flash}}}\right)^2$$
 - **实时索敌三段俯冲（`SWOOP_DASH`）**：
-  - 持续 `swoop_dash_duration = 0.22s`，从闪光结束位置起冲，开启全向可弹反接触伤害（伤害 10）与红色拖尾、残影。
+  - 持续 `swoop_dash_duration = 0.22s`，从闪光结束位置起冲，开启全向可弹反接触伤害（伤害 10）与红色拖尾、残影；属于**金光攻击**（`ignores_dodge_invincibility = true`），无法被玩家的冲刺闪避无敌帧免疫（详见 [无敌帧系统](invincibility.md#穿透闪避无敌帧的攻击金光攻击)）。
   - **实时索敌**：冲刺过程中**每一物理帧都将贝塞尔终点更新为 `target_player.global_position`**，确保玩家移动或跳跃时依然准确命中；法向量始终依据起手侧 `_swoop_side` 固定朝向，避免玩家跨过 Boss 正下方时曲线控制点突变翻转。
   - **三次不同轨迹**（二次贝塞尔曲线 $B(t) = (1-t)^2 P_0 + 2(1-t)t P_1 + t^2 P_2$，`swoop_curve_bulge = 68 px`）：
     1. **第 1 次**：向斜向上凸的弧线（$P_1 = M + 2 \cdot 68 \cdot \hat{n}_{\text{up}}$）；
@@ -220,21 +221,22 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 ## 7. 小怪召唤系统
 
 - **触发时机**：
-  - 一阶段 `ROLL` 每次撞墙反弹：在弹射后的反方向场地边缘召唤 1 只。
-  - 二阶段 `RICOCHET` 前摇启动：场地左、右两侧各召唤 1 只。
-- **数量与生命周期**：
-  - 最多同时存活 `max_active_minions = 4` 只（自动剔除已销毁或进入 `State.DEAD` 的节点）。
+  - 一阶段 `ROLL` 每次撞墙反弹：在弹射后的反方向一侧天降 1 只随机小怪（`spawn_random_minion(side)`）。
+  - 二阶段 `RICOCHET` 前摇启动：调用 `spawn_phase2_wave()`，按 `p2_sword_spawn_chance`（默认 `0.5`）天降 **1 只古剑（`RUIN_SWORD`）** 或 **左右各 1 只持剑骷髅（`RUIN_SKELETON`）**。
+- **数量、防堆怪与生命周期**：
+  - **防堆怪上限（`is_minion_spawn_blocked()`）**：扫描场景中存活的 `enemies` 节点，若已存在 **≥ 2 只持剑骷髅**、**≥ 1 只持盾骷髅** 或 **≥ 1 只古剑**（满足其一），本次直接停止出怪。
+  - 同时受 `max_active_minions = 4` 总上限限制（自动剔除已销毁或进入 `State.DEAD` 的节点）。
   - `despawn_minions_on_death = true`：Boss 死亡时自动清理所有由其召唤的小怪。
-- **落点防贴脸**：在目标侧距墙 `36 px`、`68 px`、`104 px` 三个候选 X 坐标中，优先选择距离玩家 ≥ `48 px` 的位置，并向下发射地形射线贴地放置。
-- **默认带权配置表**（配置于 `kisume_boss.tscn` 且在脚本 `_ensure_default_spawn_table()` 中兜底）：
+- **天降生成与穿墙落入**：
+  - X 坐标在目标侧距墙 `36 px`、`68 px`、`104 px` 三个候选点中优先选择距离玩家 ≥ `48 px` 的位置；Y 坐标固定在 `min(camera_top, arena_top) - minion_sky_spawn_margin`（默认 `56 px`），确保小怪从**摄像机上方与井室顶壁之外**落下。
+  - **地面实体（持剑/持盾骷髅等）**：生成时临时屏蔽地形碰撞层（`TERRAIN_MASK`）并赋予初始下落速度与垂直锁定，避免被上方墙壁/天花板挡住；下落至距地面 `36 px` 内或超过 `minion_drop_nocollide_max_time`（默认 `2.5s`）时自动恢复原始 `collision_mask` 并稳稳落地（Boss 死亡或退出场景树时也会立即恢复）。
+  - **古剑（`RUIN_SWORD`）**：沿目标侧以 `minion_sword_drop_speed`（默认 `520 px/s`）从屏幕上方垂直降入场内待机锚点后接管自身 AI。
+- **一阶段默认带权配置表**（配置于 `kisume_boss.tscn` 且在脚本 `_ensure_default_spawn_table()` 中兜底）：
 
 | `KisumeSpawnEntry.MinionKind` | 对应敌人 | 默认权重 | 占比 |
 | --- | --- | --- | --- |
-| `KEDAMA_WHITE` | 白色毛玉 | `3.0` | 30% |
-| `KEDAMA_ROLLING` | 翻滚毛玉 | `2.5` | 25% |
-| `RUIN_SKELETON` | 持刀骷髅 | `2.0` | 20% |
-| `RUIN_BUBBLE` | 巨大鬼火泡 | `1.5` | 15% |
-| `KEDAMA_SPIKED` | 带刺毛玉 | `1.0` | 10% |
+| `RUIN_SKELETON` | 持剑骷髅 | `7.0` | 70% |
+| `RUIN_SHIELD` | 持盾骷髅 | `3.0` | 30% |
 
 此外，`KisumeSpawnEntry.MinionKind` 还支持配置 `KEDAMA_RED`（红毛玉）、`RUIN_SPIDER`（蜘蛛）、`RUIN_WISP`（青色鬼火）、`RUIN_SHIELD`（刀盾骷髅）、`RUIN_SWORD`（怨灵古剑）、`RUIN_FAIRY`（旧都妖精）以及任意 `CUSTOM_SCENE`。
 
@@ -281,6 +283,7 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 | `debris_dr_window` | `3.0s` | 同左 | 弹反碎石动态减伤与上限统计窗口 |
 | `debris_dr_decay` | `0.80` | 同左 | 窗口内每次连续命中后的动态减伤衰减系数 |
 | `debris_dr_max_basic_attacks` | `2.0` | 同左 | 窗口内碎石总伤上限（相对玩家普攻伤害的倍率，默认 20） |
+| `debris_parry_immunity_duration` | `0.50s` | 同左 | 玩家成功弹反碎石后获得的短期碎石专属免疫时长 |
 
 ### Action 2 — Barrel Roll / Action 3 — Ricochet
 
@@ -329,8 +332,11 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 
 | 分组 | 变量名 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Minion Spawning | `minion_spawn_table` | 见第 7 节 | 带权小怪列表 |
+| Minion Spawning | `minion_spawn_table` | 见第 7 节 | 一阶段带权小怪列表（默认 70% 持剑骷髅 / 30% 持盾骷髅） |
 | Minion Spawning | `max_active_minions` / `despawn_minions_on_death` | `4` / `true` | 同时存活上限与死后清怪开关 |
+| Minion Spawning | `p2_sword_spawn_chance` | `0.5` | 二阶段刷出 1 只古剑（而非 2 只持剑骷髅）的概率 |
+| Minion Spawning | `minion_sky_spawn_margin` / `minion_drop_nocollide_max_time` | `56.0` / `2.5s` | 天降生成高于镜头/顶壁的余量与临时穿墙最大保护时长 |
+| Minion Spawning | `minion_sword_drop_speed` | `520.0` | 古剑从天降入场内的垂直速度 |
 | VFX | `spike_bloom_strength` / `spike_retract_duration` | `0.1` / `0.05s` | 尖刺辉光强度与落地收回时长 |
 | VFX | `red_outline_color` | `(1.15, 0.22, 0.18, 1.0)` | 常驻外轮廓红光颜色 |
 | VFX | `slam_flash_duration` / `slam_flash_color` / `slam_flash_core_color` | `0.18s` / 红 / 高亮红白 | 不可弹反红色闪光参数 |
@@ -339,6 +345,17 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 | VFX | `slam_flash_bloom_scale` / `bloom_alpha` / `rise_ratio` / `decay_power` | `1.0` / `0.45` / `0.18` / `1.8` | 闪光泛光与包络曲线 |
 | VFX | `afterimage_interval` / `lifetime` / `opacity` / `color` | `0.018s` / `0.14s` / `0.78` / 红 | 运动残影参数 |
 | VFX | `slam_trail_half_width` / `energy` / `color` | `48.0` / `3.0` / 红 | 高速拖尾参数 |
+
+### 木桶音效映射（[autoload/sfx.gd](../autoload/sfx.gd)）
+
+| 音效 ID | 源文件 | 触发时机 | 播放参数 |
+| --- | --- | --- | --- |
+| `barrel_rolling` | `assets/sfx/barrel_rolling.mp3` | `ROLL` 贴地滚动期间（`ROLL_ACTIVE`） | 循环播放；音高随滚速 `0.88–1.18` × `TimeArts` 缩放，时停自动暂停，离地/撞墙/晕眩/转阶段/死亡停止 |
+| `barrel_hit_wall` | `assets/sfx/barrel_hit_wall.wav` | `ROLL` 撞墙 / `SLAM` 落地 / `RICOCHET` 弹墙 / `ZIGZAG_DASH` 拐点 | `1.0 (0 dB)` / `0.82 (+1.0 dB)` / `1.08 (-2.5 dB)` / `1.18 (-4.5 dB)` |
+| `barrel_break` | `assets/sfx/barrel_break.wav` | 弹反破防晕眩 / 转入二阶段 / Boss 死亡 | `1.06 (-2.0 dB)` / `0.92 (+0.5 dB)` / `0.85 (+1.5 dB)` |
+| `generate_fire` | `assets/sfx/generate_fire.wav` | `SPIRAL_WISP` 每次生成鬼火 | `-24.0 dB`（轻柔防叠音），音高 `0.94–1.12`，最小间隔 `0.04s` |
+| `fire_burning` | `assets/sfx/fire_burning.wav` | 螺旋鬼火 / 怪物鬼火 / 鬼火泡常驻 | 2D 中心音源循环播放，随机相位防叠加；怪物鬼火 `-18.0 dB`、鬼火泡 `-19.0 dB`、螺旋鬼火 `-28.0 dB`（随 `TimeArts` 暂停/变速） |
+| `heart_pickup` | `assets/sfx/heart_pickup.wav` | 玩家拾取转阶段红心回复生命 | `-3.0 dB`，音高 `0.96–1.05` |
 
 ---
 

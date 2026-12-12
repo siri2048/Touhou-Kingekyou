@@ -80,9 +80,17 @@ func get_active_invincibility_sources() -> Array[StringName]:
 	return invincibility.get_active_sources()
 
 
+## 判断当前受击区对指定攻击数据是否处于无敌状态。
+## 若攻击标记了 `ignores_dodge_invincibility`，则仅忽略 `dash_dodge` 闪避无敌帧。
+func is_invincible_to(data: AttackData) -> bool:
+	if data != null and data.ignores_dodge_invincibility:
+		return invincibility.is_active_excluding([Invincibility.SOURCE_DASH_DODGE])
+	return is_invincible
+
+
 func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2, direction := Vector2.ZERO,
 		source: Hitbox = null) -> bool:
-	if is_invincible or data == null or attacker == owner_actor:
+	if is_invincible_to(data) or data == null or attacker == owner_actor:
 		return false
 	if accepts_hit.is_valid() and not accepts_hit.call(data, attacker, direction):
 		if source != null:
@@ -99,7 +107,7 @@ func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2, direction
 
 
 func parry_overlapping_attacks() -> void:
-	if not is_parrying or is_invincible:
+	if not is_parrying or invincibility.is_active_excluding([Invincibility.SOURCE_DASH_DODGE]):
 		return
 	var shape_node := get_node("CollisionShape2D") as CollisionShape2D
 	var query := PhysicsShapeQueryParameters2D.new()

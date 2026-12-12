@@ -79,7 +79,7 @@ func _physics_process(_delta: float) -> void:
 			break
 		if area is Hurtbox and area.owner_actor != owner_actor:
 			var target: Node2D = area.owner_actor if area.owner_actor != null else area
-			if target in _hit_targets or area.is_invincible:
+			if target in _hit_targets or area.is_invincible_to(attack_data):
 				continue
 			var counter := area.trade_weapon as Hitbox
 			if counter != null and counter.active:
@@ -103,7 +103,7 @@ func _try_lethal_trade(other: Hitbox, hit_pos: Vector2) -> bool:
 		return false
 	var own := _owner_hurtbox()
 	var theirs := other._owner_hurtbox()
-	if own == null or theirs == null or own.is_invincible or theirs.is_invincible:
+	if own == null or theirs == null or own.is_invincible_to(other.attack_data) or theirs.is_invincible_to(attack_data):
 		return false
 	if not (_target_in_front(theirs) or body_hits(theirs)) \
 			or not (other._target_in_front(own) or other.body_hits(own)):
@@ -130,7 +130,7 @@ func _try_parry(areas: Array[Area2D]) -> bool:
 		return false
 	for area in areas:
 		if (area is Hurtbox and area.owner_actor != owner_actor
-				and area.is_parrying and not area.is_invincible):
+				and area.is_parrying and not area.is_invincible_to(attack_data)):
 			parry_by(area)
 			# 首次成功可能暂停场景，同帧其余攻击要在暂停前一并结算。
 			area.parry_overlapping_attacks()
@@ -141,7 +141,7 @@ func _try_parry(areas: Array[Area2D]) -> bool:
 func parry_by(parrier: Hurtbox) -> void:
 	if not active or attack_data == null or not attack_data.is_parryable:
 		return
-	if not parrier.is_parrying or parrier.is_invincible or parrier.owner_actor == owner_actor:
+	if not parrier.is_parrying or parrier.is_invincible_to(attack_data) or parrier.owner_actor == owner_actor:
 		return
 	deactivate()
 	parrier.receive_hit(attack_data, owner_actor, parrier.global_position)

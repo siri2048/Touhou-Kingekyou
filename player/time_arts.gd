@@ -2,10 +2,9 @@ extends Node2D
 
 const SuspendedKnife := preload("res://player/suspended_knife.gd")
 const SpriteFx := preload("res://common/skill_sprite_fx.gd")
+const TimeFieldClock := preload("res://common/time_field_clock.gd")
 const BLINK_DEPARTURE := preload("res://assets/vfx/time_arts/blink_departure.tres")
 const BLINK_ARRIVAL := preload("res://assets/vfx/time_arts/blink_arrival.tres")
-const TIME_FIELD := preload("res://assets/vfx/time_arts/time_field.tres")
-const FIELD_WINDUP_FRAMES := preload("res://assets/vfx/time_arts/field_windup.tres")
 const KNIFE_WINDUP_FRAMES := preload("res://assets/vfx/time_arts/knife_windup.tres")
 const STEP_WINDUP_FRAMES := preload("res://assets/vfx/time_arts/step_windup.tres")
 const PARRY_WINDUP_FRAMES := preload("res://assets/vfx/time_arts/parry_windup.tres")
@@ -31,6 +30,12 @@ const ACTIONS: Array[StringName] = [&"suspend_knives", &"time_step", &"private_s
 @export_range(0.1, 10.0, 0.1) var field_duration := 2.0
 @export_range(16.0, 640.0, 1.0) var field_radius := 168.0
 @export_range(0.05, 1.0, 0.01) var field_rate := 0.35
+## 时停领域生成展开动画时长（秒）。
+@export_range(0.05, 1.2, 0.01, "suffix:s") var field_spawn_duration := 0.26
+## 时停领域结束消散动画时长（秒）。
+@export_range(0.05, 1.5, 0.01, "suffix:s") var field_fade_out_duration := 0.34
+## 时停领域边缘柔和羽化宽度（相对半径比例）。
+@export_range(0.08, 0.5, 0.01) var field_edge_softness := 0.26
 
 @onready var actor := get_parent() as CharacterBody2D
 var energy := 0.0
@@ -48,8 +53,8 @@ var _parry_rewarded := false
 var _parry_cue: AnimatedSprite2D
 var _knife_cue: AnimatedSprite2D
 var _step_cue: AnimatedSprite2D
-var _field_fx: AnimatedSprite2D
-var _field_cue: AnimatedSprite2D
+var _field_fx: TimeFieldClock
+var _field_cue: TimeFieldClock
 var _buffered: Array[StringName] = []
 
 
@@ -82,11 +87,12 @@ func _physics_process(delta: float) -> void:
 			_time_step(_step_direction)
 	if field_left > 0.0:
 		field_left = maxf(0.0, field_left - delta)
-		if field_left == 0.0 and is_instance_valid(_field_fx):
-			_field_fx.hide()
-			_field_fx.queue_free()
-			_field_fx = null
-		queue_redraw()
+		if field_left == 0.0:
+			if is_instance_valid(_field_fx):
+				_field_fx.begin_disappear()
+				_field_fx = null
+		elif is_instance_valid(_field_fx):
+			_field_fx.set_active_time_left(field_left, field_duration)
 	if field_cast_left > 0.0:
 		_advance_field_cast(delta)
 	for action in ACTIONS:
@@ -269,46 +275,36 @@ func _start_field_cast() -> void:
 		_activate_field()
 		return
 	field_cast_left = field_windup
-	_field_cue = SpriteFx.make(FIELD_WINDUP_FRAMES, Vector2(48, 32))
+	_field_cue = TimeFieldClock.new()
 	_field_cue.name = "PrivateSquareWindup"
-	_field_cue.top_level = true
-	_field_cue.z_as_relative = false
-	_field_cue.z_index = -1
-	_field_cue.scale = Vector2(field_radius / 43.0, field_radius / 25.0)
 	add_child(_field_cue)
 	_field_cue.global_position = _field_center
-	queue_redraw()
+	_field_cue.setup_windup(field_radius, field_edge_softness)
 
 
 func _advance_field_cast(delta: float) -> void:
 	field_cast_left = maxf(0.0, field_cast_left - delta)
 	if field_cast_left <= 0.000001:
 		field_cast_left = 0.0
-		_field_cue.hide()
-		_field_cue.queue_free()
+		if is_instance_valid(_field_cue):
+			_field_cue.hide()
+			_field_cue.queue_free()
 		_field_cue = null
 		_activate_field()
 		return
 	var progress := 1.0 - field_cast_left / field_windup
-	var count := FIELD_WINDUP_FRAMES.get_frame_count(&"default")
-	_field_cue.frame = clampi(floori(progress * count), 0, count - 1)
-	queue_redraw()
+	if is_instance_valid(_field_cue):
+		_field_cue.set_windup_progress(progress)
 
 
 func _activate_field() -> void:
 	field_left = field_duration
-	_field_fx = SpriteFx.make(TIME_FIELD, Vector2(48, 31))
+	_field_fx = TimeFieldClock.new()
 	_field_fx.name = "PrivateSquareCircle"
-	_field_fx.top_level = true
-	_field_fx.z_as_relative = false
-	_field_fx.z_index = -1
-	# 贴图内侧的椭圆拉成圆形，实际边界由上方倒计时环标明。
-	_field_fx.scale = Vector2(field_radius / 43.0, field_radius / 25.0)
-	_field_fx.modulate = Color(0.75, 0.95, 1.15, 0.65)
 	add_child(_field_fx)
 	_field_fx.global_position = _field_center
-	_field_fx.play(&"default")
-	queue_redraw()
+	_field_fx.setup_active(field_radius, field_duration, field_spawn_duration,
+		field_fade_out_duration, field_edge_softness)
 
 
 func _clear() -> void:
@@ -326,22 +322,3 @@ func _clear() -> void:
 	_parry_cue = null
 	_knife_cue = null
 	_step_cue = null
-	queue_redraw()
-
-
-func _draw() -> void:
-	if field_cast_left > 0.0:
-		var cast_progress := 1.0 - field_cast_left / field_windup
-		draw_arc(to_local(_field_center), field_radius, -PI / 2, -PI / 2 + TAU * cast_progress,
-			72, Color(0.62, 0.92, 1.0, 0.85), 2.0, true)
-	if field_left > 0.0:
-		var center := to_local(_field_center)
-		var timer := field_left / maxf(field_duration, 0.01)
-		draw_circle(center, field_radius, Color(0.17, 0.49, 0.82, 0.09))
-		draw_arc(center, field_radius, 0, TAU, 96, Color(0.44, 0.76, 1, 0.36), 1.0, true)
-		draw_arc(center, field_radius - 5, -PI / 2, -PI / 2 + TAU * timer,
-			96, Color(0.60, 0.86, 1.0, 0.78), 2.0, true)
-		for tick in range(12):
-			var axis := Vector2.from_angle(TAU * tick / 12.0)
-			draw_line(center + axis * (field_radius - 15), center + axis * (field_radius - 9),
-				Color(0.64, 0.85, 1.0, 0.55), 1.0, true)

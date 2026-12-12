@@ -9,6 +9,7 @@ var reach := 88.0
 var half_width := 22.0
 var duration := 0.16
 var tint := Color(1, 0.4, 0.13)
+var disable_bloom := false
 var _elapsed := 0.0
 var _sample_time := 0.0
 var _history := PackedVector2Array()
@@ -48,6 +49,11 @@ func _ready() -> void:
 	_particles.material.set_shader_parameter("energy", 3.0)
 	_particles.visibility_rect = Rect2(-200, -200, 400, 400)
 	add_child(_particles)
+	if disable_bloom:
+		var bloom := BloomControl.new()
+		bloom.name = "BloomControl"
+		bloom.bloom_enabled = false
+		add_child(bloom)
 	_sample(0)
 
 func _process(delta: float) -> void:

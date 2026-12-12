@@ -179,7 +179,7 @@ func _run() -> void:
 	await physics_frame
 	var cast_origin := player.global_position
 	await key(KEY_F)
-	var cue := arts.get_node_or_null("PrivateSquareWindup") as AnimatedSprite2D
+	var cue := arts.get_node_or_null("PrivateSquareWindup") as Node2D
 	check(cue != null and cue.global_position.is_equal_approx(cast_origin), "F previews the cast position")
 	check(arts.field_left == 0.0 and arts.field_cast_left > 0.0 and enemy._time_rate() == 1.0,
 		"the preview plays before enemies are slowed")

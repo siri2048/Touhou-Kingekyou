@@ -23,6 +23,10 @@ func _run() -> void:
 	arena = Node2D.new()
 	root.add_child(arena)
 	current_scene = arena
+	var test_cam := Camera2D.new()
+	test_cam.position = Vector2.ZERO
+	arena.add_child(test_cam)
+	test_cam.make_current()
 	_solid(Vector2(0, 16), Vector2(512, 32))
 	_solid(Vector2(-241, -144), Vector2(20, 320))
 	_solid(Vector2(241, -144), Vector2(20, 320))
@@ -35,6 +39,8 @@ func _run() -> void:
 	await _check_hazards()
 	await _check_skeletons()
 	await _check_shield_attack_range()
+	test_cam.enabled = false
+	await process_frame
 	await _check_sword()
 	await _check_fairy()
 	print("RUINS ENEMIES: %d checks, %d failures" % [checks, failures])
@@ -316,6 +322,9 @@ func _check_skeletons() -> void:
 		and skeleton._tip_glow.position.is_equal_approx(Vector2(skeleton._facing * tip_offset.x, tip_offset.y))
 		and not skeleton._attack_vfx._charge.visible,
 		"the sword skeleton displays the white MEAC LightStar glint at its blade tip during windup")
+	var tip_bloom := skeleton._tip_glow.get_node_or_null(^"BloomControl") as BloomControl
+	check(tip_bloom != null and not tip_bloom.bloom_enabled,
+		"skeleton tip glint disables bloom via BloomControl to avoid HDR hard edges")
 	for _frame in range(65):
 		await physics_frame
 		if skeleton.weapon.active:
@@ -325,6 +334,13 @@ func _check_skeletons() -> void:
 		and skeleton.hit_flash_sprite.frame >= 6
 		and not skeleton._tip_glow.visible,
 		"the skeleton lunges quickly and swings")
+	var slashes := get_nodes_in_group(&"slash_effects")
+	var slash_node := slashes.back() as SlashVisual if not slashes.is_empty() else null
+	var slash_bloom := slash_node.get_node_or_null(^"BloomControl") as BloomControl if slash_node != null else null
+	check(slash_node != null and slash_node.custom_palette != null and not slash_node.show_sword_sprite
+		and is_equal_approx(skeleton._weapon_shape.size.x, skeleton.SKELETON_SLASH_RADIUS * skeleton.skeleton_slash_scale)
+		and slash_bloom != null and not slash_bloom.bloom_enabled,
+		"skeleton attack spawns white SlashVisual aligned with hitbox and disables bloom via BloomControl")
 	_key(KEY_I)
 	for _frame in range(20):
 		await physics_frame
@@ -364,8 +380,19 @@ func _check_skeletons() -> void:
 	shield._begin_windup(shield.Strike.RUSH)
 	shield._begin_swing()
 	check(is_zero_approx(shield.velocity.x), "shield skeleton swing does not lunge forward")
+	var block_sfx_ids: Array[StringName] = []
+	var sfx_node := root.get_node_or_null("Sfx")
+	var on_sfx := func(id: StringName, _pitch: float, _vol: float) -> void:
+		block_sfx_ids.append(id)
+	if sfx_node != null:
+		sfx_node.reset_cooldowns()
+		sfx_node.sfx_played.connect(on_sfx)
 	check(not shield.hurtbox.receive_hit(AttackData.new(), player, shield.hurtbox.global_position, Vector2.LEFT),
 		"the shield blocks frontal damage")
+	if sfx_node != null:
+		sfx_node.sfx_played.disconnect(on_sfx)
+	check(block_sfx_ids.has(&"shield_block"),
+		"blocking a frontal hit plays shield_block sfx")
 	check(shield.phase == shield.AttackPhase.CHASE and not shield.weapon.active and shield._guard_flash > 0.0,
 		"blocking a hit resets the shield skeleton state machine out of attack")
 	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/shield.png"),
@@ -415,8 +442,12 @@ func _check_skeletons() -> void:
 	shield._facing = 1.0
 	_place_player(Vector2(0, -63))
 	await _frames(6)
-	check(shield._strike == shield.Strike.UPPERCUT and shield.phase == shield.AttackPhase.WINDUP,
-		"the shield skeleton can aim above itself")
+	check(shield._strike != shield.Strike.UPPERCUT and shield.phase != shield.AttackPhase.WINDUP,
+		"the shield skeleton no longer attacks upward")
+	_place_player(Vector2(45, 0))
+	await _frames(3)
+	check(shield._strike == shield.Strike.RUSH and shield.phase == shield.AttackPhase.WINDUP,
+		"the shield skeleton winds up horizontally against a player in front")
 	check(shield.hit_flash_sprite.texture == load("res://assets/characters/skeleton/attack.png")
 		and shield.hit_flash_sprite.hframes == 8 and shield.hit_flash_sprite.frame <= 5,
 		"shield windup plays the attack.png preparation frames")
@@ -445,7 +476,7 @@ func _check_skeletons() -> void:
 
 
 func _check_shield_attack_range() -> void:
-	for point: Vector2 in [Vector2(61, 0), Vector2(-61, 0), Vector2(35, -72)]:
+	for point: Vector2 in [Vector2(85, 0), Vector2(-85, 0)]:
 		_place_player(point)
 		var shield := _spawn_fighter(1, Vector2.ZERO)
 		var lives := int(player.lives_left)
@@ -453,8 +484,7 @@ func _check_shield_attack_range() -> void:
 			await physics_frame
 			if player.lives_left < lives:
 				break
-		var expected_strike: int = shield.Strike.RUSH if point.y == 0.0 else shield.Strike.UPPERCUT
-		check(shield.position.x * signf(point.x) > 1.0 and shield._strike == expected_strike
+		check(shield.position.x * signf(point.x) > 1.0 and shield._strike == shield.Strike.RUSH
 			and player.lives_left == lives - 1,
 			"the shield skeleton closes the gap and hits a target at %s" % point)
 		shield.queue_free()
@@ -467,17 +497,71 @@ func _check_shield_attack_range() -> void:
 		"the shield skeleton winds up facing the initial target")
 	_place_player(Vector2(-45, 0))
 	var lives := int(player.lives_left)
-	var swung_wrong_way := false
-	for _frame in range(120):
+	var swung_initial_way := false
+	for _frame in range(60):
 		await physics_frame
-		if shield.weapon.active and shield.weapon.attack_direction == Vector2.RIGHT:
-			swung_wrong_way = true
-		if player.lives_left < lives:
+		if shield.weapon.active:
+			swung_initial_way = shield.weapon.attack_direction == Vector2.RIGHT
 			break
-	check(not swung_wrong_way and shield.weapon.attack_direction == Vector2.LEFT
-		and player.lives_left == lives - 1,
-		"the shield skeleton readjusts when the player crosses behind during windup")
+	check(swung_initial_way and shield._facing == 1.0
+		and player.lives_left == lives,
+		"the shield skeleton finishes its initial swing direction when the player crosses behind during windup")
 	shield.queue_free()
+	await process_frame
+
+	_place_player(Vector2(200, 0))
+	var runner := _spawn_fighter(0, Vector2(-100, 0))
+	await _frames(3)
+	check(not runner._navigator.searching and is_equal_approx(runner.velocity.x, runner.move_speed),
+		"the sword skeleton walks smoothly toward a distant same-floor player without A* pauses")
+	runner.queue_free()
+	await process_frame
+
+	_place_player(Vector2(100, 0))
+	var leaper := _spawn_fighter(1, Vector2(-100, -140))
+	for ghost in get_nodes_in_group(&"afterimages"):
+		ghost.queue_free()
+	leaper._start_skeleton_leap(leaper._find_ground_below_player())
+	check(leaper._leap_active and absf(leaper._leap_target.y) < 4.0,
+		"the shield skeleton leaps toward the ground below a lower player")
+	var saw_red_afterimage := false
+	var afterimage_below_enemy := true
+	var afterimage_low_opacity := true
+	for _frame in range(60):
+		await physics_frame
+		for ghost in get_nodes_in_group(&"afterimages"):
+			if ghost.tint.r > ghost.tint.g and ghost.tint.r > ghost.tint.b:
+				saw_red_afterimage = true
+			if ghost.z_index >= leaper.z_index or ghost.z_as_relative:
+				afterimage_below_enemy = false
+			if ghost.initial_opacity > 0.4:
+				afterimage_low_opacity = false
+		if not leaper._leap_active:
+			break
+	check(saw_red_afterimage and afterimage_below_enemy and afterimage_low_opacity,
+		"skeleton leap spawns lower-opacity red afterimages below the enemy layer")
+	check(not leaper._leap_active and leaper.global_position.distance_to(Vector2(100, 0)) < 12.0
+		and leaper._is_position_clear(leaper.global_position),
+		"the shield skeleton lands accurately on clear ground below the player after leaping")
+	leaper.global_position = Vector2(100, 18)
+	leaper._eject_from_wall()
+	check(leaper._is_position_clear(leaper.global_position),
+		"eject_from_wall forces a stuck skeleton out of solid geometry")
+	for ghost in get_nodes_in_group(&"afterimages"):
+		ghost.queue_free()
+	leaper.queue_free()
+	await process_frame
+
+	_place_player(Vector2(0, 0))
+	var offscreen_skel := _spawn_fighter(0, Vector2(0, 900))
+	await _frames(3)
+	check(not offscreen_skel._engaged and is_zero_approx(offscreen_skel.velocity.x),
+		"skeleton stays idle when outside the screen")
+	offscreen_skel._engaged = true
+	_place_player(Vector2(2000, 0))
+	check(offscreen_skel._tracks_player() and offscreen_skel._engaged,
+		"once engaged, a skeleton never disengages due to distance")
+	offscreen_skel.queue_free()
 	await process_frame
 
 
@@ -719,6 +803,40 @@ func _check_sword() -> void:
 		"when player corners the sword at screen edge, it hovers above the player while staying >=70%% in screen")
 	corner_sword.queue_free()
 	edge_cam.queue_free()
+	await process_frame
+
+	# 冲刺期间被玩家击中也计为弹反成功，非冲刺阶段依旧免疫玩家攻击。
+	_place_player(Vector2(4, 0))
+	player.hurtbox.is_invincible = true
+	var hit_sword: EnemyBase = SWORD.instantiate()
+	hit_sword.position = Vector2(-136, 0)
+	arena.add_child(hit_sword)
+	await _frames(3)
+	check(not hit_sword.hurtbox.receive_hit(AttackData.new(), player, hit_sword.hurtbox.global_position)
+		and hit_sword.parries == 0 and hit_sword.hurtbox.is_invincible,
+		"non-dash phases keep the ancient sword immune to player attacks")
+	for _frame in range(120):
+		await physics_frame
+		if hit_sword.phase == hit_sword.Phase.DASH:
+			break
+	check(hit_sword.phase == hit_sword.Phase.DASH and not hit_sword.hurtbox.is_invincible,
+		"the ancient sword becomes hittable during DASH")
+	var first_hit_ok := hit_sword.hurtbox.receive_hit(AttackData.new(), player, hit_sword.hurtbox.global_position)
+	check(first_hit_ok and hit_sword.parries == 1 and hit_sword.phase == hit_sword.Phase.PARRY_RECOIL
+		and hit_sword.hurtbox.is_invincible and hit_sword.state != EnemyBase.State.DEAD,
+		"hitting the dashing sword counts as the first parry and enters PARRY_RECOIL")
+	check(not hit_sword.hurtbox.receive_hit(AttackData.new(), player, hit_sword.hurtbox.global_position)
+		and hit_sword.parries == 1,
+		"parry recoil restores immunity so a single dash cannot be double-counted")
+	for _frame in range(120):
+		await physics_frame
+		if hit_sword.phase == hit_sword.Phase.DASH:
+			break
+	var second_hit_ok := hit_sword.hurtbox.receive_hit(AttackData.new(), player, hit_sword.hurtbox.global_position)
+	check(second_hit_ok and hit_sword.parries == 2 and hit_sword.phase == hit_sword.Phase.REFLECTED
+		and hit_sword.hurtbox.is_invincible,
+		"hitting the second dash counts as the second parry and enters REFLECTED")
+	hit_sword.queue_free()
 	await process_frame
 	player.hurtbox.is_invincible = false
 

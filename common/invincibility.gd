@@ -88,6 +88,14 @@ func is_active() -> bool:
 	return not _sources.is_empty()
 
 
+## 当前是否存在除指定排除列表外的生效中无敌来源。
+func is_active_excluding(excluded_sources: Array[StringName]) -> bool:
+	for source in _sources.keys():
+		if (source as StringName) not in excluded_sources:
+			return true
+	return false
+
+
 ## 查询指定来源当前是否生效。
 func has_source(source: StringName) -> bool:
 	return _sources.has(source)

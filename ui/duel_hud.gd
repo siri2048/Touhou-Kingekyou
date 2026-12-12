@@ -2,7 +2,6 @@ extends CanvasLayer
 
 const CampaignSave := preload("res://common/campaign_save.gd")
 
-const HEART_TEXTURE := preload("res://ui/heart.svg")
 const SCORE_PATH := "user://high_score.cfg"
 const LEVEL_SELECT_SCENE := "res://ui/level_select.tscn"
 const LIFE_FOLLOW_SECONDS := 1.0
@@ -29,7 +28,7 @@ const LIFE_RETURN_SECONDS := 0.45
 @onready var _high_score_label: Label = _stats.get_node("Scores/HighScore")
 @onready var _life_slot: MarginContainer = _stats.get_node("Life/StatusSlot")
 @onready var _life_status: Label = _life_slot.get_node("LifeStatus")
-@onready var _hearts: HFlowContainer = _stats.get_node("Life/Hearts")
+@onready var _hearts: HeartBar = _stats.get_node("Life/Hearts")
 @onready var _life_anchor: Marker2D = _player.get_node("LifeHudAnchor") if is_instance_valid(_player) else null
 @onready var _energy_label: Label = _stats.get_node("Meters/TimeEnergy/EnergyLabel")
 @onready var _clocks: Control = _stats.get_node("Meters/TimeEnergy/Clocks")
@@ -129,17 +128,10 @@ func _update_invincibility_monitor() -> void:
 
 func _update_life(remaining: int, capacity: int) -> void:
 	var label := "生命  %d / %d" % [remaining, capacity]
-	if label == _life_status.text and _hearts.get_child_count() >= capacity:
+	if label == _life_status.text and _hearts.remaining_lives == remaining and _hearts.max_lives == capacity:
 		return
 	_life_status.text = label
-	while _hearts.get_child_count() < capacity:
-		var heart := TextureRect.new()
-		heart.texture = HEART_TEXTURE
-		heart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_hearts.add_child(heart)
-	for heart in _hearts.get_children():
-		heart.visible = heart.get_index() < remaining
+	_hearts.set_lives(remaining, capacity)
 
 
 func _on_life_lost() -> void:
