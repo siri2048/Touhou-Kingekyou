@@ -225,8 +225,10 @@ size = Vector2(56, 36)
 [node name="Campaign" type="Node2D" unique_id=1809068370]
 script = ExtResource("1_campaign")
 
-[node name="Level1" type="Node2D" parent="." unique_id=329961337]
+[node name="Level1" type="Node2D" parent="." unique_id=329961337 node_paths=PackedStringArray("door_guards", "exit_door_guards")]
 script = ExtResource("s1_7_world")
+door_guards = [NodePath("Enemies/RuinFighter"), NodePath("Enemies/RuinFighter2")]
+exit_door_guards = [NodePath("Enemies/RuinFighter4"), NodePath("Enemies/RuinFighter5"), NodePath("Enemies/RuinFighter6"), NodePath("Enemies/Kedama5"), NodePath("Enemies/Kedama6"), NodePath("Enemies/Kedama7")]
 campaign_stage = 0
 player_lives = 5
 hide_victory_ui = true

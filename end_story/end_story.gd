@@ -1,40 +1,30 @@
 extends "res://begin story/begin_story.gd"
 
 const Ending := preload("res://end_story/scene_text.gd")
-const PATCHOULI_BODY := preload("res://end_story/portraits/patchouli_full.png")
-const PATCHOULI_FACE_REGIONS := [
-	Vector4(488, 294, 38, 32),
-	Vector4(576, 286, 30, 32),
-	Vector4(542, 346, 20, 13),
-]
-const PATCHOULI_EXPRESSION_SCALE := 0.89
-const PATCHOULI_EXPRESSIONS := {
-	"sleepy": [preload("res://end_story/portraits/patchouli_sleepy.png"),
-		Vector2(210, 235), Vector2(290, 229), Vector2(255, 283)],
-	"curious": [preload("res://end_story/portraits/patchouli_curious.png"),
-		Vector2(204, 231), Vector2(278, 218), Vector2(249, 282)],
-	"silent": [preload("res://end_story/portraits/patchouli_silent.png"),
-		Vector2(207, 213), Vector2(285, 210), Vector2(254, 267)],
-	"suggesting": [preload("res://end_story/portraits/patchouli_suggesting.png"),
-		Vector2(211, 216), Vector2(291, 208), Vector2(258, 269)],
+const PATCHOULI_ART := {
+	"body": preload("res://end_story/portraits/patchouli_full.png"),
+	"chin": Vector2(536, 371),
+	"expressions": {
+		"sleepy": [preload("res://end_story/portraits/patchouli_sleepy.png"),
+			Vector4(252.0, 307.0, 0.98, 0.98)],
+		"curious": [preload("res://end_story/portraits/patchouli_curious.png"),
+			Vector4(243.0, 307.0, 0.99, 0.975)],
+		"silent": [preload("res://end_story/portraits/patchouli_silent.png"),
+			Vector4(253.0, 290.0, 0.99, 0.98)],
+		"suggesting": [preload("res://end_story/portraits/patchouli_suggesting.png"),
+			Vector4(254.0, 289.0, 0.99, 0.975)],
+	},
 }
 
 @onready var _patchouli: TextureRect = %Patchouli
 @onready var _flash: ColorRect = %StoryFlash
 
-var _patchouli_face: ShaderMaterial
 var _flash_tween: Tween
 
 
 func _setup_dialogue() -> void:
 	_beats = Ending.BEATS
 	_portraits[Ending.PATCHOULI] = _patchouli
-	_patchouli.texture = PATCHOULI_BODY
-	_patchouli_face = ShaderMaterial.new()
-	_patchouli_face.shader = PortraitArt.FACE_SHADER
-	_patchouli_face.set_shader_parameter("face_regions", PackedVector4Array(PATCHOULI_FACE_REGIONS))
-	_patchouli_face.set_shader_parameter("expression_scale", PATCHOULI_EXPRESSION_SCALE)
-	_patchouli.material = _patchouli_face
 	super._setup_dialogue()
 
 
@@ -42,9 +32,7 @@ func _show_beat() -> void:
 	var beat := _beats[_beat_index]
 	var poses: Dictionary = beat.get("poses", {})
 	if poses.has(Ending.PATCHOULI):
-		var expression: Array = PATCHOULI_EXPRESSIONS[poses[Ending.PATCHOULI]]
-		_patchouli_face.set_shader_parameter("expression_texture", expression[0])
-		_patchouli_face.set_shader_parameter("expression_centers", PackedVector2Array(expression.slice(1)))
+		PortraitArt.apply_head(_patchouli, PATCHOULI_ART, poses[Ending.PATCHOULI])
 
 	super._show_beat()
 

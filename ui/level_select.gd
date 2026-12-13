@@ -9,7 +9,6 @@ const STAGE_POSITIONS := [Vector2(760, 225), Vector2(900, 465), Vector2(792, 806
 const CONTINUE_TARGET := -2
 
 var continue_route: Callable
-var go_back: Callable
 var _targets: Array[int] = []
 var _selected_stage := -1
 var _leaving := false
@@ -27,8 +26,7 @@ func _ready() -> void:
 	for index in range(STAGE_POSITIONS.size()):
 		if CampaignSave.has_checkpoint(index):
 			_targets.append(index)
-	_back_button.visible = go_back.is_valid()
-	_back_button.pressed.connect(_go_back)
+	_back_button.pressed.connect(_return_to_title)
 	_continue_button.visible = continue_route.is_valid()
 	_continue_button.pressed.connect(_activate.bind(CONTINUE_TARGET))
 	if _continue_button.visible:
@@ -83,7 +81,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_activate(_selected_stage)
 			return
 		KEY_ESCAPE:
-			_go_back()
+			get_viewport().set_input_as_handled()
+			_return_to_title()
+			return
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -126,10 +126,18 @@ func _activate(target: int) -> void:
 		push_error("Could not leave the map: %s" % error_string(result))
 
 
-func _go_back() -> void:
-	if not _leaving and go_back.is_valid():
-		_leaving = true
-		go_back.call_deferred()
+func _return_to_title() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var tree := get_tree()
+	get_node("/root/Juice").reset_feedback()
+	var result := tree.change_scene_to_file("res://ui/start.tscn")
+	if result == OK:
+		tree.paused = false
+	else:
+		_leaving = false
+		push_error("Could not return to title: %s" % error_string(result))
 
 
 func _draw() -> void:
@@ -176,11 +184,8 @@ func _draw_stage(index: int) -> void:
 	var selected := index == _selected_stage
 	var radius := 40.0 if selected else 38.0
 	var rim := Color("#8daed0") if unlocked else Color("#96989f")
-	var text_color := Color("#d2e1f1") if unlocked else Color("#b5b7bd")
-	var font: Font = _bold_font if selected else _body_font
 	if selected:
 		rim = Color("#31e2ff")
-		text_color = Color("#f5fbff")
 		for glow in range(1, 8):
 			var color := Color(0.08, 0.73, 1.0, (8 - glow) * 0.014)
 			draw_circle(center, radius + glow * 2, color, false, 2.0, true)
@@ -189,7 +194,11 @@ func _draw_stage(index: int) -> void:
 	draw_circle(center, radius - 6, Color("#416589") if unlocked else Color("#62646c"), false, 1.0, true)
 	if selected:
 		draw_circle(center, radius - 8, Color("#14345c"), true, -1.0, true)
+	if not unlocked:
+		return
 
+	var font: Font = _bold_font if selected else _body_font
+	var text_color := Color("#f5fbff") if selected else Color("#d2e1f1")
 	draw_texture_rect(_label_shade, Rect2(center + Vector2(46, -37), Vector2(236, 74)), false)
 	var baseline := (_body_font.get_ascent(27) - _body_font.get_descent(27)) * 0.5
 	draw_string(font, center + Vector2(62, baseline), STAGE_NAMES[index],

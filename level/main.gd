@@ -78,13 +78,11 @@ func _reveal_wind_entry(layer: CanvasLayer, iris: ColorRect) -> void:
 	get_tree().paused = false
 
 
-func show_checkpoint_map(on_closed: Callable) -> void:
-	var was_paused := get_tree().paused
+func show_checkpoint_map() -> void:
 	var next_stage: int = active_stage.next_stage_after_exit()
 	var map := CHECKPOINT_MAP.instantiate()
 	if next_stage != -1:
-		map.continue_route = _advance_from_map.bind(next_stage)
-	map.go_back = _close_checkpoint_map.bind(was_paused, on_closed)
+		map.continue_route = advance_to_stage.bind(next_stage)
 	get_tree().paused = true
 	_mount_map(map, &"CheckpointMap")
 
@@ -98,16 +96,7 @@ func _mount_map(map: Control, layer_name: StringName) -> void:
 	layer.add_child(map)
 
 
-func _close_checkpoint_map(was_paused: bool, on_closed: Callable) -> void:
-	var layer := $CheckpointMap
-	remove_child(layer)
-	layer.queue_free()
-	get_tree().paused = was_paused
-	active_stage.resume_music()
-	on_closed.call()
-
-
-func _advance_from_map(index: int) -> Error:
+func advance_to_stage(index: int) -> Error:
 	if index < 0 or index >= STAGE_NODES.size():
 		return ERR_INVALID_PARAMETER
 	var stage := _instantiate_stage(index)
@@ -130,6 +119,11 @@ func _instantiate_stage(index: int) -> Node2D:
 
 
 func _mount_stage(index: int, stage: Node2D, start_paused := false) -> void:
+	if active_stage != null:
+		var player := active_stage.get_node(^"Player") as CharacterBody2D
+		_starting_skills = player.time_arts.unlocked_skills
+		stage.starting_life_count = player.life_count
+		stage.starting_lives_left = player.lives_left
 	_clear_stage()
 	get_tree().paused = start_paused
 	_stage_index = index
@@ -139,8 +133,6 @@ func _mount_stage(index: int, stage: Node2D, start_paused := false) -> void:
 
 
 func _clear_stage() -> void:
-	if active_stage != null:
-		_starting_skills = active_stage.get_node(^"Player").time_arts.unlocked_skills
 	# Transient combat effects can also be children of the current scene.
 	for child in get_children():
 		remove_child(child)

@@ -430,15 +430,7 @@ func _open_map() -> void:
 		return
 	_settings.hide()
 	_result_map_button.release_focus()
-	scene.show_checkpoint_map(_close_map)
-
-
-func _close_map() -> void:
-	_scene_change_requested = false
-	if _overlay.visible:
-		_settings.open(true)
-	elif _result_map_button.is_visible_in_tree():
-		_result_map_button.grab_focus()
+	scene.show_checkpoint_map()
 
 
 func _restart() -> void:

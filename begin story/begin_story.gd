@@ -16,8 +16,7 @@ const SPEAKER_NAMES := {
 const DIMMED := Color(0.75, 0.72, 0.75)
 
 @export_file("*.tscn") var next_scene_path: String
-@export var previous_scene_fades_out := false
-@export var use_bust_portraits := false
+@export var fade_in_duration := SceneTransition.DURATION
 
 @onready var _background: TextureRect = %Background
 @onready var _portraits: Dictionary[int, TextureRect] = {
@@ -43,8 +42,7 @@ func _ready() -> void:
 	get_node("/root/Bgm").play(BackgroundMusic.STORY)
 	_setup_dialogue()
 	_reveal.pause()
-	var duration := SceneTransition.HALF_DURATION if previous_scene_fades_out else SceneTransition.DURATION
-	await SceneTransition.fade(_fade, 0.0, duration).finished
+	await SceneTransition.fade(_fade, 0.0, fade_in_duration).finished
 	_fade.hide()
 	_transitioning = false
 	_reveal.play()
@@ -188,7 +186,7 @@ func _show_beat() -> void:
 		var portrait := _portraits[actor]
 		if poses.has(actor):
 			if PortraitArt.ART.has(actor):
-				PortraitArt.apply_expression(portrait, actor, poses[actor], use_bust_portraits)
+				PortraitArt.apply_expression(portrait, actor, poses[actor])
 			if not portrait.visible:
 				entering.append(portrait)
 		elif actor == leaving and portrait.visible:

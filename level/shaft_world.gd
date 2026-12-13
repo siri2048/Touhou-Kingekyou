@@ -34,19 +34,8 @@ var _spawn_region := SpawnRegion.new()
 func _ready() -> void:
 	super._ready()
 	_duel_hud.enable_level_navigation()
-	var empty_style := StyleBoxEmpty.new()
-	for prompt in [_door_prompt, _exit_door_prompt]:
-		prompt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		prompt.add_theme_stylebox_override(&"panel", empty_style)
-		var key_label := prompt.get_node_or_null(^"Key") as Label
-		if key_label != null:
-			key_label.hide()
-		if prompt.get_node_or_null(^"KeycapIcon") == null:
-			var icon := KEYCAP_SCRIPT.make("R", 1.0, 1.6)
-			icon.name = "KeycapIcon"
-			icon.use_parent_material = true
-			icon.position = (prompt.size - icon.custom_minimum_size) * 0.5
-			prompt.add_child(icon)
+	KEYCAP_SCRIPT.setup_door_prompt(_door_prompt)
+	KEYCAP_SCRIPT.setup_door_prompt(_exit_door_prompt)
 
 	_door_guards_remaining = door_guards.size()
 	for guard in door_guards:

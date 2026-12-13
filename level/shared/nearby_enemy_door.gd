@@ -1,5 +1,6 @@
 extends Node2D
 
+const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const FollowCamera := preload("res://ui/vertical_follow_camera.gd")
 const TeleportTransition := preload("teleport_transition.gd")
 const DOOR_RANGE := Rect2(-52, -80, 104, 88)
@@ -14,6 +15,10 @@ const DOOR_RANGE := Rect2(-52, -80, 104, 88)
 @onready var _iris: ColorRect = $DoorTransition/Iris
 
 var _transition_active := false
+
+
+func _ready() -> void:
+	KEYCAP_SCRIPT.setup_door_prompt(_keycap)
 
 
 func _exit_tree() -> void:

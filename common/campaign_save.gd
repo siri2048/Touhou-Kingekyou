@@ -143,7 +143,7 @@ static func _save_order(data: Dictionary) -> int:
 	return maxi(0, order) if order is int else 0
 
 
-static func load_into(tree: SceneTree, slot: int) -> Error:
+static func load_into(tree: SceneTree, slot: int, fade_in := false) -> Error:
 	var path := slot_path(slot)
 	if path.is_empty():
 		return ERR_INVALID_PARAMETER
@@ -153,6 +153,7 @@ static func load_into(tree: SceneTree, slot: int) -> Error:
 	var result := open_stage(tree, data["stage"], data.get("unlocked_skills", 0))
 	if result == OK:
 		_pending = data
+		_pending["fade_in_on_load"] = fade_in
 		_seen_monsters = data["seen_monsters"].duplicate()
 		_checkpoints = _read_checkpoints(data)
 		active_slot = slot
@@ -170,6 +171,7 @@ static func revive_at_checkpoint(tree: SceneTree, index: int) -> Error:
 	var result := open_stage(tree, data["stage"], data.get("unlocked_skills", 0))
 	if result == OK:
 		_pending = data.duplicate(true)
+		_pending["fade_in_on_load"] = true
 	return result
 
 

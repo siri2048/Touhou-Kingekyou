@@ -15,6 +15,9 @@ const KEDAMA_LIMIT := 5
 const TEST_ENEMY_LIMIT := 8
 const TERRAIN_MASK := 1
 const SPAWN_CLEARANCE_MASK := TERRAIN_MASK | 2 | 4
+const INVINCIBLE_CODE: Array[Key] = [
+	KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A,
+]
 enum Ruin { SPIDER, WISP, BUBBLE, SKELETON, SHIELD, SWORD, FAIRY }
 const KEDAMA_SPAWN_COLUMNS := [65.0, 105.0, 145.0, 185.0, 225.0, 265.0, 85.0, 125.0, 205.0, 285.0]
 const SPAWN_HEIGHT_OFFSETS := [-32.0, 0.0, 32.0, 64.0, 96.0, 128.0, -96.0, -160.0,
@@ -50,6 +53,8 @@ static var _last_wisp_lifetime := 8.0
 @onready var _save_points := get_node_or_null(^"SavePoints") as Node2D
 
 var starting_skills := 0
+var starting_life_count := 0
+var starting_lives_left := 0
 var _opponent_defeated := false
 var enemies_remaining: int = 0
 var _dialogue_pending := false
@@ -65,6 +70,7 @@ var _refresh_kedama := false
 var _refresh_ruins := false
 var _refresh_test_enemies := false
 var _refresh_kisume := false
+var _recent_keys: Array[Key] = []
 
 
 func _ready() -> void:
@@ -74,8 +80,12 @@ func _ready() -> void:
 		for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
 			if is_ancestor_of(pickup):
 				_player.time_arts.unlocked_skills &= ~(1 << pickup.skill)
-	_player.life_count = player_lives
-	_player.lives_left = player_lives
+	if starting_lives_left > 0:
+		_player.life_count = starting_life_count
+		_player.lives_left = starting_lives_left
+	else:
+		_player.life_count = player_lives
+		_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
 	if campaign_stage >= 0:
 		_duel_hud.enable_campaign_mode()
@@ -220,6 +230,28 @@ func _restore_saved_progress() -> void:
 				pickup.queue_free()
 	$Camera2D.snap_follow_center()
 	_duel_hud.restore_score(data["score"])
+	if data.get("fade_in_on_load", false):
+		_reveal_checkpoint()
+
+
+func _reveal_checkpoint() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "CheckpointFade"
+	layer.layer = 102
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var overlay := ColorRect.new()
+	overlay.color = Color.BLACK
+	layer.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	get_tree().paused = true
+	_duel_hud.set_process_unhandled_input(false)
+	await get_tree().create_timer(0.1, true, false, true).timeout
+	await SceneTransition.fade(overlay, 0.0).finished
+	layer.queue_free()
+	_duel_hud.set_process_unhandled_input(true)
+	get_tree().paused = false
 
 
 func set_kedama_counts(counts: PackedInt32Array) -> void:
@@ -517,15 +549,6 @@ func next_stage_after_exit() -> int:
 	return next_stage if _level_completed and next_stage < CampaignSave.LEVEL_NAMES.size() else -1
 
 
-func resume_music() -> void:
-	if _player.is_dead:
-		_bgm.play(BackgroundMusic.FALL)
-	elif _level_completed or (_opponent_defeated and not hide_victory_ui):
-		_bgm.play(BackgroundMusic.CLEAR)
-	else:
-		_play_battle_music()
-
-
 func _mount_boss_action_panel() -> void:
 	var stats := get_node_or_null(^"ScreenLayout/Columns/RightHUD/Stats") as VBoxContainer
 	if stats == null or stats.get_node_or_null(^"BossActionPanel") != null:
@@ -555,14 +578,21 @@ func toggle_invincibility_monitor() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		var key := event as InputEventKey
-		if key.pressed and not key.echo:
-			if (key.keycode == KEY_7 or key.physical_keycode == KEY_7
-					or key.keycode == KEY_KP_7 or key.physical_keycode == KEY_KP_7):
-				toggle_invincibility_monitor()
-				get_viewport().set_input_as_handled()
-			elif (key.keycode == KEY_8 or key.physical_keycode == KEY_8
-					or key.keycode == KEY_KP_8 or key.physical_keycode == KEY_KP_8):
-				toggle_invincible_mode()
-				get_viewport().set_input_as_handled()
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+
+	# 只匹配最近十次按下，输错后可以直接从头重试。
+	_recent_keys.append(key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode)
+	if _recent_keys.size() > INVINCIBLE_CODE.size():
+		_recent_keys.pop_front()
+
+	if key.keycode in [KEY_7, KEY_KP_7] or key.physical_keycode in [KEY_7, KEY_KP_7]:
+		toggle_invincibility_monitor()
+	elif key.keycode in [KEY_8, KEY_KP_8] or key.physical_keycode in [KEY_8, KEY_KP_8] \
+			or _recent_keys == INVINCIBLE_CODE:
+		toggle_invincible_mode()
+	else:
+		return
+	_recent_keys.clear()
+	get_viewport().set_input_as_handled()
