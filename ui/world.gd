@@ -168,6 +168,7 @@ func _on_point_entered(body: Node2D, point: Area2D) -> void:
 		_restoring_point = false
 		if point == _active_point:
 			return
+	_refill_at_checkpoint()
 	var progress := capture_save_progress()
 	progress["checkpoint"] = String(point.name)
 	progress["position"] = to_local(point.global_position)
@@ -177,6 +178,11 @@ func _on_point_entered(body: Node2D, point: Area2D) -> void:
 		push_warning("Could not save checkpoint: %s" % error_string(result))
 		return
 	_set_active_point(point)
+
+
+func _refill_at_checkpoint() -> void:
+	_player.heal_life(_player.life_count)
+	_player.time_arts.energy = _player.time_arts.CAPACITY
 
 
 func _set_active_point(point: Area2D) -> void:
@@ -226,6 +232,8 @@ func _restore_saved_progress() -> void:
 	_restore_enemy_progress(data["defeated"])
 	data.merge(CampaignSave.collected_items(data), true)
 	_player.restore_progress(data)
+	if restored_point != null:
+		_refill_at_checkpoint()
 	$Camera2D.snap_follow_center()
 	_duel_hud.restore_score(data["score"])
 	if data.get("fade_in_on_load", false):

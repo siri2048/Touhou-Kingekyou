@@ -63,15 +63,22 @@ func _run() -> void:
 			_check(point.get_node(^"Pole").visible and not point.get_node(^"Flag").visible,
 				"Unused pole must be empty")
 			_check(not Save.has_checkpoint(order), "Checkpoint remains locked before contact")
+			var dash := (order + 1) / 8.0
+			player._set_dash_time(dash)
+			player.lives_left = 1
 			player.time_arts.energy = 32.0 + order
 			player.global_position = feet + Vector2(12, 0)
 			await _settle()
+			_check(player.lives_left == player.life_count and player.time_arts.energy == player.time_arts.CAPACITY,
+				"Touching the flag refills health and time energy")
 			_check(Save.has_checkpoint(order), "Touching the flag unlocks its map node")
 			order += 1
 			var data := Save.read_slot(1)
 			_check(data.get("stage") == stage and data.get("checkpoint") == String(point.name)
 				and data.get("position") == world.to_local(pos) and data.get("velocity") == Vector2.ZERO
 				and data.get("save_order") == order, "Failed autosave at %s" % point.get_path())
+			_check(data.get("lives") == player.life_count and data.get("energy") == player.time_arts.CAPACITY
+				and is_equal_approx(data.get("dash", 0.0), dash), "The flag saves full health and energy with the existing dash meter")
 			_check(point.get_node(^"Flag").visible and not point.get_node(^"Pole").visible, "Flag did not rise")
 			if previous != null:
 				_check(not previous.get_node(^"Flag").visible and previous.get_node(^"Pole").visible,
@@ -133,9 +140,10 @@ func _run() -> void:
 		await _settle()
 		var checkpoint: Array = Save.MAP_CHECKPOINTS[index]
 		_check(world.campaign_stage == checkpoint[0] and player.position.is_equal_approx(POINTS[checkpoint[0]][checkpoint[1]])
-			and is_equal_approx(player.time_arts.energy, 32.0 + index) and player.velocity.is_zero_approx()
-			and not player.is_dead, "Map node %d revives with its own position and progress (stage %d, position %s, energy %s, velocity %s, dead %s)"
-			% [index, world.campaign_stage, player.position, player.time_arts.energy, player.velocity, player.is_dead])
+			and is_equal_approx(player.dash_time_left, (index + 1) / 8.0) and player.velocity.is_zero_approx()
+			and not player.is_dead, "Map node %d revives with its own position and progress" % index)
+		_check(player.lives_left == player.life_count and player.time_arts.energy == player.time_arts.CAPACITY,
+			"Map node %d revives with full health and time energy" % index)
 		player.lives_left = 1
 		player._on_damaged(AttackData.new(), null, player.global_position)
 		await process_frame
@@ -157,23 +165,33 @@ func _run() -> void:
 	legacy.load(Save.slot_path(1))
 	var legacy_progress: Dictionary = legacy.get_value("save", "progress")
 	legacy_progress.erase("checkpoints")
+	legacy_progress["lives"] = 1
+	legacy_progress["energy"] = 12.0
 	legacy.set_value("save", "progress", legacy_progress)
 	legacy.save(Save.slot_path(1))
 	Save.load_into(self, 1)
 	await scene_changed
 	_check(not Save.has_checkpoint(0) and not Save.has_checkpoint(1) and Save.has_checkpoint(2),
 		"Older files restore the matching checkpoint")
-	await process_frame
+	await _settle()
+	var legacy_player := current_scene.active_stage.get_node(^"Player") as CharacterBody2D
+	_check(legacy_player.lives_left == legacy_player.life_count
+		and legacy_player.time_arts.energy == legacy_player.time_arts.CAPACITY,
+		"An older save at a valid flag refills health and energy without overwriting the slot")
+	_check(Save.read_slot(1).get("energy") == 12.0 and Save.read_slot(1).get("save_order") == order,
+		"Loading an older flag does not write a new autosave")
 	legacy_progress["checkpoint"] = "Point6"
 	legacy.set_value("save", "progress", legacy_progress)
 	legacy.save(Save.slot_path(1))
 	Save.load_into(self, 1)
 	await scene_changed
-	var legacy_player := current_scene.active_stage.get_node(^"Player") as CharacterBody2D
+	legacy_player = current_scene.active_stage.get_node(^"Player")
 	legacy_player.set_physics_process(false)
 	await process_frame
 	_check(not Save.has_checkpoint(2) and legacy_player.position.is_equal_approx(Vector2(5922, -66)),
 		"An old save from a removed flag loads at the stage entrance")
+	_check(legacy_player.lives_left == 1 and legacy_player.time_arts.energy == 12.0,
+		"Loading at the stage entrance restores the saved meters")
 
 	Save.begin_new_game()
 	_check(Save.autosave_slot() == 2, "New runs should use a free slot")

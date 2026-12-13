@@ -93,10 +93,12 @@ func _check_campaign_collectibles() -> void:
 		"retry before the first checkpoint keeps the berry and upgrade consumed")
 
 	player.lives_left = 3
+	player.time_arts.energy = 25.0
 	player.global_position = world.get_node(^"SavePoints/Point1").global_position + Vector2(0, -8)
 	await _frames(5)
 	var saved := CampaignSave.read_slot(1)
-	check(saved.get("checkpoint") == "Point1" and saved.get("lives") == 3, "the flag captures respawn health")
+	check(saved.get("checkpoint") == "Point1" and saved.get("lives") == 6 and saved.get("energy") == 100.0,
+		"the flag saves full health and time energy")
 	var berry := campaign.get_node(^"StrawberryPickup7") as Node2D
 	_strike_pickup(player, berry, berry.get_node(^"Hurtbox"))
 	var upgrade := world.get_node(HEALTH_UPGRADE) as Node2D
@@ -116,7 +118,7 @@ func _check_campaign_collectibles() -> void:
 
 	var updated := CampaignSave.read_slot(1)
 	check(updated.get("save_order") == saved.get("save_order")
-		and updated.get("position") == saved.get("position") and updated.get("lives") == 3,
+		and updated.get("position") == saved.get("position") and updated.get("lives") == 6,
 		"pickups save independently from the checkpoint")
 	await _kill_player(player)
 	_press(KEY_J)
@@ -137,10 +139,12 @@ func _check_campaign_collectibles() -> void:
 	await _frames(3)
 	_check_restored_collectibles()
 	campaign = current_scene
+	player = campaign.active_stage.get_node(^"Player")
+	player.lives_left = 4
 	check(campaign.advance_to_stage(2) == OK, "can continue to the third stage")
 	await _frames(3)
 	player = campaign.active_stage.get_node(^"Player")
-	check(player.strawberries.size() == 2 and player.life_count == 7 and player.lives_left == 3
+	check(player.strawberries.size() == 2 and player.life_count == 7 and player.lives_left == 4
 		and player.time_arts.has_skill(2) and campaign.has_node(^"StrawberryPickup8"),
 		"advancing keeps collected rewards and other authored pickups")
 
@@ -161,8 +165,9 @@ func _check_restored_collectibles() -> void:
 	var world: Node2D = campaign.active_stage
 	var player := world.get_node(^"Player") as CharacterBody2D
 	check(player.strawberries == PackedStringArray(["StrawberryPickup6", "StrawberryPickup7"])
-		and player.life_count == 7 and player.lives_left == 3 and player.time_arts.has_skill(2),
-		"restoring the flag keeps permanent rewards from later pickups and restores saved remaining life")
+		and player.life_count == 7 and player.lives_left == 7 and player.time_arts.has_skill(2)
+		and player.time_arts.energy == player.time_arts.CAPACITY,
+		"restoring the flag keeps permanent rewards and refills health to the upgraded limit")
 	check(not campaign.has_node(^"StrawberryPickup6") and not campaign.has_node(^"StrawberryPickup7")
 		and not campaign.has_node(^"MaxHealthPickup") and not world.has_node(HEALTH_UPGRADE)
 		and not world.has_node(FIELD_PICKUP), "consumed pickups cannot be farmed after a reload")
