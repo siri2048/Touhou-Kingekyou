@@ -233,7 +233,7 @@ func _check_level_debug_panel() -> void:
 		if level == 1:
 			placed = stage.get_node(^"Enemies").get_children().filter(
 				func(marker: Node) -> bool: return marker is Marker2D)
-		var active := get_nodes_in_group(&"enemies")
+		var active := get_nodes_in_group(&"enemies").filter(stage.is_ancestor_of)
 		check(active.is_empty() and (level != 1 or not placed.is_empty()),
 			"level %d starts with nearby enemy placements still to be checked" % level)
 		await _frames(3)
@@ -253,7 +253,7 @@ func _check_level_debug_panel() -> void:
 	field.get_line_edit().text = "2"
 	debug.get_node("%Apply").pressed.emit()
 	await _frames(3)
-	var spawned := get_nodes_in_group(&"enemies")
+	var spawned := get_nodes_in_group(&"enemies").filter(world.is_ancestor_of)
 	check(not paused and spawned.size() == 2 and world.enemies_remaining == 2,
 		"applying a count spawns two opponents and resumes combat")
 	for enemy in spawned:
@@ -286,7 +286,7 @@ func _check_level_debug_panel() -> void:
 	await scene_changed
 	await _frames(3)
 	world = current_scene.active_stage
-	check(get_nodes_in_group(&"enemies").is_empty() and world.enemies_remaining == 0,
+	check(get_nodes_in_group(&"enemies").filter(world.is_ancestor_of).is_empty() and world.enemies_remaining == 0,
 		"restarting a level clears all debug enemies")
 	_open_debug_panel()
 	_press_debug_key(KEY_ESCAPE)
@@ -351,11 +351,11 @@ func _check_level1_doors() -> void:
 	check(exit_door.get_node(^"Keycap").visible, "defeating the exit guards reveals the R prompt")
 	_press_debug_key(KEY_R)
 	for _frame in range(Engine.physics_ticks_per_second * 3):
-		if campaign.active_stage == null:
+		if not paused and campaign.active_stage.campaign_stage == 1:
 			break
 		await physics_frame
-	check(not paused and campaign.get_node_or_null(^"ExitMap/LevelSelect") != null,
-		"pressing R at the unlocked final door opens the exit map")
+	check(not paused and campaign.active_stage.campaign_stage == 1,
+		"pressing R at the unlocked final door teleports directly to stage two")
 
 
 func _defeat_guards(guards: Array) -> void:

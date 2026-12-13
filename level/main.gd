@@ -1,9 +1,10 @@
 extends Node2D
 
 const CampaignSave := preload("res://common/campaign_save.gd")
-const EXIT_MAP := preload("res://level/shared/exit_map.tscn")
 const CHECKPOINT_MAP := preload("res://ui/level_select.tscn")
+const TeleportTransition := preload("res://level/shared/teleport_transition.gd")
 const STAGE_NODES := [^"Level1", ^"Level2", ^"Level3"]
+const WIND_STAGE := 1
 
 var active_stage: Node2D
 var _stage_index := 0
@@ -28,12 +29,31 @@ func restart_stage() -> Error:
 	return CampaignSave.open_stage(get_tree(), _stage_index, _starting_skills)
 
 
-func show_exit_map() -> void:
-	_clear_stage()
+func enter_wind_through_door(iris: ColorRect) -> Error:
+	var wind := _instantiate_stage(WIND_STAGE)
+	if wind == null:
+		return ERR_CANT_OPEN
+	get_node("/root/Juice").reset_feedback()
+	# Carry the closed iris across the stage swap so neither scene can flash through.
+	var layer := iris.get_parent() as CanvasLayer
+	layer.get_parent().remove_child(layer)
+	_mount_stage(WIND_STAGE, wind, true)
+	add_child(layer)
+	_reveal_wind_entry(layer, iris)
+	return OK
+
+
+func _reveal_wind_entry(layer: CanvasLayer, iris: ColorRect) -> void:
+	var hud := active_stage.get_node(^"DuelHUD")
+	hud.set_process_unhandled_input(false)
+	active_stage.get_node(^"Camera2D").snap_follow_center()
+	var opening := TeleportTransition.set_iris_opening.bind(iris, active_stage.get_node(^"Player/PhysicsBox"))
+	opening.call(0.0)
+	await get_tree().process_frame
+	await TeleportTransition.tween_opening(iris, opening, 0.0, 1.0).finished
+	layer.queue_free()
+	hud.set_process_unhandled_input(true)
 	get_tree().paused = false
-	var map := EXIT_MAP.instantiate()
-	map.continue_route = _advance_from_map.bind(1)
-	_mount_map(map, &"ExitMap")
 
 
 func show_checkpoint_map(on_closed: Callable) -> void:
@@ -68,21 +88,28 @@ func _close_checkpoint_map(was_paused: bool, on_closed: Callable) -> void:
 func _advance_from_map(index: int) -> Error:
 	if index < 0 or index >= STAGE_NODES.size():
 		return ERR_INVALID_PARAMETER
+	var stage := _instantiate_stage(index)
+	if stage == null:
+		return ERR_CANT_OPEN
+	_mount_stage.call_deferred(index, stage)
+	return OK
+
+
+func _instantiate_stage(index: int) -> Node2D:
 	var packed := load(CampaignSave.MAIN_SCENE) as PackedScene
 	if packed == null:
-		return ERR_CANT_OPEN
+		return null
 	# Extract a fresh stage from the authored scene before any of its siblings enter play.
 	var layout := packed.instantiate()
 	var stage := layout.get_node(STAGE_NODES[index]) as Node2D
 	layout.remove_child(stage)
 	layout.free()
-	_mount_stage.call_deferred(index, stage)
-	return OK
+	return stage
 
 
-func _mount_stage(index: int, stage: Node2D) -> void:
+func _mount_stage(index: int, stage: Node2D, start_paused := false) -> void:
 	_clear_stage()
-	get_tree().paused = false
+	get_tree().paused = start_paused
 	_stage_index = index
 	active_stage = stage
 	active_stage.starting_skills = _starting_skills

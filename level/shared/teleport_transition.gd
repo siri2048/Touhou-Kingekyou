@@ -12,6 +12,14 @@ static func tween_opening(overlay: ColorRect, set_opening: Callable,
 	return tween
 
 
+static func set_iris_opening(opening: float, iris: ColorRect, anchor: Node2D) -> void:
+	var viewport := iris.get_viewport_rect()
+	var center := anchor.get_global_transform_with_canvas().origin
+	var material := iris.material as ShaderMaterial
+	material.set_shader_parameter(&"center_uv", (center - viewport.position) / viewport.size)
+	material.set_shader_parameter(&"opening", opening)
+
+
 static func move_player(player: CharacterBody2D, camera: FollowCamera, position: Vector2) -> void:
 	player.teleport_to(position)
 	camera.snap_follow_center()

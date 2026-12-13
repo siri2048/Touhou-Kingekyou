@@ -18,6 +18,7 @@ func _run() -> void:
 	var shaft_bounds := _tile_bounds(layout.get_node(^"Level1/BackgroundWall"))
 	var wind_bounds := _tile_bounds(layout.get_node(^"Level2/BackgroundWall"))
 	var hell_bounds := _tile_bounds(layout.get_node(^"Level3/BackgroundWall"))
+	var wind_entry: Vector2 = layout.get_node(^"Level2/Player").position
 	_check(not shaft_bounds.intersects(wind_bounds) and not shaft_bounds.intersects(hell_bounds)
 		and not wind_bounds.intersects(hell_bounds), "the three authored tile maps do not overlap")
 	layout.free()
@@ -36,9 +37,10 @@ func _run() -> void:
 	var player := shaft.get_node(^"Player") as CharacterBody2D
 	player.set_physics_process(false)
 	player.hurtbox.is_invincible = true
-	_check(campaign.get_child_count() == 1 and shaft.name == &"Level1"
+	_check(shaft.name == &"Level1" and not campaign.has_node(^"Level2") and not campaign.has_node(^"Level3")
 		and get_nodes_in_group(&"player") == [player], "only the first stage enters the gameplay tree")
-	_check(get_nodes_in_group(&"enemies").is_empty(), "the distant shaft enemies are not instantiated at entry")
+	_check(shaft.exit_door_guards.all(func(marker): return not is_instance_valid(marker.enemy)),
+		"the distant exit guards are not instantiated at entry")
 	for key in [KEY_E, KEY_Q, KEY_F]:
 		await _tap_skill_key(key)
 	var arts: Node = player.time_arts
@@ -67,29 +69,29 @@ func _run() -> void:
 	_press(KEY_R)
 	var iris := shaft.get_node(^"DoorTransition/Iris") as ColorRect
 	_check(paused and iris.visible, "the first exit still begins with the iris")
-	await _until(func() -> bool: return campaign.active_stage == null)
-	var map := campaign.get_node_or_null(^"ExitMap/LevelSelect") as Control
-	_check(map != null and not paused and get_nodes_in_group(&"player").is_empty(),
-		"the same main scene hosts the exit map with the old stage cleaned up")
-	if map == null:
-		quit(1)
-		return
-	var arrival_fade := map.get_node(^"ArrivalFade") as ColorRect
-	_check(arrival_fade.visible and map._selected_stage == map.CONTINUE_TARGET
-		and map._targets.size() == 1,
-		"the map fades in with Continue selected and unvisited checkpoints locked")
-	await _until(func() -> bool: return not arrival_fade.visible)
-	_press(KEY_J)
-	await _until(func() -> bool: return campaign.active_stage != null)
+	_press(KEY_ESCAPE)
+	_check(not shaft.get_node(^"DuelHUD/PauseOverlay").visible, "settings stay closed during departure")
+	await _until(func() -> bool: return campaign.active_stage != null and campaign.active_stage.campaign_stage == 1)
 	var wind: Node2D = campaign.active_stage
-	_check(current_scene == campaign and wind != null and wind.name == &"Level2",
-		"confirming the map enters stage two inside the same main scene")
-	if wind == null:
+	_check(current_scene == campaign and wind != null and wind.name == &"Level2"
+		and not campaign.has_node(^"ExitMap") and not campaign.has_node(^"Level1"),
+		"the exit enters stage two directly inside the same main scene")
+	if wind == null or wind.name != &"Level2":
 		quit(1)
 		return
 	player = wind.get_node(^"Player")
 	player.set_physics_process(false)
 	player.hurtbox.is_invincible = true
+	var arrival_iris := campaign.get_node_or_null(^"DoorTransition/Iris") as ColorRect
+	_check(paused and arrival_iris == iris and arrival_iris.visible
+		and is_zero_approx(arrival_iris.material.get_shader_parameter(&"opening"))
+		and player.position.is_equal_approx(wind_entry),
+		"the closed iris covers the swap to the black entrance door")
+	_press(KEY_ESCAPE)
+	_check(not wind.get_node(^"DuelHUD/PauseOverlay").visible, "settings stay closed during arrival")
+	await _until(func() -> bool: return not paused)
+	_check(not paused and not campaign.has_node(^"DoorTransition"),
+		"the iris opens at the entrance and returns control to the player")
 	_check(player.time_arts.unlocked_skills == 0b001, "stage two carries only the skill already collected")
 	var boss_marker: Marker2D = wind.get_node(^"Enemies/KisumeBossSpawn")
 	_check(get_nodes_in_group(&"player") == [player] and boss_marker.enemy == null,

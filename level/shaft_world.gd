@@ -4,8 +4,8 @@ const RoomCamera := preload("res://level/shared/shaft_room_camera.gd")
 const SpawnMarker := preload("res://level/shared/enemy_spawn_marker.gd")
 const SpawnRegion := preload("res://level/shared/enemy_spawn_region.gd")
 const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
+const TeleportTransition := preload("res://level/shared/teleport_transition.gd")
 const DOOR_RANGE := Rect2(-52, -80, 104, 88)
-const TRANSITION_DURATION := 1.0
 
 @export var door_guards: Array[SpawnMarker]
 @export var exit_door_guards: Array[SpawnMarker]
@@ -18,7 +18,6 @@ const TRANSITION_DURATION := 1.0
 @onready var _camera: RoomCamera = $Camera2D
 @onready var _player_body: CollisionShape2D = $Player/PhysicsBox
 @onready var _door_iris: ColorRect = $DoorTransition/Iris
-@onready var _door_iris_material: ShaderMaterial = _door_iris.material
 @onready var _passage_fade: ColorRect = $DoorTransition/PassageFade
 @onready var _upper_passage: ReferenceRect = $UpperPassageTrigger
 @onready var _lower_passage: ReferenceRect = $LowerPassageTrigger
@@ -120,9 +119,13 @@ func _play_transition(arrival: Marker2D, overlay: ColorRect, set_opening: Callab
 
 
 func _play_exit_transition() -> void:
+	_duel_hud.set_process_unhandled_input(false)
 	await _cover_screen(_door_iris, _set_iris_opening)
-	get_node("/root/Juice").reset_feedback()
-	get_parent().show_exit_map.call_deferred()
+	var result: Error = get_parent().enter_wind_through_door(_door_iris)
+	if result != OK:
+		push_error("Could not enter the wind cavern: %s" % error_string(result))
+		await _reveal_screen(_door_iris, _set_iris_opening)
+		_duel_hud.set_process_unhandled_input(true)
 
 
 func _cover_screen(overlay: ColorRect, set_opening: Callable) -> void:
@@ -133,32 +136,22 @@ func _cover_screen(overlay: ColorRect, set_opening: Callable) -> void:
 
 	set_opening.call(1.0)
 	overlay.show()
-	await _tween_transition(overlay, set_opening, 1.0, 0.0).finished
+	await TeleportTransition.tween_opening(overlay, set_opening, 1.0, 0.0).finished
 	# 先绘制一帧全黑，再传送或切换场景。
 	await get_tree().process_frame
 
 
 func _reveal_screen(overlay: ColorRect, set_opening: Callable) -> void:
 	set_opening.call(0.0)
-	await _tween_transition(overlay, set_opening, 0.0, 1.0).finished
+	await TeleportTransition.tween_opening(overlay, set_opening, 0.0, 1.0).finished
 
 	overlay.hide()
 	_transition_active = false
 	get_tree().paused = false
 
 
-func _tween_transition(overlay: ColorRect, set_opening: Callable, from_opening: float, to_opening: float) -> Tween:
-	var tween := overlay.create_tween().set_ignore_time_scale(true)
-	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_method(set_opening, from_opening, to_opening, TRANSITION_DURATION)
-	return tween
-
-
 func _set_iris_opening(opening: float) -> void:
-	var viewport_rect := get_viewport_rect()
-	var body_center := _player_body.get_global_transform_with_canvas().origin
-	_door_iris_material.set_shader_parameter(&"center_uv", (body_center - viewport_rect.position) / viewport_rect.size)
-	_door_iris_material.set_shader_parameter(&"opening", opening)
+	TeleportTransition.set_iris_opening(opening, _door_iris, _player_body)
 
 
 func _set_fade_opening(opening: float) -> void:
