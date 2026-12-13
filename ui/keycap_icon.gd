@@ -89,6 +89,16 @@ var _demo_phase: int = 0 # 0=wait, 1=press, 2=release
 var _demo_phase_left: float = 0.0
 
 
+static func setup_door_prompt(prompt: Panel) -> void:
+	prompt.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
+	prompt.get_node(^"Key").hide()
+	var icon := make("R", 1.0, 1.6)
+	icon.name = "KeycapIcon"
+	icon.use_parent_material = true
+	icon.position = (prompt.size - icon.custom_minimum_size) * 0.5
+	prompt.add_child(icon)
+
+
 static func make(p_key_name: String, p_scale: float = 1.0, p_demo_interval: float = 0.0,
 		p_extra_keys: Array[Key] = []) -> KeycapIcon:
 	var icon := KeycapIcon.new()

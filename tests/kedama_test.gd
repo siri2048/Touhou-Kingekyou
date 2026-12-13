@@ -351,11 +351,11 @@ func _check_level1_doors() -> void:
 	check(exit_door.get_node(^"Keycap").visible, "defeating the exit guards reveals the R prompt")
 	_press_debug_key(KEY_R)
 	for _frame in range(Engine.physics_ticks_per_second * 3):
-		if campaign.active_stage == null:
+		if campaign.has_node(^"Level2"):
 			break
 		await physics_frame
-	check(not paused and campaign.get_node_or_null(^"ExitMap/LevelSelect") != null,
-		"pressing R at the unlocked final door opens the exit map")
+	check(not paused and campaign.has_node(^"Level2"),
+		"pressing R at the unlocked final door enters stage two directly")
 
 
 func _defeat_guards(guards: Array) -> void:

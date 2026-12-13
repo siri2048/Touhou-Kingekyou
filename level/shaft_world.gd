@@ -35,19 +35,8 @@ var _spawn_region := SpawnRegion.new()
 func _ready() -> void:
 	super._ready()
 	_duel_hud.enable_level_navigation()
-	var empty_style := StyleBoxEmpty.new()
-	for prompt in [_door_prompt, _exit_door_prompt]:
-		prompt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		prompt.add_theme_stylebox_override(&"panel", empty_style)
-		var key_label := prompt.get_node_or_null(^"Key") as Label
-		if key_label != null:
-			key_label.hide()
-		if prompt.get_node_or_null(^"KeycapIcon") == null:
-			var icon := KEYCAP_SCRIPT.make("R", 1.0, 1.6)
-			icon.name = "KeycapIcon"
-			icon.use_parent_material = true
-			icon.position = (prompt.size - icon.custom_minimum_size) * 0.5
-			prompt.add_child(icon)
+	KEYCAP_SCRIPT.setup_door_prompt(_door_prompt)
+	KEYCAP_SCRIPT.setup_door_prompt(_exit_door_prompt)
 
 	_door_guards_remaining = door_guards.size()
 	for guard in door_guards:
@@ -122,7 +111,10 @@ func _play_transition(arrival: Marker2D, overlay: ColorRect, set_opening: Callab
 func _play_exit_transition() -> void:
 	await _cover_screen(_door_iris, _set_iris_opening)
 	get_node("/root/Juice").reset_feedback()
-	get_parent().show_exit_map.call_deferred()
+	var result: Error = get_parent().advance_to_stage(1)
+	if result != OK:
+		push_error("Could not enter stage two: %s" % error_string(result))
+		await _reveal_screen(_door_iris, _set_iris_opening)
 
 
 func _cover_screen(overlay: ColorRect, set_opening: Callable) -> void:

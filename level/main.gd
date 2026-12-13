@@ -1,7 +1,6 @@
 extends Node2D
 
 const CampaignSave := preload("res://common/campaign_save.gd")
-const EXIT_MAP := preload("res://level/shared/exit_map.tscn")
 const CHECKPOINT_MAP := preload("res://ui/level_select.tscn")
 const STAGE_NODES := [^"Level1", ^"Level2", ^"Level3"]
 
@@ -28,20 +27,12 @@ func restart_stage() -> Error:
 	return CampaignSave.open_stage(get_tree(), _stage_index, _starting_skills)
 
 
-func show_exit_map() -> void:
-	_clear_stage()
-	get_tree().paused = false
-	var map := EXIT_MAP.instantiate()
-	map.continue_route = _advance_from_map.bind(1)
-	_mount_map(map, &"ExitMap")
-
-
 func show_checkpoint_map(on_closed: Callable) -> void:
 	var was_paused := get_tree().paused
 	var next_stage: int = active_stage.next_stage_after_exit()
 	var map := CHECKPOINT_MAP.instantiate()
 	if next_stage != -1:
-		map.continue_route = _advance_from_map.bind(next_stage)
+		map.continue_route = advance_to_stage.bind(next_stage)
 	map.go_back = _close_checkpoint_map.bind(was_paused, on_closed)
 	get_tree().paused = true
 	_mount_map(map, &"CheckpointMap")
@@ -65,7 +56,7 @@ func _close_checkpoint_map(was_paused: bool, on_closed: Callable) -> void:
 	on_closed.call()
 
 
-func _advance_from_map(index: int) -> Error:
+func advance_to_stage(index: int) -> Error:
 	if index < 0 or index >= STAGE_NODES.size():
 		return ERR_INVALID_PARAMETER
 	var packed := load(CampaignSave.MAIN_SCENE) as PackedScene

@@ -22,7 +22,9 @@ func _run() -> void:
 		and not wind_bounds.intersects(hell_bounds), "the three authored tile maps do not overlap")
 	layout.free()
 
-	change_scene_to_file("res://begin story/begin_story_game.tscn")
+	change_scene_to_file("res://ui/start.tscn")
+	await scene_changed
+	_press(KEY_J)
 	await scene_changed
 	while current_scene._transitioning:
 		await process_frame
@@ -67,26 +69,15 @@ func _run() -> void:
 	_press(KEY_R)
 	var iris := shaft.get_node(^"DoorTransition/Iris") as ColorRect
 	_check(paused and iris.visible, "the first exit still begins with the iris")
-	await _until(func() -> bool: return campaign.active_stage == null)
-	var map := campaign.get_node_or_null(^"ExitMap/LevelSelect") as Control
-	_check(map != null and not paused and get_nodes_in_group(&"player").is_empty(),
-		"the same main scene hosts the exit map with the old stage cleaned up")
-	if map == null:
-		quit(1)
-		return
-	var arrival_fade := map.get_node(^"ArrivalFade") as ColorRect
-	_check(arrival_fade.visible and map._selected_stage == map.CONTINUE_TARGET
-		and map._targets.size() == 1,
-		"the map fades in with Continue selected and unvisited checkpoints locked")
-	await _until(func() -> bool: return not arrival_fade.visible)
-	_press(KEY_J)
-	await _until(func() -> bool: return campaign.active_stage != null)
+	await _until(func() -> bool: return campaign.has_node(^"Level2"))
 	var wind: Node2D = campaign.active_stage
 	_check(current_scene == campaign and wind != null and wind.name == &"Level2",
-		"confirming the map enters stage two inside the same main scene")
-	if wind == null:
+		"pressing R enters stage two directly inside the same main scene")
+	if wind == null or wind.name != &"Level2":
 		quit(1)
 		return
+	_check(not paused and not campaign.has_node(^"ExitMap") and not campaign.has_node(^"CheckpointMap"),
+		"stage two starts playing without a map or confirmation")
 	player = wind.get_node(^"Player")
 	player.set_physics_process(false)
 	player.hurtbox.is_invincible = true
