@@ -118,7 +118,6 @@ func _draw_stage(index: int) -> void:
 	draw_circle(center, radius - 6, Color("#416589"), false, 1.0, true)
 	if selected:
 		draw_circle(center, radius - 8, Color("#14345c"), true, -1.0, true)
-	_draw_centered_text(font, center, "%02d" % (index + 1), 26, text_color)
 
 	draw_texture_rect(_label_shade, Rect2(center + Vector2(46, -37), Vector2(236, 74)), false)
 	var baseline := (_body_font.get_ascent(27) - _body_font.get_descent(27)) * 0.5
@@ -129,14 +128,6 @@ func _draw_stage(index: int) -> void:
 func _draw_confirm_hint() -> void:
 	draw_string(_body_font, Vector2(1534, 880), "确认", HORIZONTAL_ALIGNMENT_LEFT,
 		-1, 20, Color("#f1f6ff"))
-
-
-func _draw_centered_text(font: Font, center: Vector2, text: String, font_size: int,
-		color: Color) -> void:
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
-	var origin := center + Vector2(-width * 0.5, baseline)
-	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _make_bold_font() -> FontVariation:
