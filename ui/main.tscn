@@ -14,8 +14,7 @@
 [ext_resource type="Texture2D" uid="uid://bmi0tupn3jri4" path="res://assets/good_dungeon_tiles_canvas.tres" id="11_u61fw"]
 [ext_resource type="Script" uid="uid://b8kv65y5km04v" path="res://common/scene_shadow_manager.gd" id="14_shadow_manager"]
 [ext_resource type="PackedScene" uid="uid://c5wcfcdbyppq5" path="res://enemies/ruin_fighter.tscn" id="15_ruin_fighter"]
-
-[ext_resource type="Script" path="res://common/skill_pickup.gd" id="16_skill"]
+[ext_resource type="Script" uid="uid://cmm1u1amiqqeq" path="res://common/skill_pickup.gd" id="16_skill"]
 
 [sub_resource type="Environment" id="Environment_combat"]
 background_mode = 3
@@ -347,16 +346,16 @@ position = Vector2(192, 3130)
 [node name="ActorShadows" type="Node2D" parent="." unique_id=1650146716]
 script = ExtResource("14_shadow_manager")
 
-[node name="KnifePickup" type="Node2D" parent="."]
+[node name="KnifePickup" type="Node2D" parent="." unique_id=1946513387]
 position = Vector2(72, -32)
 script = ExtResource("16_skill")
 
-[node name="StepPickup" type="Node2D" parent="."]
+[node name="StepPickup" type="Node2D" parent="." unique_id=1446165221]
 position = Vector2(144, -96)
 script = ExtResource("16_skill")
 skill = 1
 
-[node name="FieldPickup" type="Node2D" parent="."]
+[node name="FieldPickup" type="Node2D" parent="." unique_id=914199061]
 position = Vector2(224, -32)
 script = ExtResource("16_skill")
 skill = 2
