@@ -7,14 +7,17 @@ const STAGE_NODES := [^"Level1", ^"Level2", ^"Level3"]
 
 var active_stage: Node2D
 var _stage_index := 0
+var _starting_skills := 0
 
 
 func _enter_tree() -> void:
 	_stage_index = CampaignSave.take_entry_stage()
+	_starting_skills = CampaignSave.take_entry_skills()
 	for index in STAGE_NODES.size():
 		var stage := get_node(STAGE_NODES[index]) as Node2D
 		if index == _stage_index:
 			active_stage = stage
+			stage.starting_skills = _starting_skills
 		else:
 			# The layout stays visible in the editor. Only the selected world enters play.
 			remove_child(stage)
@@ -22,7 +25,7 @@ func _enter_tree() -> void:
 
 
 func restart_stage() -> Error:
-	return CampaignSave.open_stage(get_tree(), _stage_index)
+	return CampaignSave.open_stage(get_tree(), _stage_index, _starting_skills)
 
 
 func show_exit_map() -> void:
@@ -82,10 +85,13 @@ func _mount_stage(index: int, stage: Node2D) -> void:
 	get_tree().paused = false
 	_stage_index = index
 	active_stage = stage
+	active_stage.starting_skills = _starting_skills
 	add_child(active_stage)
 
 
 func _clear_stage() -> void:
+	if active_stage != null:
+		_starting_skills = active_stage.get_node(^"Player").time_arts.unlocked_skills
 	# Transient combat effects can also be children of the current scene.
 	for child in get_children():
 		remove_child(child)
