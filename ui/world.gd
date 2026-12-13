@@ -53,6 +53,8 @@ var enemies_remaining: int = 0
 var _dialogue_pending := false
 var _dialogue_layer: CanvasLayer
 var _level_completed := false
+var _active_point: Area2D
+var _restoring_point := false
 var _kedama: Array[Kedama] = []
 var _ruin_enemies: Array[EnemyBase] = []
 var _opponents: Array[EnemyBase] = []
@@ -72,6 +74,8 @@ func _ready() -> void:
 	_player.died.connect(_queue_result)
 	if campaign_stage >= 0:
 		_duel_hud.enable_campaign_mode()
+		for point: Area2D in $SavePoints.get_children():
+			point.body_entered.connect(_on_point_entered.bind(point))
 		_restore_saved_progress.call_deferred()
 	if start_invincible_mode:
 		set_invincible_mode(true)
@@ -127,6 +131,32 @@ func can_save_progress() -> bool:
 	return not _player.is_dead and not _level_completed
 
 
+func _on_point_entered(body: Node2D, point: Area2D) -> void:
+	if body != _player or not can_save_progress():
+		return
+	# Loading places the player inside the trigger. Skip only that first overlap.
+	if _restoring_point:
+		_restoring_point = false
+		if point == _active_point:
+			return
+	var progress := capture_save_progress()
+	progress["checkpoint"] = String(point.name)
+	progress["position"] = to_local(point.global_position)
+	progress["velocity"] = Vector2.ZERO
+	var result := CampaignSave.save(CampaignSave.autosave_slot(), progress)
+	if result != OK:
+		push_warning("Could not save checkpoint: %s" % error_string(result))
+		return
+	_set_active_point(point)
+
+
+func _set_active_point(point: Area2D) -> void:
+	if _active_point != null:
+		_active_point.set_active(false)
+	_active_point = point
+	point.set_active(true)
+
+
 func capture_save_progress() -> Dictionary:
 	return {
 		"scene": CampaignSave.MAIN_SCENE if campaign_stage >= 0 else scene_file_path,
@@ -136,6 +166,7 @@ func capture_save_progress() -> Dictionary:
 		"lives": _player.lives_left,
 		"max_lives": _player.life_count,
 		"energy": _player.time_arts.energy,
+		"unlocked_skills": _player.time_arts.unlocked_skills,
 		"dash": _player.dash_time_left,
 		"face_right": _player.animated_sprite.flip_h,
 		"score": _duel_hud.current_score(),
@@ -156,6 +187,16 @@ func _restore_saved_progress() -> void:
 	if data.is_empty():
 		return
 	_restore_enemy_progress(data["defeated"])
+	for point: Area2D in $SavePoints.get_children():
+		if String(point.name) == data.get("checkpoint", ""):
+			_set_active_point(point)
+			_restoring_point = true
+			break
+	if data.has("unlocked_skills"):
+		_player.time_arts.unlocked_skills = data["unlocked_skills"]
+		for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
+			if is_ancestor_of(pickup) and _player.time_arts.has_skill(pickup.skill):
+				pickup.queue_free()
 	_player.position = data["position"]
 	_player.velocity = data["velocity"]
 	if data.has("max_lives"):

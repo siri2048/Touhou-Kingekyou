@@ -80,6 +80,22 @@ static func save(slot: int, progress: Dictionary) -> Error:
 	return result
 
 
+static func autosave_slot() -> int:
+	if active_slot != 0:
+		return active_slot
+	var oldest_slot := 1
+	var oldest_order := -1
+	for slot in range(1, SLOT_COUNT + 1):
+		var data := read_slot(slot)
+		if data.is_empty():
+			return slot
+		var order := _save_order(data)
+		if oldest_order < 0 or order < oldest_order:
+			oldest_slot = slot
+			oldest_order = order
+	return oldest_slot
+
+
 static func latest_slot() -> int:
 	var newest_slot := 0
 	var newest_order := -1

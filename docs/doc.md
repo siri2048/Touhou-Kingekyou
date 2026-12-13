@@ -6,7 +6,9 @@
 
 开场文案在 [scene_text.gd](<../begin story/scene_text.gd>)。第一关出口和关卡内设置可打开 [选关地图](../ui/level_select.tscn)，按名称选择主场景中的关卡。标题画面的「设置」可以切换咲夜的新版和经典版皮肤，选择会自动保存。制作人员页面目前为占位。
 
-正式关卡内不允许实时存档（已移除 **F5** 存读档入口与提示）。标题页可用「读取存档」通过 **W/S** 或方向键选择三个存档槽并回到对应关卡，原有单槽存档可从第 1 槽读取。各槽分别保存玩家位置、生命、时能、冲刺槽、得分、第一关已击败的预摆敌人和 [怪物初见记录](../common/campaign_save.gd)。死亡后按 **R** 读取最近一次保存的进度；没有有效存档时，**R** 会重开当前关卡。
+三个正式关卡分别设有 4、7、3 个[存档点](../level/shared/save_point.tscn)。碰到旗杆会自动保存，当前复活点飘旗。读档后从旗杆脚下静止出发，保留本关已解锁的技能。新游戏首次存档优先使用空槽，三个槽都满时覆盖最早保存的一槽，之后沿用当前槽。关卡内没有 **F5** 手动存档入口。
+
+标题页可用「读取存档」通过 **W/S** 或方向键选择三个存档槽并回到对应关卡，原有单槽存档可从第 1 槽读取。各槽分别保存玩家位置、生命、时能、冲刺槽、得分、第一、二关已击败的预摆敌人和 [怪物初见记录](../common/campaign_save.gd)。死亡后按 **R** 读取最近一次保存的进度；没有有效存档时，**R** 会重开当前关卡。
 
 | 选关名称 | 主场景节点 | 关卡配置 |
 | --- | --- | --- |
@@ -51,6 +53,8 @@ godot --headless --path . --script res://tests/ruins_test.gd
 godot --headless --path . --script res://tests/kisume_boss_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/bgm_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/merged_levels_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/campaign_save_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/save_point_test.gd
 ```
 
 改动流程时，从标题画面完成剧情进入第一关，再通过选关地图验证三关映射。改动光照或像素特效时，用图形模式打开 [法线测试场景](../tests/normal-map-test.tscn) 或受影响的新关卡，并检查日志中的脚本和资源加载错误。
