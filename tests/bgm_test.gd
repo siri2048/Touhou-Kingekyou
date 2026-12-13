@@ -94,9 +94,16 @@ func _run() -> void:
 	_expect("kisume")
 	var result := current_scene.get_node(^"DuelHUD/Result") as Control
 	for frame in range(6 * Engine.physics_ticks_per_second):
-		if result.visible:
+		if current_scene.has_node(^"BossDialogue"):
 			break
 		await physics_frame
+	var dialogue := current_scene.get_node_or_null(^"BossDialogue/KisumeDialogue")
+	_check(paused and dialogue != null and not result.visible, "dialogue precedes victory")
+	if dialogue != null:
+		dialogue._on_menu_item(dialogue.MenuItem.SKIP)
+		await process_frame
+		await process_frame
+	_check(not paused and result.visible, "skipping dialogue resumes victory")
 	_expect("clear", false)
 	DirAccess.remove_absolute(CampaignSave.slot_path(1))
 	print("BGM: %d checks, %d failures" % [checks, failures])

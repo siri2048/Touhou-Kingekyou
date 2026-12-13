@@ -9,6 +9,8 @@ var _spawn_markers: Array[SpawnMarker] = []
 
 func _ready() -> void:
 	super._ready()
+	if _boss_spawn != null:
+		_boss_spawn.enemy_defeated.connect(_on_kisume_defeated)
 	for container in [$Enemies, $Enemies2, $Enemies3]:
 		for child in container.get_children():
 			if child is SpawnMarker:

@@ -1,6 +1,8 @@
 extends Marker2D
 ## Lightweight placement marker; only nearby enemies are instantiated.
 
+signal enemy_defeated
+
 @export var enemy_scene: PackedScene
 @export var enemy_kind := 0
 @export_range(0.5, 5.0, 0.25) var spawn_screens := 2.0
@@ -48,6 +50,7 @@ func update_spawn(player: Node2D, screen_size: Vector2) -> void:
 
 func _mark_defeated() -> void:
 	defeated = true
+	enemy_defeated.emit()
 
 
 func _on_enemy_exiting(instance: EnemyBase) -> void:
