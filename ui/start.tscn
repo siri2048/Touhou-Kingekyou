@@ -4,17 +4,17 @@
 [ext_resource type="Texture2D" uid="uid://brhcwku3jprog" path="res://assets/start-screen.png" id="2_art"]
 [ext_resource type="Theme" uid="uid://cwg8er8otmw74" path="res://ui/menu_theme.tres" id="3_theme"]
 [ext_resource type="PackedScene" uid="uid://cp5idet86r1o4" path="res://ui/save_panel.tscn" id="4_save"]
+[ext_resource type="Script" uid="uid://b7hb3eq22ccn4" path="res://ui/keycap_icon.gd" id="11_keycap"]
 [ext_resource type="PackedScene" path="res://ui/settings_page.tscn" id="12_settings"]
-[ext_resource type="Script" path="res://ui/keycap_icon.gd" id="11_keycap"]
 
 [node name="Start" type="Control" unique_id=792139343]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture_filter = 1
 theme = ExtResource("3_theme")
 script = ExtResource("1_start")
 
@@ -44,6 +44,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("2_art")
 expand_mode = 1
@@ -83,6 +85,7 @@ offset_left = -152.0
 offset_top = 38.0
 offset_right = -40.0
 offset_bottom = 76.0
+grow_horizontal = 0
 focus_neighbor_left = NodePath("%QuitButton")
 focus_neighbor_right = NodePath(".")
 focus_neighbor_bottom = NodePath("%QuitButton")
@@ -98,6 +101,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = -87.0
 offset_bottom = -41.0
+grow_horizontal = 2
+grow_vertical = 0
 mouse_filter = 2
 
 [node name="Actions" type="HBoxContainer" parent="Frame/Artwork/Menu/BottomArea" unique_id=1273729775]
@@ -144,6 +149,8 @@ offset_left = -104.0
 offset_top = -63.0
 offset_right = -38.0
 offset_bottom = -41.0
+grow_horizontal = 0
+grow_vertical = 0
 mouse_filter = 2
 theme_override_constants/separation = 5
 alignment = 2
@@ -161,7 +168,6 @@ layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("11_keycap")
-key_name = "J"
 idle_demo_interval = 1.8
 
 [node name="EmptyPage" type="CenterContainer" parent="Frame/Artwork" unique_id=1333086644]
@@ -174,6 +180,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = -87.0
 offset_bottom = -41.0
+grow_horizontal = 2
+grow_vertical = 0
 mouse_filter = 2
 
 [node name="BackButton" type="Button" parent="Frame/Artwork/EmptyPage" unique_id=1089857781]
@@ -183,9 +191,8 @@ layout_mode = 2
 mouse_default_cursor_shape = 2
 text = "返回"
 
-[node name="SettingsPage" parent="Frame/Artwork" instance=ExtResource("12_settings")]
+[node name="SettingsPage" parent="Frame/Artwork" unique_id=1255226698 instance=ExtResource("12_settings")]
 unique_name_in_owner = true
-visible = false
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
