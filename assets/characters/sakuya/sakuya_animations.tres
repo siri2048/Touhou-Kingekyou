@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://ddijarx684ych" path="res://assets/characters/sakuya/sakuya_run_canvas.tres" id="1_skshr"]
 [ext_resource type="Texture2D" uid="uid://d1yjlpgguqsto" path="res://assets/characters/sakuya/sakuya_attack_1_canvas.tres" id="1_v50hu"]
 [ext_resource type="Texture2D" uid="uid://s0s16gixwrk2" path="res://assets/characters/sakuya/sakuya_attack_2_canvas.tres" id="2_pntvg"]
-[ext_resource type="Texture2D" path="res://assets/characters/sakuya/sakuya_attack_1_windup_canvas.tres" id="2_suxmr"]
+[ext_resource type="Texture2D" uid="uid://2nywb51f8uni" path="res://assets/characters/sakuya/sakuya_attack_1_windup_canvas.tres" id="2_suxmr"]
 [ext_resource type="Texture2D" uid="uid://cjv8gtb04mh3w" path="res://assets/characters/sakuya/sakuya_jump_fall_canvas.tres" id="4_3i4n5"]
 [ext_resource type="Texture2D" uid="uid://3sur6oy2d2bd" path="res://assets/characters/sakuya/sakuya_jump_rise_canvas.tres" id="6_dyrn2"]
 [ext_resource type="Texture2D" uid="uid://c5f0u886bfs56" path="res://assets/characters/sakuya/sakuya_walk_canvas.tres" id="13_w2ox1"]
