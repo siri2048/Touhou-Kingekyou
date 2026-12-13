@@ -7,7 +7,7 @@
 | 道具 | 预制场景 | 脚本 | 贴图（横向 6 帧） | 触发方式 | 物理行为 | 效果 |
 | --- | --- | --- | --- | --- | --- | --- |
 | **回复小红心** | [common/heart_pickup.tscn](../common/heart_pickup.tscn) | [common/heart_pickup.gd](../common/heart_pickup.gd) | `assets/heart_object.png` (`48×7`) | 玩家**身体触碰**（满血不吸收） | 默认受重力并落地弹跳；可关闭 `affected_by_gravity` 改为空中漂浮 | 回复 `heal_amount` 点生命（默认 `1`） |
-| **最大生命值红心** | [common/max_health_pickup.tscn](../common/max_health_pickup.tscn) | [common/max_health_pickup.gd](../common/max_health_pickup.gd) | `assets/max_health_object.png` (`84×13`) | 玩家**普攻命中**（触碰不触发，飞刀/敌方攻击静默忽略） | 始终不受重力，在摆放高度上下缓慢漂浮 | 增加 `max_life_bonus` 点最大生命值（默认 `1`），默认同时回复 1 点当前生命，并在拾取位置弹出 UI 红心槽飞入右侧 `HeartBar` |
+| **最大生命值红心** | [common/max_health_pickup.tscn](../common/max_health_pickup.tscn) | [common/max_health_pickup.gd](../common/max_health_pickup.gd) | `assets/max_health_object.png` (`84×13`) | 玩家**普攻命中**（触碰不触发，飞刀/敌方攻击静默忽略） | 始终不受重力，在摆放高度上下缓慢漂浮 | 增加 `max_life_bonus` 点最大生命值（默认 `1`），默认同时回满当前生命，并在拾取位置弹出 UI 红心槽，沿先慢后快再慢的贝塞尔曲线飞入右侧 `HeartBar` |
 
 ## 2. 在关卡中放置红心（推荐方式）
 
@@ -34,7 +34,7 @@
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `max_life_bonus` | `1` | 击中后增加的最大生命值上限 |
-| `also_heal` | `true` | `true` 同时回复等量当前生命并飞出满心槽位；`false` 仅加空心槽位 |
+| `also_heal` | `true` | `true` 同时回满当前生命并飞出满心槽位；`false` 仅加空心槽位 |
 | `float_amplitude` / `float_speed` | `5.0` / `2.4` | 上下缓慢漂浮的幅度与速度 |
 | `anim_fps` | `8.0` | 6 帧循环动画帧率 |
 

@@ -20,6 +20,8 @@ const SILK_RETRY_INTERVAL := 0.2
 const SILK_TARGET_HEIGHT := 32.0
 
 @export var kind: Kind = Kind.SPIDER
+@export_range(0.0, 16.0, 0.5) var hover_amplitude := 6.0
+@export_range(0.1, 10.0, 0.1) var hover_speed := 2.8
 @export_range(0.5, 60.0, 0.5) var wisp_lifetime := 8.0
 @export_range(0.5, 10.0, 0.1) var silk_interval := 3.0
 @export_range(SPIDER_NOTICE_DISTANCE, 512.0, 1.0) var spider_disengage_distance := 224.0
@@ -30,10 +32,6 @@ const SILK_TARGET_HEIGHT := 32.0
 @export_range(0.1, 6.0, 0.05) var wisp_light_scale := 1.4
 @export_range(0.0, 20.0, 0.5) var bubble_distortion_px := 7.5
 @export_range(24.0, 128.0, 2.0) var bubble_diameter := 56.0
-@export_range(0.0, 1.0, 0.05) var wisp_player_bias := 0.48
-@export_range(0.0, 1.0, 0.05) var bubble_player_bias := 0.28
-@export_range(16.0, 128.0, 2.0) var ground_clearance := 58.0
-@export_range(16.0, 128.0, 2.0) var wall_clearance := 46.0
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _contact: Hitbox = $Contact
@@ -42,14 +40,13 @@ static var _bubble_quad_texture: ImageTexture
 static var _cached_wisp_hitbox: Dictionary = {}
 
 var _origin := Vector2.ZERO
-var _drift_anchor := Vector2.ZERO
 var _age := 0.0
+var _hover_motion := Vector2.ZERO
 var _wisp_lifetime_started := false
 var _wisp_visible_age := 0.0
 var _silk_left := 0.8
 var _silk_windup_left := 0.0
 var _spider_engaged := false
-var _drift_phase := 0.0
 var _walk_direction := 1.0
 var _flame_light: PointLight2D
 var _bubble_overlay: Sprite2D
@@ -195,8 +192,6 @@ func _ready() -> void:
 	super._ready()
 	process_physics_priority = -1
 	_origin = global_position
-	_drift_anchor = _origin + Vector2(0, -42 if kind == Kind.BUBBLE else -76)
-	_drift_phase = randf() * TAU
 	_sprite.position = _wisp_sprite_base_pos if kind == Kind.WISP else $Body.position
 	if kind == Kind.SPIDER:
 		_sprite.texture = SPIDER_SHEET
@@ -242,7 +237,7 @@ func _ready() -> void:
 		_setup_fire_audio()
 	if kind != Kind.SPIDER:
 		remove_from_group(&"enemies")
-	if kind == Kind.WISP or kind == Kind.BUBBLE:
+	if kind == Kind.BUBBLE:
 		enable_stomp($Body)
 	if kind == Kind.WISP:
 		hurtbox.is_invincible = true
@@ -283,12 +278,10 @@ func _physics_process(delta: float) -> void:
 				return
 	if kind == Kind.SPIDER:
 		_update_spider(elapsed)
-	else:
-		_update_drift(elapsed)
-	_move_at_time_rate(rate)
-	if kind == Kind.SPIDER:
+		_move_at_time_rate(rate)
 		queue_redraw()
 	else:
+		_update_drift(elapsed)
 		record_stomp_motion()
 
 
@@ -392,23 +385,11 @@ func _cast_silk() -> bool:
 
 func _update_drift(delta: float) -> void:
 	var is_bubble := kind == Kind.BUBBLE
-	var pace := 0.55 if is_bubble else 1.6
-	var max_speed := 26.0 if is_bubble else 92.0
-	var wander_radius := 24.0 if is_bubble else 60.0
-	var player_bias := bubble_player_bias if is_bubble else wisp_player_bias
-	var repulsion := _compute_terrain_repulsion(global_position + $Body.position)
-	if is_instance_valid(target_player) and not target_player.is_dead and player_bias > 0.0:
-		var player_goal := target_player.global_position + Vector2(0, -48)
-		_drift_anchor = _drift_anchor.move_toward(player_goal, max_speed * player_bias * delta)
-	if not repulsion.is_zero_approx():
-		_drift_anchor += repulsion * (max_speed * 0.65 * delta)
-	var phase_angle := _age * pace + _drift_phase
-	var shift := Vector2(
-		sin(phase_angle) * 0.72 + cos(phase_angle * 2.13 + 0.7) * 0.28,
-		sin(phase_angle * 1.37 + 1.4) * 0.72 + cos(phase_angle * 1.79 - 0.5) * 0.28
-	)
-	var goal := _drift_anchor + shift * wander_radius + repulsion * (36.0 if is_bubble else 72.0)
-	velocity = (goal - global_position).limit_length(max_speed)
+	# Keep the placed origin; only move the collision body vertically.
+	var goal := _origin + Vector2(0.0, sin(_age * hover_speed) * hover_amplitude)
+	_hover_motion = goal - global_position
+	velocity = Vector2(0.0, _hover_motion.y / maxf(delta, 0.001))
+	global_position = goal
 	if is_bubble:
 		_sprite.position.y = $Body.position.y + sin(_age * 8.0) * 1.5
 		if _flame_light != null:
@@ -426,25 +407,10 @@ func _update_drift(delta: float) -> void:
 			_flame_light.energy = wisp_light_energy * _sprite.modulate.a
 
 
-func _compute_terrain_repulsion(center: Vector2) -> Vector2:
-	var space := get_world_2d().direct_space_state
-	var repulsion := Vector2.ZERO
-	var probes := [
-		[Vector2.DOWN, ground_clearance, 1.35],
-		[Vector2.UP, wall_clearance, 1.0],
-		[Vector2.LEFT, wall_clearance, 1.0],
-		[Vector2.RIGHT, wall_clearance, 1.0],
-	]
-	for probe in probes:
-		var dir: Vector2 = probe[0]
-		var dist: float = probe[1]
-		var weight: float = probe[2]
-		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(center, center + dir * dist, 1))
-		if not hit.is_empty():
-			var hit_dist := center.distance_to(hit.position)
-			var strength := clampf((dist - hit_dist) / dist, 0.0, 1.0)
-			repulsion -= dir * (strength * weight)
-	return repulsion
+func stomp_motion() -> Vector2:
+	if kind != Kind.SPIDER and _stomp_movement_frame == Engine.get_physics_frames():
+		return _hover_motion
+	return super.stomp_motion()
 
 
 func _setup_bubble_overlay() -> void:
@@ -488,6 +454,8 @@ func _reward_bubble_pop(actor: Node2D) -> void:
 
 
 func on_stomped() -> float:
+	if kind == Kind.WISP:
+		return 0.0
 	if state != State.DEAD:
 		_reward_bubble_pop(target_player)
 	super.on_stomped()

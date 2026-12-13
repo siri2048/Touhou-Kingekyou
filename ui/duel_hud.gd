@@ -260,11 +260,8 @@ func _advance_max_heart_flights(delta: float) -> void:
 			remaining.append(flight)
 		elif elapsed < MAX_HEART_POP_SECONDS + MAX_HEART_FLY_SECONDS:
 			var t := clampf((elapsed - MAX_HEART_POP_SECONDS) / MAX_HEART_FLY_SECONDS, 0.0, 1.0)
-			var ease_t := t * t * (3.0 - 2.0 * t)
-			var mid := (pop_pos + dest) * 0.5 + Vector2(0.0, -48.0)
-			var a := pop_pos.lerp(mid, ease_t)
-			var b := mid.lerp(dest, ease_t)
-			icon.position = a.lerp(b, ease_t)
+			var ease_t := t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+			icon.position = _max_heart_flight_position(pop_pos, dest, ease_t)
 			var s := lerpf(1.24, 1.0, ease_t)
 			icon.scale = Vector2(s, s)
 			remaining.append(flight)
@@ -277,6 +274,17 @@ func _advance_max_heart_flights(delta: float) -> void:
 				_update_life(maxi(0, _player.lives_left - _hidden_heal_lives), maxi(1, _player.life_count - _hidden_max_life_slots))
 			_hearts.pulse_heart(target_index)
 	_max_heart_flights = remaining
+
+
+func _max_heart_flight_position(start: Vector2, dest: Vector2, weight: float) -> Vector2:
+	var travel := dest - start
+	var side := travel.normalized().orthogonal()
+	if side.y > 0.0:
+		side = -side
+	var arc := clampf(travel.length() * 0.38, 65.0, 160.0)
+	var control_a := start + travel * 0.18 + side * arc
+	var control_b := start + travel * 0.72 + side * arc * 0.65
+	return start.bezier_interpolate(control_a, control_b, dest, weight)
 
 
 func record_defeat() -> void:

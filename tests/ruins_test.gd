@@ -193,21 +193,22 @@ func _check_hazards() -> void:
 		and distant_wisp._sprite.modulate.a > 0.99,
 		"offscreen wisp survives its configured lifetime without fading")
 	distant_wisp.global_position = Vector2(0, -100)
+	distant_wisp._origin = distant_wisp.global_position
 	await _frames(3)
 	check(distant_wisp._wisp_lifetime_started and distant_wisp._wisp_visible_age > 0.0,
 		"wisp lifetime starts on screen entry")
 	distant_wisp.global_position = Vector2(0, 2000)
+	distant_wisp._origin = distant_wisp.global_position
 	await _frames(40)
 	check(not is_instance_valid(distant_wisp), "wisp lifetime continues after leaving the screen")
 
 	_place_player(Vector2(-180, -140))
 	var wisp := _spawn_hazard(1, Vector2(28, -1), 0.5)
-	wisp._drift_phase = PI
 	var origin := wisp.position
 	check(not wisp.hurtbox.receive_hit(AttackData.new(), player, wisp.hurtbox.global_position),
 		"a cyan wisp rejects a weapon hit")
 	await _frames(12)
-	check(wisp.position.distance_to(origin) > 4.0, "the cyan wisp drifts")
+	check(is_equal_approx(wisp.position.x, origin.x) and absf(wisp.position.y - origin.y) > 2.0, "the cyan wisp bobs vertically at its placed origin")
 	_place_player(wisp.position)
 	lives = player.lives_left
 	await _frames(2)
@@ -228,15 +229,47 @@ func _check_hazards() -> void:
 	player.velocity.y = 520.0
 	player.set_physics_process(true)
 	await _frames(2)
-	check(not is_instance_valid(wisp) and player.velocity.y < 0.0 and player.lives_left == lives,
-		"falling onto a cyan wisp dispels it and bounces without contact damage")
+	check(is_instance_valid(wisp) and wisp.state != EnemyBase.State.DEAD
+		and not wisp.is_in_group(&"stompable"),
+		"a cyan wisp cannot be dispelled by stomping")
 	player.set_physics_process(false)
+	check(player.velocity.y >= 0.0, "falling onto a cyan wisp does not bounce")
+	# Test the actual body sweep separately from contact damage.
+	_place_player(Vector2(wisp.global_position.x - 60.0, wisp_body.global_position.y + 28.0))
+	player.is_dashing = true
+	player.hurtbox.grant_invincibility(Invincibility.SOURCE_DASH_DODGE, 0.3)
+	await physics_frame
+	check(not player.test_move(player.global_transform, Vector2(120, 0)),
+		"dash dodge passes through a cyan wisp body")
+	check(player.test_move(player.global_transform, Vector2(-300, 0)),
+		"dash dodge still collides with terrain")
+	var dash_lives: int = player.lives_left
+	check(not player.hurtbox.receive_hit(wisp._contact.attack_data, wisp, player.global_position)
+		and player.lives_left == dash_lives and player.is_dashing,
+		"wisp contact does not damage or interrupt an invincible dash")
+	player.hurtbox.grant_invincibility(Invincibility.SOURCE_DAMAGE_PROTECTION, 0.4)
+	player.hurtbox.tick_invincibility(0.3)
+	check(not player.get_collision_mask_value(3), "remaining damage protection still permits a dash through")
+	player.hurtbox.clear_invincibility()
+	check(player.test_move(player.global_transform, Vector2(120, 0)),
+		"a vulnerable dash is blocked by a cyan wisp body")
+	player.is_dashing = false
+	check(not player.get_collision_mask_value(3), "dash end restores normal movement mask")
+	wisp.queue_free()
+	await process_frame
 
 	var bubble := _spawn_hazard(2, Vector2(20, -30))
 	bubble.set_physics_process(false)
 	_place_player(Vector2(20, -68))
 	player._set_dash_time(0.0)
 	player.air_jumps_left = 0
+	player.is_dashing = true
+	player.hurtbox.grant_invincibility(Invincibility.SOURCE_DASH_DODGE, 0.3)
+	player._try_stomp(Vector2(20, -78))
+	check(bubble.state != EnemyBase.State.DEAD and player.is_dashing,
+		"dash dodge passes through a stompable bubble without interruption")
+	player.is_dashing = false
+	player.hurtbox.clear_invincibility()
 	player._try_stomp(Vector2(20, -78))
 	check(bubble.state == EnemyBase.State.DEAD and player.velocity.y == -470.0,
 		"a bubble stomp gives exactly twice the usual rebound")
