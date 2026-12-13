@@ -127,12 +127,15 @@ func begin_parry() -> void:
 	_parry_cue.name = "PerfectMaidWindup"
 
 
-func reward_parry() -> void:
+## 一次主动弹反只结算一次奖励与玩家反馈，包括随后自动挡下的攻击。
+func reward_parry() -> bool:
+	if _parry_rewarded:
+		return false
+	_parry_rewarded = true
 	_clear_cue(_parry_cue)
 	_parry_cue = null
-	if not _parry_rewarded:
-		_parry_rewarded = true
-		gain_energy(parry_reward)
+	gain_energy(parry_reward)
+	return true
 
 
 func gain_energy(amount: float) -> void:

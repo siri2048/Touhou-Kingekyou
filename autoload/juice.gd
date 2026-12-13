@@ -16,8 +16,8 @@ signal actions_flushed(actions: Array)
 ## 首次捕获冻结期间的按键时发出，供输入系统同时保存方向快照。
 signal action_buffered(action: StringName)
 
-## 冻结期间需要缓存的动作，覆盖玩家在暂停时可以发出的指令。
-const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash", &"jump", &"parry",
+## 物理步内轮询的动作。跳跃和弹反由输入事件处理，不能重放触发顿帧的按键。
+const TRACKED_ACTIONS: Array[StringName] = [&"attack", &"dash",
 	&"suspend_knives", &"time_step", &"private_square"]
 const DAMAGE_VIGNETTE_SHADER := preload("res://assets/shaders/damage_vignette.gdshader")
 const MAX_SHAKE_OFFSET := 24.0
@@ -178,6 +178,15 @@ func _physics_process(_delta: float) -> void:
 	_poll_actions()
 
 
+func _input(event: InputEvent) -> void:
+	if not _owns_pause or event.is_echo():
+		return
+	if event.is_action_pressed(&"parry"):
+		_buffer_action(&"parry")
+	if event.is_action_pressed(&"jump"):
+		_buffer_action(&"jump")
+
+
 func _tick_hitstop(delta: float) -> void:
 	if not _owns_pause:
 		return
@@ -202,9 +211,13 @@ func _poll_actions() -> void:
 			continue
 		if not pressed_now and not Input.is_action_just_pressed(action):
 			continue
-		if not _buffered.has(action):
-			_buffered.append(action)
-			action_buffered.emit(action)
+		_buffer_action(action)
+
+
+func _buffer_action(action: StringName) -> void:
+	if not _buffered.has(action):
+		_buffered.append(action)
+		action_buffered.emit(action)
 
 
 func _flush_actions() -> void:
