@@ -101,9 +101,6 @@ var _sweep_next := false
 var _guard_flash := 0.0
 var _art_time := 0.0
 var _death_time := 0.0
-var custom_windup_glint := false
-var disable_trail_bloom := false
-var custom_attack_trail := false
 var _active_slash: SlashVisual
 var _white_slash_palette: Texture2D
 var _gold_palette: Texture2D
@@ -156,9 +153,6 @@ func _ready() -> void:
 	weapon.allows_melee_trade = false
 	hurtbox.accepts_hit = _accept_strike
 	if _is_skeleton_sheet():
-		custom_windup_glint = true
-		disable_trail_bloom = true
-		custom_attack_trail = true
 		var outline_material := ShaderMaterial.new()
 		outline_material.shader = OUTLINE_FLASH_SHADER
 		hit_flash_sprite.material = outline_material
@@ -167,10 +161,7 @@ func _ready() -> void:
 		hit_flash_sprite.position = Vector2(0.0, SKELETON_SPRITE_OFFSET_Y)
 		_held_weapon.visible = false
 		_shield.visible = false
-		_setup_tip_glow()
 	else:
-		custom_windup_glint = true
-		custom_attack_trail = true
 		_set_sprite_sheet(FAIRY_IDLE, 1, 0, 1)
 		hit_flash_sprite.scale = Vector2.ONE * FAIRY_SPRITE_SCALE
 		hit_flash_sprite.position = Vector2(0.0, FAIRY_SPRITE_OFFSET_Y)
@@ -179,7 +170,6 @@ func _ready() -> void:
 		_held_weapon.scale = Vector2.ONE * FAIRY_WEAPON_SCALE
 		_held_weapon.visible = true
 		_shield.visible = false
-		_setup_tip_glow()
 		_air_nav.configure(self, $CollisionShape2D)
 		_setup_fairy_wing_particles()
 
@@ -924,7 +914,7 @@ func _set_sprite_sheet(tex: Texture2D, h_count: int, frame_idx: int, v_count: in
 	hit_flash_sprite.frame = clampi(frame_idx, 0, h_count * v_count - 1)
 
 
-func _setup_tip_glow() -> void:
+func _setup_attack_vfx() -> void:
 	# 复刻 MEAC LightStar 双交叉光条与 BloomLight 柔光（纯白前摇闪光）。
 	_tip_glow = Node2D.new()
 	_tip_glow.name = "TipGlow"
@@ -1499,11 +1489,3 @@ func _stagger_clock_offset() -> Vector2:
 
 func _stagger_clock_radius() -> float:
 	return 12.0
-
-
-func _strike_color() -> Color:
-	if _strike == Strike.SWEEP:
-		return Color(1.45, 0.24, 0.21)
-	if _strike == Strike.HEAVY:
-		return Color(1.4, 1.05, 0.3)
-	return Color(1.26, 1.28, 1.45)

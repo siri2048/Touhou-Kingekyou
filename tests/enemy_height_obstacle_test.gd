@@ -67,6 +67,11 @@ func _test_synthetic_obstacles() -> void:
 	var arena := Node2D.new()
 	root.add_child(arena)
 	current_scene = arena
+	# 负坐标的模拟楼层需要位于镜头内，骷髅才允许进入警戒。
+	var camera := Camera2D.new()
+	camera.position = Vector2(0, -144)
+	arena.add_child(camera)
+	camera.make_current()
 	_solid(arena, Vector2(0, 16), Vector2(640, 32))
 	_solid(arena, Vector2(-304, -200), Vector2(32, 464))
 	_solid(arena, Vector2(304, -200), Vector2(32, 464))
@@ -125,6 +130,17 @@ func _run_one(world: Node2D, player: CharacterBody2D, spec: Array, p_pos: Vector
 	e.global_position = e_pos
 	world.add_child(e)
 	await physics_frame
+	# 骷髅隔层不可见时不会主动追击。先在同层真实触发警戒，再让目标跨层。
+	if spec[0] in ["Skeleton", "Shield"]:
+		check(not e.is_ai_engaged(), "%s does not detect the player through the floor" % spec[0])
+		player.global_position = e_pos + Vector2(-signf(e_pos.x) * 152.0, 0)
+		for i in 10:
+			await physics_frame
+			if e.is_ai_engaged():
+				break
+		check(e.is_ai_engaged() and e.phase == e.AttackPhase.CHASE,
+			"%s starts chasing the visible player before the floor change" % spec[0])
+		player.global_position = p_pos
 	var ok := false
 	for _f in range(frames):
 		await physics_frame

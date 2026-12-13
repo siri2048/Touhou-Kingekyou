@@ -6,6 +6,7 @@ extends RefCounted
 
 const STEP := 1.0 / 30.0
 const Frontier := preload("res://enemies/navigation_frontier.gd")
+const Budget := preload("res://enemies/navigation_budget.gd")
 const ACTION_STEPS := 4
 const DIRECTIONS := [-1.0, 1.0, 0.0]
 const COARSE_GUIDE_CELL := 16.0
@@ -125,10 +126,12 @@ func _reset_guide(cell_size: float) -> void:
 
 
 func advance(node_budget: int = 24) -> void:
-	if not searching:
-		return
+	if searching:
+		Budget.run(_advance.bind(node_budget), 2000)
+
+
+func _advance(deadline: int, node_budget: int) -> void:
 	_space = _actor.get_world_2d().direct_space_state
-	var started := Time.get_ticks_usec()
 	if _guide_phase:
 		# 起点与终点之间身体直达无阻挡时（例如开阔空域追击），直接进入动力学 A*，避免空中等待多帧产生速度漂移。
 		if _guide_nodes.is_empty() and _guide_open.is_empty() and _fraction(_actor.global_position + Vector2(0, -0.02), target - _actor.global_position) >= 0.999:
@@ -136,14 +139,14 @@ func advance(node_budget: int = 24) -> void:
 			_guide_ready = false
 			_init_kinodynamic()
 		else:
-			_advance_guide(started)
+			_advance_guide(deadline)
 			if _guide_phase or not searching:
 				return
 			_init_kinodynamic()
-			if Time.get_ticks_usec() - started >= 2000:
-				return
 
 	for _iteration in range(node_budget):
+		if Time.get_ticks_usec() >= deadline:
+			return
 		if _open.is_empty() or expanded >= max_expansions:
 			# 玩家被遮挡或完整路线超出本次预算时，也继续接近。
 			# 只使用可落脚的终点，避免停在半空后等待规划而坠落。
@@ -176,9 +179,6 @@ func advance(node_budget: int = 24) -> void:
 					var fine := _simulate(current, direction * 0.5, false, 2)
 					if not fine.is_empty():
 						_enqueue(fine, index)
-		# 一个敌人的规划最多占用约 2 ms；至少完成一次展开。
-		if Time.get_ticks_usec() - started >= 2000:
-			break
 
 
 func _enqueue(next: Dictionary, parent_index: int) -> void:
@@ -192,7 +192,7 @@ func _enqueue(next: Dictionary, parent_index: int) -> void:
 	_open.push(float(next.g) + 1.5 * _heuristic(next.p), _states.size() - 1)
 
 
-func _advance_guide(started: int) -> void:
+func _advance_guide(deadline: int) -> void:
 	if _guide_nodes.is_empty() and _guide_open.is_empty():
 		_seed_guide_from_goal()
 		if _guide_open.is_empty():
@@ -207,6 +207,8 @@ func _advance_guide(started: int) -> void:
 	var origin_radius := _guide_cell * 1.5 + 4.0
 	var origin_radius_sq := origin_radius * origin_radius
 	for _iteration in range(180):
+		if Time.get_ticks_usec() >= deadline:
+			return
 		if _guide_open.is_empty() or _guide_expanded >= guide_budget:
 			if _guide_origin_cost == INF:
 				# 粗网格未连通起点时可能是窄竖井（如 24px），降级 8px 细网格重试一次。
@@ -260,8 +262,6 @@ func _advance_guide(started: int) -> void:
 				_guide_dist[next] = next_cost
 				_guide_open.push(next_cost, _guide_nodes.size())
 				_guide_nodes.append(next)
-		if Time.get_ticks_usec() - started >= 1800:
-			return
 
 
 func _seed_guide_from_goal() -> void:

@@ -380,7 +380,7 @@ func _check_skeletons() -> void:
 		"the skeleton raises its weapon for a long windup before lunging")
 	check(skeleton._tip_glow != null and skeleton._tip_glow.visible
 		and skeleton._tip_glow.position.is_equal_approx(Vector2(skeleton._facing * tip_offset.x, tip_offset.y))
-		and not skeleton._attack_vfx._charge.visible,
+		and skeleton._attack_vfx == null,
 		"the sword skeleton displays the white MEAC LightStar glint at its blade tip during windup")
 	var tip_bloom := skeleton._tip_glow.get_node_or_null(^"BloomControl") as BloomControl
 	check(tip_bloom != null and not tip_bloom.bloom_enabled,
@@ -964,7 +964,7 @@ func _check_fairy() -> void:
 		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2
 		and fairy.hit_flash_sprite.frame <= 4 and fairy.hit_flash_sprite.flip_h,
 		"fairy heavy windup plays attack.png preparation frames facing right")
-	check(fairy._tip_glow.visible and not fairy._attack_vfx._charge.visible,
+	check(fairy._tip_glow.visible and fairy._attack_vfx == null,
 		"fairy heavy windup shows custom club-head glint instead of generic orange charge")
 	for old_flash in get_nodes_in_group(&"muramasa_flash_effects"):
 		if is_instance_valid(old_flash):

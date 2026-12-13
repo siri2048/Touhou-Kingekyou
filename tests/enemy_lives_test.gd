@@ -22,7 +22,8 @@ func _run() -> void:
 	player.set_physics_process(false)
 	var attack := player.get_node("BasicAttack") as BasicAttack
 	attack.set_physics_process(false)
-	var enemies := get_nodes_in_group(&"enemies")
+	# 只测试本轮对手，排除底场景的训练木桩和预摆骷髅。
+	var enemies: Array = world._opponents.duplicate()
 	check(enemies.size() == 3 and world.enemies_remaining == 3, "configured enemy count is spawned")
 	for enemy in enemies:
 		enemy.set_physics_process(false)

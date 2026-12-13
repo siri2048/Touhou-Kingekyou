@@ -73,6 +73,16 @@ func _run() -> void:
 				check(shadows.has_shadow_for(child), "EnemyBase monster (%s) has shadow" % child.name)
 		check(kedama_checked > 0 and wisp_checked == 1 and other_monsters_checked >= 6,
 			"Verified Player, %d Kedama, %d Wisp, and %d other monsters" % [kedama_checked, wisp_checked, other_monsters_checked])
+		check(shadows._visible_lights.size() == torches.get_child_count() + 1, "wisp adds one light")
+		torches.hide()
+		shadows.refresh_shadows()
+		check(shadows._visible_lights.size() == 1, "hidden torch container stops contributing")
+		torches.show()
+		var torch_light := PointLight2D.new()
+		torches.add_child(torch_light)
+		shadows.refresh_shadows()
+		check(torch_light in shadows._visible_lights, "new torch light registered")
+		torch_light.queue_free()
 
 		# 清空遗迹怪物后确认对应影子已释放（无泄漏）。
 		var before_count := shadows.get_child_count()
@@ -83,11 +93,30 @@ func _run() -> void:
 		await process_frame
 		check(shadows.get_child_count() < before_count,
 			"Cleared monsters free their shadow nodes (%d -> %d)" % [before_count, shadows.get_child_count()])
+		check(shadows._wisp_lights.is_empty() and shadows._lights.size() == torches.get_child_count(),
+			"removed torches and wisps release their registrations")
+		var count := shadows.get_child_count()
+		var transient := CharacterBody2D.new()
+		transient.add_to_group(&"player")
+		world.add_child(transient)
+		transient.free()
+		await process_frame
+		check(shadows.get_child_count() == count, "discard actors freed before deferred registration")
 		world.set_ruin_counts(PackedInt32Array([1, 1, 1, 1, 1, 1, 1]), 8.0)
 		await physics_frame
 		await process_frame
 		shadows.refresh_shadows(0.0)
 
+	if DisplayServer.get_name() != "headless":
+		await _capture(torches, cam)
+	print("MAIN LIGHTING PREVIEW: %d checks, %d failures" % [checks, failures])
+	world.queue_free()
+	await process_frame
+	quit(0 if failures == 0 else 1)
+
+
+func _capture(torches: Node2D, cam: Camera2D) -> void:
+	DirAccess.make_dir_recursive_absolute("res://.godot/vfx_previews")
 	# 禁用抖动并拍一张上层主场景预览图。
 	for t in torches.get_children():
 		t.flicker_enabled = false
@@ -106,8 +135,3 @@ func _run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://.godot/vfx_previews/main_lighting_bottom.png")
-
-	print("MAIN LIGHTING PREVIEW: %d checks, %d failures" % [checks, failures])
-	world.queue_free()
-	await process_frame
-	quit(0 if failures == 0 else 1)

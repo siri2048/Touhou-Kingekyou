@@ -273,25 +273,22 @@ func _ready():
 
 
 func _input(event: InputEvent) -> void:
-	if is_dead:
-		return
-	if event.is_action_pressed(&"parry") and not event.is_echo():
-		_start_parry()
-	# 在收到按键时判断落地，避免落地前一瞬的空中输入排成地面跳跃。
-	if event.is_action_pressed(&"jump") and not event.is_echo():
-		if is_on_floor():
-			_ground_jump_requested = true
-		else:
-			_air_jump_requested = true
+	if not event.is_echo():
+		_handle_actions(event.is_action_pressed(&"parry"), event.is_action_pressed(&"jump"))
 
 
 ## 顿帧期间按下的输入，在冻结结束后按批次一次性送达。
 func _on_actions_flushed(actions: Array) -> void:
+	_handle_actions(actions.has(&"parry"), actions.has(&"jump"))
+
+
+func _handle_actions(parry_pressed: bool, jump_pressed: bool) -> void:
 	if is_dead:
 		return
-	if actions.has(&"parry"):
+	if parry_pressed:
 		_start_parry()
-	if actions.has(&"jump"):
+	# 在收到按键时判断落地，避免落地前一瞬的空中输入排成地面跳跃。
+	if jump_pressed:
 		if is_on_floor():
 			_ground_jump_requested = true
 		else:
@@ -313,7 +310,6 @@ func _start_parry() -> void:
 
 
 func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void:
-	time_arts.reward_parry()
 	parry_cooldown_left = 0.0
 	if auto_parry_window > 0.0:
 		_auto_parry_time = auto_parry_window
@@ -321,8 +317,10 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 	var basic_attack := get_node_or_null("BasicAttack") as BasicAttack
 	if basic_attack != null:
 		basic_attack.notify_parry_success()
-	var effect := Node2D.new()
-	effect.set_script(PARRY_SUCCESS)
+	# 每次命中都刷新保护和反击窗口，但不能反复暂停场景。
+	if not time_arts.reward_parry():
+		return
+	var effect := PARRY_SUCCESS.new()
 	effect.position = hit_pos
 	get_tree().current_scene.add_child(effect)
 	if sfx != null:
@@ -377,6 +375,42 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 	queue_redraw()
 	_disable_after_death.call_deferred()
 	died.emit()
+
+
+func capture_progress() -> Dictionary:
+	return {
+		"position": position,
+		"velocity": velocity,
+		"lives": lives_left,
+		"max_lives": life_count,
+		"energy": time_arts.energy,
+		"unlocked_skills": time_arts.unlocked_skills,
+		"dash": dash_time_left,
+		"face_right": animated_sprite.flip_h,
+	}
+
+
+func restore_progress(data: Dictionary) -> void:
+	position = data["position"]
+	velocity = data["velocity"]
+	life_count = maxi(1, int(data.get("max_lives", life_count)))
+	lives_left = mini(data["lives"], life_count)
+	time_arts.energy = clampf(data["energy"], 0.0, time_arts.CAPACITY)
+	time_arts.unlocked_skills = data.get("unlocked_skills", time_arts.unlocked_skills)
+	_set_dash_time(data["dash"])
+	animated_sprite.flip_h = data["face_right"]
+	reset_physics_interpolation()
+
+
+func teleport_to(destination: Vector2) -> void:
+	juice.reset_feedback()
+	($BasicAttack as BasicAttack).cancel_attack()
+	is_dashing = false
+	dash_timer = 0.0
+	dash_buffer_timer = 0.0
+	velocity = Vector2.ZERO
+	global_position = destination
+	reset_physics_interpolation()
 
 
 func heal_life(amount: int = 1) -> bool:

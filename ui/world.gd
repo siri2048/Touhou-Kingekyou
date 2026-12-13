@@ -158,20 +158,12 @@ func _set_active_point(point: Area2D) -> void:
 
 
 func capture_save_progress() -> Dictionary:
-	return {
-		"scene": CampaignSave.MAIN_SCENE if campaign_stage >= 0 else scene_file_path,
-		"stage": campaign_stage,
-		"position": _player.position,
-		"velocity": _player.velocity,
-		"lives": _player.lives_left,
-		"max_lives": _player.life_count,
-		"energy": _player.time_arts.energy,
-		"unlocked_skills": _player.time_arts.unlocked_skills,
-		"dash": _player.dash_time_left,
-		"face_right": _player.animated_sprite.flip_h,
-		"score": _duel_hud.current_score(),
-		"defeated": _saved_enemy_progress(),
-	}
+	var data: Dictionary = _player.capture_progress()
+	data["scene"] = CampaignSave.MAIN_SCENE if campaign_stage >= 0 else scene_file_path
+	data["stage"] = campaign_stage
+	data["score"] = _duel_hud.current_score()
+	data["defeated"] = _saved_enemy_progress()
+	return data
 
 
 func _saved_enemy_progress() -> PackedStringArray:
@@ -187,30 +179,17 @@ func _restore_saved_progress() -> void:
 	if data.is_empty():
 		return
 	_restore_enemy_progress(data["defeated"])
+	_player.restore_progress(data)
 	for point: Area2D in $SavePoints.get_children():
 		if String(point.name) == data.get("checkpoint", ""):
 			_set_active_point(point)
 			_restoring_point = true
 			break
 	if data.has("unlocked_skills"):
-		_player.time_arts.unlocked_skills = data["unlocked_skills"]
 		for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
 			if is_ancestor_of(pickup) and _player.time_arts.has_skill(pickup.skill):
 				pickup.queue_free()
-	_player.position = data["position"]
-	_player.velocity = data["velocity"]
-	if data.has("max_lives"):
-		_player.life_count = maxi(1, int(data["max_lives"]))
-	_player.lives_left = mini(data["lives"], _player.life_count)
-	_player.time_arts.energy = clampf(data["energy"], 0.0, _player.time_arts.CAPACITY)
-	_player._set_dash_time(data["dash"])
-	_player.animated_sprite.flip_h = data["face_right"]
-	_player.reset_physics_interpolation()
-	var camera := get_node(^"Camera2D") as Camera2D
-	camera._snap_follow_y()
-	camera.reset_smoothing()
-	camera.reset_physics_interpolation()
-	camera.force_update_scroll()
+	$Camera2D.snap_follow_center()
 	_duel_hud.restore_score(data["score"])
 
 
@@ -453,9 +432,13 @@ func _start_kisume_dialogue() -> void:
 	_dialogue_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_dialogue_layer)
 	var dialogue := KISUME_DIALOGUE.instantiate()
-	dialogue.finished.connect(_dialogue_layer.queue_free)
+	dialogue.finished.connect(_on_kisume_dialogue_finished)
 	_dialogue_layer.tree_exited.connect(_finish_kisume_dialogue)
 	_dialogue_layer.add_child(dialogue)
+
+
+func _on_kisume_dialogue_finished() -> void:
+	_dialogue_layer.queue_free()
 
 
 func _finish_kisume_dialogue() -> void:

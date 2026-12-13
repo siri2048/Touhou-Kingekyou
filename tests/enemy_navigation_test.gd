@@ -1,5 +1,7 @@
 extends SceneTree
 
+const FairyNavigator := preload("res://enemies/fairy_astar_navigator.gd")
+
 var checks := 0
 var failures := 0
 var world: Node2D
@@ -209,6 +211,7 @@ func _run() -> void:
 			break
 	check(arrived.size() == 8, "eight enemies can independently navigate the same complex detour")
 	await _check_ground_disengagement()
+	await _check_simultaneous_searches()
 	print("ENEMY NAVIGATION: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -234,3 +237,25 @@ func _check_ground_disengagement() -> void:
 	await physics_frame
 	await physics_frame
 	check(enemy._engaged and enemy.velocity.x > 0.0, "the enemy resumes pursuit when the player returns")
+
+
+func _check_simultaneous_searches() -> void:
+	# 让所有搜索器同时面对一道无法直达的长墙。记录耗时，不把硬件速度写进断言。
+	await arena(Vector2(-180, -160), Vector2(180, -160))
+	enemy.set_physics_process(false)
+	block(Vector2.ZERO, Vector2(32, 5000))
+	var planners: Array[FairyNavigator] = []
+	for i in 12:
+		var planner := FairyNavigator.new()
+		planner.configure(enemy, enemy.get_node(^"CollisionShape2D"))
+		planners.append(planner)
+	var samples: Array[int] = []
+	for frame in 45:
+		await physics_frame
+		var start := Time.get_ticks_usec()
+		for planner in planners:
+			planner.step(player.global_position, player.hurtbox.global_position, 116.0, 1.0 / 60.0)
+		samples.append(Time.get_ticks_usec() - start)
+	samples.sort()
+	print("12 simultaneous searches, median ", samples[22], " us, p95 ", samples[42], " us")
+	check(planners.all(func(nav): return nav._expanded > 0), "every concurrent search gets time to advance")

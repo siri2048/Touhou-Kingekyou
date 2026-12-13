@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://lwxb7qlr36ip"]
+
+[ext_resource type="PackedScene" uid="uid://cakj5880y1wnd" path="res://begin story/begin_story.tscn" id="1_opening"]
+[ext_resource type="Script" uid="uid://d2706b7nhmcib" path="res://end_story/end_story.gd" id="2_ending"]
+
+[node name="EndStory" unique_id=1361600508 instance=ExtResource("1_opening")]
+script = ExtResource("2_ending")
+next_scene_path = "res://ui/start.tscn"
+
+[node name="Patchouli" type="TextureRect" parent="." index="5" unique_id=816991728]
+unique_name_in_owner = true
+visible = false
+texture_filter = 2
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.415
+anchor_top = 0.03
+anchor_right = 1.015
+anchor_bottom = 1.51
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StoryFlash" type="ColorRect" parent="." index="6" unique_id=4389696]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Line" parent="Dialogue" parent_id_path=PackedInt32Array(2117718347) index="1" unique_id=804347798]
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Next" parent="Dialogue" parent_id_path=PackedInt32Array(2117718347) index="2" unique_id=1246899207]
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="Menu" parent="." index="8" unique_id=1410885257]
+grow_horizontal = 0
