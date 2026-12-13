@@ -7,6 +7,8 @@ const LEVEL_SELECT_SCENE := "res://ui/level_select.tscn"
 const LIFE_FOLLOW_SECONDS := 1.0
 const LIFE_RETURN_SECONDS := 0.45
 
+@onready var _overlay: ColorRect = $PauseOverlay
+@onready var _settings: PanelContainer = $PauseOverlay/Center/SettingsPage
 @onready var _result: Control = $Result
 @onready var _title: Label = $Result/Center/Card/Copy/Title
 @onready var _invincibility_monitor: PanelContainer = get_node_or_null("InvincibilityMonitor") as PanelContainer
@@ -19,13 +21,10 @@ const LIFE_RETURN_SECONDS := 0.45
 @onready var _hit_portrait: TextureRect = _left_contents.get_node("Portrait/Hit")
 @onready var _keys: VBoxContainer = _left_contents.get_node("Keys")
 @onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
-@onready var _parry_status: Label = _keys.get_node("Combat/ParryStatus")
 @onready var _riposte_status: Control = _keys.get_node("Combat/RiposteStatus")
-@onready var _knife_label: Label = _keys.get_node("Skills/Knife/Text")
-@onready var _step_label: Label = _keys.get_node("Skills/Step/Text")
-@onready var _field_label: Label = _keys.get_node("Skills/Field/Text")
-@onready var _score_label: Label = _stats.get_node("Scores/Score")
-@onready var _high_score_label: Label = _stats.get_node("Scores/HighScore")
+@onready var _knife_label: Label = _stats.get_node("Skills/Knife/Text")
+@onready var _step_label: Label = _stats.get_node("Skills/Step/Text")
+@onready var _field_label: Label = _stats.get_node("Skills/Field/Text")
 @onready var _life_slot: MarginContainer = _stats.get_node("Life/StatusSlot")
 @onready var _life_status: Label = _life_slot.get_node("LifeStatus")
 @onready var _hearts: HeartBar = _stats.get_node("Life/Hearts")
@@ -34,6 +33,7 @@ const LIFE_RETURN_SECONDS := 0.45
 @onready var _clocks: Control = _stats.get_node("Meters/TimeEnergy/Clocks")
 @onready var _invincible_label: Label = _stats.get_node_or_null("InvincibleStatus") as Label
 
+var _was_paused := false
 var _score := 0
 var _high_score := 0
 var _score_config := ConfigFile.new()
@@ -45,12 +45,13 @@ var _life_return_start := Vector2.ZERO
 
 
 func _ready() -> void:
+	_settings.closed.connect(_resume)
+	_settings.level_select_requested.connect(_return_to_select)
 	_portrait_hit_timer.timeout.connect(_set_portrait_hit.bind(false))
 	if is_instance_valid(_player):
 		_player.life_lost.connect(_on_life_lost)
 	if _score_config.load(SCORE_PATH) == OK:
 		_high_score = maxi(int(_score_config.get_value("score", "best", 0)), 0)
-	_high_score_label.text = "最高得分：%d" % _high_score
 
 
 func _process(delta: float) -> void:
@@ -61,9 +62,6 @@ func _process(delta: float) -> void:
 		_invincible_label.visible = _player.invincible_mode
 	_update_invincibility_monitor()
 	_update_life(_player.lives_left, _player.life_count)
-	var remaining: float = _player.parry_cooldown_left
-	_parry_status.text = "弹反就绪" if remaining <= 0.0 else "弹反冷却 %.1f s" % remaining
-	_parry_status.modulate = Color(0.6, 0.8, 0.9) if remaining <= 0.0 else Color(0.9, 0.65, 0.4)
 	var basic_attack := _player.get_node_or_null("BasicAttack") as BasicAttack
 	_riposte_status.visible = basic_attack != null and basic_attack._parry_followup_left > 0.0 and not _player.is_dead
 	var arts = _player.time_arts
@@ -190,7 +188,6 @@ func record_defeat() -> void:
 	restore_score(_score + 1)
 	if _score > _high_score:
 		_high_score = _score
-		_high_score_label.text = "最高得分：%d" % _high_score
 		_score_config.set_value("score", "best", _high_score)
 		var error := _score_config.save(SCORE_PATH)
 		if error != OK:
@@ -203,7 +200,6 @@ func current_score() -> int:
 
 func restore_score(score: int) -> void:
 	_score = score
-	_score_label.text = "得分：%d" % _score
 
 
 func enable_save_hint() -> void:
@@ -225,22 +221,36 @@ func hide_result() -> void:
 
 func enable_level_navigation() -> void:
 	_level_navigation_enabled = true
-	_keys.get_node("LevelSelect").show()
-	$Result/Center/Card/Copy/LevelSelect.show()
+	_keys.get_node("Settings").show()
+	$Result/Center/Card/Copy/Settings.show()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _scene_change_requested:
 		return
-	var return_to_select := _level_navigation_enabled and event.is_action_pressed(&"ui_cancel")
-	if not return_to_select and (not _result.visible or not event.is_action_pressed(&"restart")):
+	if _overlay.visible:
 		return
-	_scene_change_requested = true
-	get_viewport().set_input_as_handled()
-	if return_to_select:
-		_change_scene.call_deferred(LEVEL_SELECT_SCENE)
-	else:
+	if _level_navigation_enabled and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_was_paused = get_tree().paused
+		get_tree().paused = true
+		_overlay.show()
+		_settings.open(true)
+	elif _result.visible and event.is_action_pressed(&"restart"):
+		get_viewport().set_input_as_handled()
+		_scene_change_requested = true
 		_restart.call_deferred()
+
+
+func _resume() -> void:
+	_overlay.hide()
+	get_tree().paused = _was_paused
+
+
+func _return_to_select() -> void:
+	if not _scene_change_requested:
+		_scene_change_requested = true
+		_change_scene.call_deferred(LEVEL_SELECT_SCENE)
 
 
 func _restart() -> void:

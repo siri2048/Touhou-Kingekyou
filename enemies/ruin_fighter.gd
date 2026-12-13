@@ -157,6 +157,9 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	var time_rate := _time_rate()
+	if _is_skeleton_sheet() and _leap_active and not _tracks_player():
+		_leap_active = false
+		velocity = Vector2.ZERO
 	if _is_skeleton_sheet() and _leap_active:
 		_art_time += delta * time_rate
 		_guard_flash = maxf(0.0, _guard_flash - delta * time_rate)
@@ -180,7 +183,7 @@ func _physics_process(delta: float) -> void:
 func _tracks_player() -> bool:
 	if not _is_skeleton_sheet():
 		return super._tracks_player()
-	if not is_instance_valid(target_player) or target_player.is_dead:
+	if not is_instance_valid(target_player) or target_player.is_dead or _three_screens_away():
 		if _engaged:
 			_engaged = false
 			_reset_navigation()

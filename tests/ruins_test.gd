@@ -187,6 +187,19 @@ func _check_hazards() -> void:
 	left_spider.queue_free()
 	await process_frame
 
+	var distant_wisp := _spawn_hazard(1, Vector2(0, 2000), 0.5)
+	await _frames(40)
+	check(is_instance_valid(distant_wisp) and not distant_wisp._wisp_lifetime_started
+		and distant_wisp._sprite.modulate.a > 0.99,
+		"offscreen wisp survives its configured lifetime without fading")
+	distant_wisp.global_position = Vector2(0, -100)
+	await _frames(3)
+	check(distant_wisp._wisp_lifetime_started and distant_wisp._wisp_visible_age > 0.0,
+		"wisp lifetime starts on screen entry")
+	distant_wisp.global_position = Vector2(0, 2000)
+	await _frames(40)
+	check(not is_instance_valid(distant_wisp), "wisp lifetime continues after leaving the screen")
+
 	_place_player(Vector2(-180, -140))
 	var wisp := _spawn_hazard(1, Vector2(28, -1), 0.5)
 	wisp._drift_phase = PI
@@ -222,9 +235,13 @@ func _check_hazards() -> void:
 	var bubble := _spawn_hazard(2, Vector2(20, -30))
 	bubble.set_physics_process(false)
 	_place_player(Vector2(20, -68))
+	player._set_dash_time(0.0)
+	player.air_jumps_left = 0
 	player._try_stomp(Vector2(20, -78))
 	check(bubble.state == EnemyBase.State.DEAD and player.velocity.y == -470.0,
 		"a bubble stomp gives exactly twice the usual rebound")
+	check(player.dash_time_left == player.dash_capacity and player.air_jumps_left == player.max_air_jumps,
+		"bubble stomp refills dash and air jumps")
 	await process_frame
 	bubble = _spawn_hazard(2, Vector2(51, -2))
 	bubble.set_physics_process(false)
@@ -232,10 +249,14 @@ func _check_hazards() -> void:
 	var attack := player.get_node(^"BasicAttack") as BasicAttack
 	attack.set_physics_process(false)
 	await _frames(2)
+	player._set_dash_time(0.0)
+	player.air_jumps_left = 0
 	attack._start_attack(1, Vector2.RIGHT)
 	attack.advance_combat(0.18)
 	check(bubble.state == EnemyBase.State.DEAD and player.velocity.x < -450.0,
 		"an actual right-facing swing bursts the bubble and launches the player left")
+	check(player.dash_time_left == player.dash_capacity and player.air_jumps_left == player.max_air_jumps,
+		"bubble slash refills dash and air jumps")
 	attack.cancel_attack()
 	await process_frame
 	bubble = _spawn_hazard(2, Vector2(51, -2))
@@ -289,11 +310,15 @@ func _check_hazards() -> void:
 	knife.target_point = bubble.hurtbox.global_position
 	knife._begin_thrust()
 	await _frames(2)
+	player._set_dash_time(0.0)
+	player.air_jumps_left = 0
 	knife._advance_thrust(0.05)
 	check(bubble.state == EnemyBase.State.DEAD and player.velocity == Vector2.ZERO
 		and player._enemy_impulse_left <= 0.0,
 		"suspended knife bursts the bubble without pushing the player (%s, %s, %.2f)" %
 			[bubble.state, player.velocity, player._enemy_impulse_left])
+	check(player.dash_time_left == player.dash_capacity and player.air_jumps_left == player.max_air_jumps,
+		"bubble knife refills dash and air jumps")
 	if is_instance_valid(knife):
 		knife.queue_free()
 	await process_frame
@@ -557,11 +582,17 @@ func _check_shield_attack_range() -> void:
 	await _frames(3)
 	check(not offscreen_skel._engaged and is_zero_approx(offscreen_skel.velocity.x),
 		"skeleton stays idle when outside the screen")
-	offscreen_skel._engaged = true
-	_place_player(Vector2(2000, 0))
-	check(offscreen_skel._tracks_player() and offscreen_skel._engaged,
-		"once engaged, a skeleton never disengages due to distance")
 	offscreen_skel.queue_free()
+	for kind in [0, 1]:
+		var skel := _spawn_fighter(kind, Vector2.ZERO)
+		skel._engaged = true
+		_place_player(Vector2(root.get_visible_rect().size.x * 3.0 - 1.0, 0))
+		check(skel._tracks_player(), "skeleton keeps pursuing just inside three screens")
+		_place_player(Vector2(root.get_visible_rect().size.x * 3.0, 0))
+		check(not skel._tracks_player() and not skel._engaged, "skeleton drops pursuit at three screens")
+		_place_player(Vector2(1000, 0))
+		check(not skel._tracks_player(), "skeleton waits until the player returns to sight")
+		skel.queue_free()
 	await process_frame
 
 
@@ -593,8 +624,48 @@ func _check_sword() -> void:
 		and is_equal_approx(idle_ghosts[0].initial_opacity, 0.8)
 		and idle_ghosts[0].opacity() < 0.8,
 		"the offscreen sword bobs vertically and always spawns fading 0.8-opacity cyan afterimages")
+	offscreen_sword.phase = offscreen_sword.Phase.ALIGN
+	offscreen_sword.global_position = player.global_position + Vector2(0, root.get_visible_rect().size.y * 3.0)
+	var stop := offscreen_sword.global_position
+	offscreen_sword._physics_process(0.016)
+	check(offscreen_sword.phase == offscreen_sword.Phase.IDLE and offscreen_sword.global_position == stop,
+		"sword waits at its current location before camera clamping at three screens")
 	offscreen_sword.queue_free()
 	await process_frame
+
+	var first: EnemyBase = SWORD.instantiate()
+	first.position = Vector2(-240, 0)
+	arena.add_child(first)
+	await _frames(22)
+	var second: EnemyBase = SWORD.instantiate()
+	second.position = Vector2(120, 0)
+	second.preferred_attack_distance = 155.0
+	arena.add_child(second)
+	for frame in range(120):
+		await physics_frame
+		if first.phase == first.Phase.FLASH or second.phase == second.Phase.FLASH:
+			break
+	check(first.phase == first.Phase.FLASH and second.phase == second.Phase.FLASH,
+		"staggered sword activations flash on the same frame")
+	var late: EnemyBase = SWORD.instantiate()
+	late.position = Vector2(210, 0)
+	arena.add_child(late)
+	for frame in range(25):
+		await physics_frame
+		if first.phase == first.Phase.DASH or second.phase == second.Phase.DASH:
+			break
+	check(first.phase == first.Phase.DASH and second.phase == second.Phase.DASH,
+		"swords at different distances thrust on the same frame")
+	check(late.phase == late.Phase.ALIGN, "a late sword cannot thrust without its own warning")
+	first.queue_free()
+	second.queue_free()
+	for frame in range(100):
+		await physics_frame
+		if late.phase == late.Phase.FLASH:
+			break
+	check(late.phase == late.Phase.FLASH, "removed swords do not block the next volley")
+	late.queue_free()
+	await _frames(16)
 
 	var sword: EnemyBase = SWORD.instantiate()
 	sword.position = Vector2(-136, 0)

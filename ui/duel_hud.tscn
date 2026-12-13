@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://ui/key_hint_row.gd" id="4_key_hint_row"]
 [ext_resource type="Script" path="res://ui/keycap_icon.gd" id="5_keycap"]
 
+[ext_resource type="PackedScene" path="res://ui/settings_page.tscn" id="6_settings"]
+
 [node name="DuelHUD" type="CanvasLayer" unique_id=1302000036]
 process_mode = 3
 layer = 2
@@ -64,14 +66,14 @@ mouse_filter = 2
 script = ExtResource("4_key_hint_row")
 text = "按 R 键重新开始"
 
-[node name="LevelSelect" type="HBoxContainer" parent="Result/Center/Card/Copy" unique_id=1125177890]
+[node name="Settings" type="HBoxContainer" parent="Result/Center/Card/Copy" unique_id=1125177890]
 visible = false
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 alignment = 1
 
-[node name="KeyEsc" type="Control" parent="Result/Center/Card/Copy/LevelSelect"]
+[node name="KeyEsc" type="Control" parent="Result/Center/Card/Copy/Settings"]
 custom_minimum_size = Vector2(31, 21)
 layout_mode = 2
 size_flags_vertical = 4
@@ -79,11 +81,11 @@ mouse_filter = 2
 script = ExtResource("5_keycap")
 key_name = "ESC"
 
-[node name="Text" type="Label" parent="Result/Center/Card/Copy/LevelSelect"]
+[node name="Text" type="Label" parent="Result/Center/Card/Copy/Settings"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
 theme_override_font_sizes/font_size = 19
-text = "返回选关"
+text = "设置"
 
 [node name="InvincibilityMonitor" type="PanelContainer" parent="." unique_id=1203959663]
 visible = false
@@ -115,3 +117,19 @@ mouse_filter = 2
 [node name="PortraitHitTimer" type="Timer" parent="." unique_id=1420917782]
 wait_time = 0.4
 one_shot = true
+
+[node name="PauseOverlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.02, 0.06, 0.65)
+
+[node name="Center" type="CenterContainer" parent="PauseOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="SettingsPage" parent="PauseOverlay/Center" instance=ExtResource("6_settings")]
+layout_mode = 2

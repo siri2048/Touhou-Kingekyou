@@ -90,6 +90,7 @@ var _tip_glow_material: ShaderMaterial
 func _ready() -> void:
 	super._ready()
 	process_physics_priority = -1
+	add_to_group(&"ancient_swords")
 	z_as_relative = false
 	_normal_z_index = z_index if z_index > -80 else 2
 	z_index = _normal_z_index
@@ -117,6 +118,15 @@ func _physics_process(delta: float) -> void:
 	var elapsed := delta * _time_rate()
 	_age += elapsed
 	_left -= elapsed
+	# Reflected and embedded swords have already left the pursuit cycle.
+	if phase in [Phase.ALIGN, Phase.CHARGE, Phase.FLASH, Phase.DASH, Phase.PARRY_RECOIL] \
+			and _player_is_alive() and _three_screens_away():
+		_strike.deactivate()
+		_release_trail()
+		hurtbox.is_invincible = true
+		_anchor = global_position
+		_age = 0.0
+		phase = Phase.IDLE
 	match phase:
 		Phase.IDLE:
 			_tick_idle(elapsed)
@@ -125,8 +135,7 @@ func _physics_process(delta: float) -> void:
 		Phase.CHARGE:
 			_tick_charge(elapsed)
 		Phase.FLASH:
-			if _left <= 0.0:
-				_begin_dash()
+			pass # SwordTiming advances the whole volley together.
 		Phase.DASH:
 			_tick_dash(elapsed)
 		Phase.PARRY_RECOIL:
@@ -191,7 +200,7 @@ func _tick_idle(_delta: float) -> void:
 		return
 	var rect := _screen_rect()
 	var center := global_position + hurtbox.position
-	if rect.has_point(center):
+	if rect.has_point(center) and not _three_screens_away():
 		_side = -1.0 if absf(center.x - rect.position.x) <= absf(rect.end.x - center.x) else 1.0
 		attack_index = 0
 		_horizontal_attack = true
@@ -264,17 +273,18 @@ func _tick_charge(delta: float) -> void:
 		next_center = _charge_origin + hurtbox.position - _dash_dir * pull
 	_facing_angle = _dash_dir.angle()
 	global_position = _clamp_center_in_screen(next_center, _facing_angle) - hurtbox.position
-	if t >= 1.0:
-		_enter_flash()
+
+
+func _flash_delay() -> float:
+	var dist := 240.0
+	if _player_is_alive():
+		dist = maxf(0.0, _blade_tip_position().distance_to(_player_aim_pos()))
+	return clampf(parry_reaction_target - dist / maxf(dash_speed, 1.0), flash_delay_min, flash_delay_max)
 
 
 func _enter_flash() -> void:
 	phase = Phase.FLASH
 	_facing_angle = _dash_dir.angle()
-	var dist := 240.0
-	if _player_is_alive():
-		dist = maxf(0.0, _blade_tip_position().distance_to(_player_aim_pos()))
-	_left = clampf(parry_reaction_target - dist / maxf(dash_speed, 1.0), flash_delay_min, flash_delay_max)
 	var parent := get_tree().current_scene
 	if parent != null:
 		var flash := FLASH_VFX.new()
@@ -290,9 +300,6 @@ func _enter_flash() -> void:
 		flash.decay_power = flash_decay_power
 		flash.global_position = _blade_tip_position()
 		parent.add_child(flash)
-	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null:
-		sfx.play(&"combat_warning")
 
 
 func _begin_dash() -> void:
@@ -318,9 +325,6 @@ func _begin_dash() -> void:
 	_update_art()
 	_spawn_trail()
 	_spawn_afterimage()
-	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null:
-		sfx.play(&"ancient_sword_thrust")
 
 
 func _tick_dash(delta: float) -> void:
@@ -498,24 +502,6 @@ func _embedded_z_index() -> int:
 		if solid != null:
 			return solid.z_index - 1
 	return -85
-
-
-func _screen_rect() -> Rect2:
-	var viewport := get_viewport()
-	var view_size := viewport.get_visible_rect().size if viewport != null else Vector2(640.0, 640.0)
-	if view_size.x <= 0.0 or view_size.y <= 0.0:
-		view_size = Vector2(640.0, 640.0)
-	var playfield := get_tree().get_first_node_in_group(&"playfield_frame") as Control
-	var frame_width := playfield.size.x if playfield != null and playfield.size.x > 0.0 else view_size.x
-	var cam := viewport.get_camera_2d() if viewport != null else null
-	if cam != null:
-		var zoom_x := maxf(cam.zoom.x, 0.01)
-		var zoom_y := maxf(cam.zoom.y, 0.01)
-		var size := Vector2(frame_width / zoom_x, view_size.y / zoom_y)
-		return Rect2(cam.get_screen_center_position() - size * 0.5, size)
-	var fallback_center := target_player.global_position + Vector2(0.0, -28.0) if is_instance_valid(target_player) else Vector2.ZERO
-	var fallback_size := Vector2(640.0, 640.0)
-	return Rect2(fallback_center - fallback_size * 0.5, fallback_size)
 
 
 func _blade_tip_position() -> Vector2:

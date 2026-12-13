@@ -14,7 +14,7 @@
 | 地底风穴 | [Level2/main.tscn](../level/Level2/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
 | 灼热地狱 | [Level3/main.tscn](../level/Level3/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
 
-[ui/world.gd](../ui/world.gd) 负责三个关卡的刷怪、玩家生命初始化和结算。走到关底门会完成关卡，在关卡内按 **Esc** 可返回选关。[ui/main.tscn](../ui/main.tscn) 是战斗调试场景，也是 `tests/practice_room.tscn` 和 `tests/duel_room.tscn` 的底场景。开启 `kedama_enabled` 的场景可按 **F3** 打开刷怪调试面板。
+[ui/world.gd](../ui/world.gd) 负责三个关卡的刷怪、玩家生命初始化和结算。走到关底门会完成关卡，在关卡内按 **Esc** 打开设置，可继续游戏或回到选关。[ui/main.tscn](../ui/main.tscn) 是战斗调试场景，也是 `tests/practice_room.tscn` 和 `tests/duel_room.tscn` 的底场景。开启 `kedama_enabled` 的场景可按 **F3** 打开刷怪调试面板。
 
 ## 按任务查找文件
 

@@ -21,6 +21,7 @@ Juice="*res://autoload/juice.gd"
 InputBuffer="*res://autoload/input_buffer.tscn"
 Sfx="*res://autoload/sfx.gd"
 Bgm="*res://autoload/bgm.gd"
+SwordTiming="*res://autoload/sword_timing.gd"
 
 [display]
 
@@ -29,7 +30,7 @@ window/stretch/mode="canvas_items"
 
 [gui]
 
-theme/custom_font="res://assets/ui/fonts/noto_sans_sc_regular.otf"
+theme/custom_font="uid://c7xcyvga7ofxl"
 
 [input]
 

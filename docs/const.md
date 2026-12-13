@@ -17,7 +17,9 @@
 
 ### 界面字体
 
-`project.godot` 的 `gui/theme/custom_font` 指向项目随附的 [Noto Sans SC Regular](../assets/ui/fonts/noto_sans_sc_regular.otf)。标题、开场、选关、战斗 HUD、结算和调试界面都继承这套字体。字体资源关闭了系统字体回退，发行包应随附 [SIL OFL 许可证](../assets/ui/fonts/noto_sans_sc_ofl.txt)。
+**全局换字体**：在 Godot 的「项目 → 项目设置 → 常规 → GUI → 主题 → Custom Font」选择字体文件，重新运行游戏即可。如果找不到该选项，请打开「高级设置」并搜索 `custom_font`。
+
+唯一配置项是 [project.godot](../project.godot) 的 `gui/theme/custom_font`，当前使用 [Unifont 16.0.04](../assets/ui/fonts/unifont-16.0.04.ttf)。标题、开场、选关、战斗 HUD、结算和调试界面都继承这套字体。要恢复原字体，选择 [Noto Sans SC Regular](../assets/ui/fonts/noto_sans_sc_regular.otf)。
 
 首次打开项目时先等待资源导入完成。如果编辑器启动时提示无法载入全局字体，导入完成后重启编辑器即可应用。
 
@@ -47,10 +49,10 @@
 | Action 名称 | 当前键盘键位 | 对应功能 |
 | --- | --- | --- |
 | `move_left` / `move_right` | `A` / `D` 或 `←` / `→` | 左右移动、贴墙滑行 |
-| `move_up` / `move_down` | `W` / `S` 或 `↑` / `↓` | 空中上挑/下劈瞄准、八方向冲刺瞄准 |
+| `move_up` / `move_down` | `W` / `S` 或 `↑` / `↓` | 上挑、空中下劈和八方向冲刺瞄准 |
 | `jump` | `Space` 或 `↑` | 地面跳跃（可变跳高）、协同瞄准向上冲刺 |
 | `dash` | `X` 或 `Shift` 或 `K` | 八方向冲刺（长按持续消耗冲刺槽） |
-| `attack` | `J` | 两段普攻、空中上挑/下劈 |
+| `attack` | `J` | 两段普攻、上挑、空中下劈 |
 | `parry` | `I` | 弹反架势（成功触发顿帧、时能与强化反击） |
 | `suspend_knives` | `E` | 时能技：离剑之见（悬停 3 飞刀锁定突刺） |
 | `time_step` | `Q` | 时能技：停时瞬步（消耗冲刺槽短距瞬移） |
@@ -58,7 +60,7 @@
 | `restart` | `R` | 在胜负结算画面重开当前场景 |
 | `toggle_pixel_filter` | `0` 或小键盘 `0` | 开关像素化后处理滤镜 |
 | 调试脚本内置 | `F3` | 在启用刷怪调试的场景中打开或关闭刷怪调试面板 |
-| `ui_cancel` | `Esc` | 关卡内返回选关。刷怪面板打开时先关闭面板 |
+| `ui_cancel` | `Esc` | 关卡内打开设置，再按关闭。刷怪面板打开时先关闭面板 |
 
 标题、开场剧情和选关分别处理自己的菜单按键，常用操作见 [README](../README.md)。
 

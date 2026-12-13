@@ -289,10 +289,10 @@ func _check_level_debug_panel() -> void:
 	_open_debug_panel()
 	_press_debug_key(KEY_ESCAPE)
 	check(not paused and current_scene == world, "Escape closes the debug panel before leaving the level")
-	_press_debug_key(KEY_ESCAPE)
+	_leave_via_settings()
 	await _frames(3)
 	check(current_scene != null and current_scene.scene_file_path == "res://ui/level_select.tscn",
-		"Escape from a level returns to level selection")
+		"The settings button returns to level selection")
 	await _check_level1_doors()
 	for level in range(2, 4):
 		var level_path := "res://level/Level%d/main.tscn" % level
@@ -304,7 +304,7 @@ func _check_level_debug_panel() -> void:
 		var result := current_scene.get_node("DuelHUD/Result/Center/Card/Copy/Title") as Label
 		check(paused and result.is_visible_in_tree() and result.text == "关卡完成",
 			"the player reaches the bottom door and completes level %d" % level)
-		_press_debug_key(KEY_ESCAPE)
+		_leave_via_settings()
 		await _frames(3)
 		check(not paused and current_scene != null and current_scene.scene_file_path == "res://ui/level_select.tscn",
 			"leaving the completion result resumes the next scene from level %d" % level)
@@ -358,6 +358,19 @@ func _check_level1_doors() -> void:
 
 func _open_debug_panel() -> void:
 	_press_debug_key(KEY_F3)
+
+
+func _leave_via_settings() -> void:
+	var was_paused := paused
+	var overlay := current_scene.get_node("DuelHUD/PauseOverlay") as Control
+	_press_debug_key(KEY_ESCAPE)
+	check(paused and overlay.visible, "Escape opens settings and pauses gameplay")
+	_press_debug_key(KEY_ESCAPE)
+	check(paused == was_paused and not overlay.visible, "closing settings restores the previous pause state")
+	_press_debug_key(KEY_ESCAPE)
+	for step in range(3):
+		_press_debug_key(KEY_S)
+	_press_debug_key(KEY_J)
 
 
 func _press_debug_key(code: Key) -> void:

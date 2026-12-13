@@ -168,7 +168,7 @@ func run() -> void:
 	actor._tick_dash(0.03)
 	attack.advance_combat(0.001)
 	check(attack.attack_direction == Vector2.RIGHT, "顿帧后正确执行已缓存的水平攻击")
-	# 使用真实落地状态验证地面禁用竖向普攻。
+	# 使用真实落地状态验证地面可上挑、下劈仅限空中。
 	reset()
 	var floor_body := StaticBody2D.new()
 	var shape := CollisionShape2D.new()
@@ -186,10 +186,13 @@ func run() -> void:
 	attack._start_attack(1, Vector2.RIGHT)
 	attack._on_hit_confirmed(attack.attack_data, world.get_node("DummyEnemy"), actor.global_position)
 	check(is_zero_approx(actor.velocity.y), "地面命中没有空中反弹")
-	for action in ["move_up", "move_down"]:
-		Input.action_press(action)
-		check(attack.capture_attack_direction().y == 0.0, "地面按上下键仍采用水平普攻")
-		release_movement()
+	Input.action_press("move_right")
+	Input.action_press("move_up")
+	check(attack.capture_attack_direction() == Vector2.UP, "在地面按住右移与上键仍可上挑")
+	Input.action_release("move_up")
+	Input.action_press("move_down")
+	check(attack.capture_attack_direction() == Vector2.RIGHT, "在地面按住右移与下键仍使出水平普攻")
+	release_movement()
 	print("方向普攻检查：%d 项，%d 项失败" % [checks, failures])
 	world.queue_free()
 	await process_frame

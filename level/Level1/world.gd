@@ -34,10 +34,6 @@ var _defeated_enemies := PackedStringArray()
 func _ready() -> void:
 	super._ready()
 	_duel_hud.enable_level_navigation()
-	var left_hud := $ScreenLayout/Columns/LeftHUD/Contents
-	var return_hint := left_hud.get_node(^"Keys/LevelSelect") as Control
-	return_hint.reparent(left_hud, false)
-	left_hud.move_child(return_hint, 0)
 	var empty_style := StyleBoxEmpty.new()
 	for prompt in [_door_prompt, _exit_door_prompt]:
 		prompt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

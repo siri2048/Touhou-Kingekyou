@@ -53,6 +53,11 @@ const CUSTOM_KEY_LABELS := {
 @export var physical_keycode: Key = KEY_NONE
 @export var extra_keycodes: Array[Key] = []
 @export var action_name: StringName = &""
+## 键帽整体纵向偏移，正值向下，负值向上。
+@export_custom(PROPERTY_HINT_NONE, "suffix:px") var icon_offset_y: int = 2:
+	set(value):
+		icon_offset_y = value
+		queue_redraw()
 @export var pixel_scale: float = 1.0:
 	set(value):
 		pixel_scale = maxf(value, 0.25)
@@ -269,6 +274,7 @@ func _set_frame(frame: int) -> void:
 func _draw() -> void:
 	if _tex == null:
 		return
+	draw_set_transform(Vector2(0, icon_offset_y))
 	var s := pixel_scale
 	var dst_w := float(_src_width) * s
 	var dst_h := float(_frame_height) * s
