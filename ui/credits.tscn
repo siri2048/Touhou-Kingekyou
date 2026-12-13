@@ -1,0 +1,159 @@
+[gd_scene format=3]
+
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_large.tres" id="1_frame"]
+
+[sub_resource type="LabelSettings" id="Name"]
+font_size = 19
+font_color = Color(0.56, 0.94, 1, 1)
+
+[sub_resource type="LabelSettings" id="Role"]
+font_size = 19
+font_color = Color(0.94, 0.96, 1, 1)
+
+[sub_resource type="StyleBoxLine" id="GoldLine"]
+color = Color(0.88, 0.61, 0.25, 0.6)
+
+[node name="Credits" type="PanelContainer"]
+custom_minimum_size = Vector2(448, 0)
+theme_override_styles/panel = ExtResource("1_frame")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Title" type="Label" parent="Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.52, 1)
+theme_override_font_sizes/font_size = 26
+text = "制作人员"
+horizontal_alignment = 1
+
+[node name="Team" type="GridContainer" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="Cyrilly" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "Cyrilly"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="CyrillyRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   主策划、美术"
+label_settings = SubResource("Role")
+
+[node name="TheSunrise" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "TheSunrise"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="TheSunriseRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   关卡设计"
+label_settings = SubResource("Role")
+
+[node name="bstiat" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "bstiat"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="bstiatRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   策划、音乐"
+label_settings = SubResource("Role")
+
+[node name="Antibiotics" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "Antibiotics"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="AntibioticsRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   策划、美术"
+label_settings = SubResource("Role")
+
+[node name="siri" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "siri"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="siriRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   美术"
+label_settings = SubResource("Role")
+
+[node name="CLan" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "CLan"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="CLanRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   策划、叙事"
+label_settings = SubResource("Role")
+
+[node name="ChatGPT" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "ChatGPT"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="ChatGPTRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   程序"
+label_settings = SubResource("Role")
+
+[node name="Gemini" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "Gemini"
+label_settings = SubResource("Name")
+horizontal_alignment = 2
+
+[node name="GeminiRole" type="Label" parent="Content/Team"]
+layout_mode = 2
+text = "·   程序"
+label_settings = SubResource("Role")
+
+[node name="ThanksTitle" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Left" type="HSeparator" parent="Content/ThanksTitle"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/separator = SubResource("GoldLine")
+
+[node name="Title" type="Label" parent="Content/ThanksTitle"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.52, 1)
+theme_override_font_sizes/font_size = 20
+text = "特别鸣谢"
+
+[node name="Right" type="HSeparator" parent="Content/ThanksTitle"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/separator = SubResource("GoldLine")
+
+[node name="Thanks" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="WTX" type="Label" parent="Content/Thanks"]
+layout_mode = 2
+text = "WTX"
+label_settings = SubResource("Name")
+
+[node name="WTXRole" type="Label" parent="Content/Thanks"]
+layout_mode = 2
+text = "·   一般通过东方领域大神"
+label_settings = SubResource("Role")

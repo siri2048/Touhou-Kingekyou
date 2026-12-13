@@ -35,7 +35,9 @@
 
 | 机制 | 位置 | 行为差异说明 |
 | --- | --- | --- |
-| `invincible_mode`（按数字键 `8` 切换） | [player/player.gd](../player/player.gd)、[ui/world.gd](../ui/world.gd) | 仅在 `_on_damaged()` 中拦截扣血，**不设置** `hurtbox.is_invincible`，从而确保开启调试无敌模式练习时**弹反仍然可以正常成功触发**。 |
+| `invincible_mode` | [player/player.gd](../player/player.gd)、[ui/world.gd](../ui/world.gd) | 仅在 `_on_damaged()` 中拦截扣血，**不设置** `hurtbox.is_invincible`，从而确保开启调试无敌模式练习时**弹反仍然可以正常成功触发**。 |
+
+在关卡中按 `8`（含小键盘）或依次按 `↑ ↑ ↓ ↓ ← → ← → B A`，均可切换无敌模式。两种方式可以交替使用。长按产生的自动重复不计入序列。
 
 ## 玩家冲刺闪避无敌帧
 
@@ -127,7 +129,7 @@ hurtbox.get_active_invincibility_sources() -> Array[StringName]   # 当前全部
   - 存在生效来源时逐项展示**中文名(来源标识) 剩余时长**（持久来源显示 `持久`），多个来源同时生效时以 `|` 分隔，例如：
     - `无敌帧：闪避(dash_dodge) 0.24s`
     - `无敌帧：受击保护(damage_protection) 0.16s  |  闪避(dash_dodge) 0.28s`
-  - 若开启了数字键 `8` 的调试无敌模式，会一并列出 `无敌模式(invincible_mode) 持久`。
+  - 若开启了调试无敌模式，会一并列出 `无敌模式(invincible_mode) 持久`。
   - 自定义来源未配置中文名时自动回退为来源标识本身（通过 `Invincibility.source_display_name(source)` 扩展）。
 
 ## 回归测试

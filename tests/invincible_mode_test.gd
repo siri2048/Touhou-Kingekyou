@@ -1,5 +1,9 @@
 extends SceneTree
 
+const CODE: Array[Key] = [
+	KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A,
+]
+
 var checks := 0
 var failures := 0
 
@@ -62,6 +66,36 @@ func _run() -> void:
 	await process_frame
 	check(not player.invincible_mode, "numpad 8 disables invincible mode")
 	check(not label.visible, "right HUD hides invincible label when disabled")
+
+	_send_key(KEY_UP)
+	var repeat := InputEventKey.new()
+	repeat.keycode = KEY_UP
+	repeat.pressed = true
+	repeat.echo = true
+	Input.parse_input_event(repeat)
+	Input.flush_buffered_events()
+	for key in CODE.slice(2):
+		_send_key(key)
+	check(not player.invincible_mode, "auto-repeat cannot supply the second up press")
+
+	for key in CODE.slice(0, 8):
+		_send_key(key)
+	_send_key(KEY_J)
+	_send_key(KEY_B)
+	_send_key(KEY_A)
+	check(not player.invincible_mode, "an extra key breaks the sequence")
+
+	_send_key(KEY_UP)
+	for key in CODE.slice(0, 9):
+		_send_key(key)
+	check(not player.invincible_mode, "the code waits for the final A")
+	_send_key(KEY_A)
+	await process_frame
+	check(player.invincible_mode and label.visible, "the complete code enables the same mode and HUD after a retry")
+	for key in CODE:
+		_send_key(key)
+	await process_frame
+	check(not player.invincible_mode and not label.visible, "repeating the code toggles invincibility off")
 
 	player._damage_protection_left = 0.0
 	player.hurtbox.is_invincible = false
