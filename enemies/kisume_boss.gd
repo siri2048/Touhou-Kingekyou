@@ -2272,13 +2272,9 @@ func _play_defeat_animation() -> void:
 				var fall_time := sqrt(2.0 * distance / maxf(get_gravity().length(), 1.0))
 				tween.parallel().tween_property(pose, ^"global_position:y", pose.global_position.y + distance,
 					clampf(fall_time, 0.12, 0.85)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_interval(0.18)
-	tween.tween_callback(func() -> void:
-		var powder := SpritePixelDeathVfx.spawn_from_sprite(pose, pose.get_parent())
-		if powder != null:
-			powder.add_to_group(DEFEAT_VISUAL_GROUP)
-		pose.queue_free()
-	)
+	# 短暂保留破桶后的最后一帧，再由关卡接入对话立绘。
+	tween.tween_interval(0.3)
+	tween.tween_callback(pose.queue_free)
 
 
 func _ensure_default_spawn_table() -> void:

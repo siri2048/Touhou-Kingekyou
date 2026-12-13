@@ -2,28 +2,21 @@
 
 [ext_resource type="PackedScene" path="res://begin story/begin_story.tscn" id="1_story"]
 [ext_resource type="Script" path="res://begin story/kisume_dialogue.gd" id="2_script"]
-[ext_resource type="Texture2D" path="res://assets/characters/kisume/peek_intro.png" id="3_peek"]
-
-[sub_resource type="AtlasTexture" id="Atlas_placeholder"]
-atlas = ExtResource("3_peek")
-region = Rect2(768, 0, 48, 64)
-filter_clip = true
 
 [node name="KisumeDialogue" instance=ExtResource("1_story")]
 script = ExtResource("2_script")
 
 [node name="BlackBackground" parent="." index="0"]
-color = Color(0, 0, 0, 0.62)
+color = Color(0, 0, 0, 0.9)
 
 [node name="Kisume" type="TextureRect" parent="." index="5"]
-texture_filter = 1
+texture_filter = 2
 layout_mode = 1
-anchor_left = 0.54
-anchor_top = 0.19
-anchor_right = 0.82
-anchor_bottom = 0.86
+anchor_left = 0.46
+anchor_top = 0.096
+anchor_right = 0.88
+anchor_bottom = 0.786
 mouse_filter = 2
-texture = SubResource("Atlas_placeholder")
 expand_mode = 1
 stretch_mode = 5
 
