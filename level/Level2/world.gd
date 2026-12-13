@@ -6,7 +6,7 @@ var _spawn_markers: Array[SpawnMarker] = []
 
 func _ready() -> void:
 	super._ready()
-	for container in [$Enemies, $Enemies2]:
+	for container in [$Enemies, $Enemies2, $Enemies3]:
 		for child in container.get_children():
 			if child is SpawnMarker:
 				_spawn_markers.append(child)

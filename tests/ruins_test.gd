@@ -229,15 +229,47 @@ func _check_hazards() -> void:
 	player.velocity.y = 520.0
 	player.set_physics_process(true)
 	await _frames(2)
-	check(not is_instance_valid(wisp) and player.velocity.y < 0.0 and player.lives_left == lives,
-		"falling onto a cyan wisp dispels it and bounces without contact damage")
+	check(is_instance_valid(wisp) and wisp.state != EnemyBase.State.DEAD
+		and not wisp.is_in_group(&"stompable"),
+		"a cyan wisp cannot be dispelled by stomping")
 	player.set_physics_process(false)
+	check(player.velocity.y >= 0.0, "falling onto a cyan wisp does not bounce")
+	# Test the actual body sweep separately from contact damage.
+	_place_player(Vector2(wisp.global_position.x - 60.0, wisp_body.global_position.y + 28.0))
+	player.is_dashing = true
+	player.hurtbox.grant_invincibility(Invincibility.SOURCE_DASH_DODGE, 0.3)
+	await physics_frame
+	check(not player.test_move(player.global_transform, Vector2(120, 0)),
+		"dash dodge passes through a cyan wisp body")
+	check(player.test_move(player.global_transform, Vector2(-300, 0)),
+		"dash dodge still collides with terrain")
+	var dash_lives: int = player.lives_left
+	check(not player.hurtbox.receive_hit(wisp._contact.attack_data, wisp, player.global_position)
+		and player.lives_left == dash_lives and player.is_dashing,
+		"wisp contact does not damage or interrupt an invincible dash")
+	player.hurtbox.grant_invincibility(Invincibility.SOURCE_DAMAGE_PROTECTION, 0.4)
+	player.hurtbox.tick_invincibility(0.3)
+	check(not player.get_collision_mask_value(3), "remaining damage protection still permits a dash through")
+	player.hurtbox.clear_invincibility()
+	check(player.test_move(player.global_transform, Vector2(120, 0)),
+		"a vulnerable dash is blocked by a cyan wisp body")
+	player.is_dashing = false
+	check(not player.get_collision_mask_value(3), "dash end restores normal movement mask")
+	wisp.queue_free()
+	await process_frame
 
 	var bubble := _spawn_hazard(2, Vector2(20, -30))
 	bubble.set_physics_process(false)
 	_place_player(Vector2(20, -68))
 	player._set_dash_time(0.0)
 	player.air_jumps_left = 0
+	player.is_dashing = true
+	player.hurtbox.grant_invincibility(Invincibility.SOURCE_DASH_DODGE, 0.3)
+	player._try_stomp(Vector2(20, -78))
+	check(bubble.state != EnemyBase.State.DEAD and player.is_dashing,
+		"dash dodge passes through a stompable bubble without interruption")
+	player.is_dashing = false
+	player.hurtbox.clear_invincibility()
 	player._try_stomp(Vector2(20, -78))
 	check(bubble.state == EnemyBase.State.DEAD and player.velocity.y == -470.0,
 		"a bubble stomp gives exactly twice the usual rebound")

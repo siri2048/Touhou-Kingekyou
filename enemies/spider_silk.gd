@@ -27,6 +27,8 @@ func _physics_process(delta: float) -> void:
 	if player.is_dead or _age < EXTEND_TIME:
 		return
 	var hurtbox: Hurtbox = player.hurtbox
+	if player.is_dashing and hurtbox.is_invincible:
+		return
 	var collider := hurtbox.get_node(^"CollisionShape2D") as CollisionShape2D
 	var size := (collider.shape as RectangleShape2D).size
 	var current := Rect2(collider.global_position - size * 0.5, size)

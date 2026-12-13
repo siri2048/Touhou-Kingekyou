@@ -5,6 +5,7 @@ const DamageReaction := preload("res://common/damage_reaction.gd")
 const SakuyaSkinSettings := preload("res://player/sakuya_skin_settings.gd")
 const CLASSIC_ANIMATIONS := preload("res://assets/characters/sakuya/classic/sakuya_animations.tres")
 const DAMAGE_FLASH_COLOR := Color(1.5, 0.32, 0.22)
+const ENEMY_BODY_LAYER := 3
 const STEP_FORWARD_MIN := 1.0
 const STEP_UP_CLEARANCE := 1.0
 const STEP_HEIGHT_EPSILON := 0.05
@@ -203,7 +204,10 @@ var parry_cooldown_left: float = 0.0
 ## 仅在发出缓存冲刺的 dash_started 信号期间设为真，用于保留此前挥砍的连段位置。
 var buffered_dash_start: bool = false
 var dash_combo_offset: int = 0
-var is_dashing = false
+var is_dashing := false:
+	set(value):
+		is_dashing = value
+		_sync_dash_body_collision()
 ## 短冲剩余时间。长按超过基础时长后继续递减，以便计算起手后经过的时间。
 var dash_timer = 0.0
 var dash_time_left: float = 0.0
@@ -236,6 +240,8 @@ func _ready():
 	hurtbox.owner_actor = self
 	hurtbox.damaged.connect(_on_damaged)
 	hurtbox.parried.connect(_on_parried)
+	hurtbox.invincibility_changed.connect(_on_dash_invincibility_changed)
+	_sync_dash_body_collision()
 	if use_classic_skin:
 		# 经典图集按 96 × 96 画布裁切，保留该皮肤的脚底和生命图标位置。
 		animated_sprite.position.y = -45.0
@@ -570,7 +576,22 @@ func _physics_process(delta):
 		_set_dash_time(dash_time_left + delta * recovery_rate)
 
 
+func _sync_dash_body_collision() -> void:
+	if not is_instance_valid(hurtbox):
+		return
+	# Normal movement keeps the existing terrain-only body mask. A vulnerable
+	# dash can be blocked by enemy bodies; invulnerability does not bypass walls.
+	set_collision_mask_value(ENEMY_BODY_LAYER, is_dashing and not hurtbox.is_invincible)
+
+
+func _on_dash_invincibility_changed(_active: bool, _sources: Array) -> void:
+	_sync_dash_body_collision()
+
+
 func _try_stomp(previous_feet: Vector2) -> void:
+	# Bouncing would interrupt the dash even if the enemy cannot damage us.
+	if is_dashing and hurtbox.is_invincible:
+		return
 	var descent := global_position.y - previous_feet.y
 	if descent <= 0.0:
 		return
