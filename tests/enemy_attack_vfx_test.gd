@@ -14,16 +14,31 @@ func run() -> void:
 		var enemy: Node2D = load(path).instantiate()
 		world.add_child(enemy)
 		enemy.set_physics_process(false)
+		if enemy.has_method("_begin_swing"):
+			enemy._begin_windup(enemy.Strike.RUSH)
+			enemy._phase_time = 0.1
+			enemy._update_pose()
+			check(enemy._tip_glow.visible and enemy._attack_vfx == null, "骷髅只创建专属刀尖高光")
+			enemy._begin_swing()
+			var slash: SlashVisual = enemy._active_slash
+			var strike_size: Vector2 = enemy._weapon_shape.size
+			slash.advance_active(0.08)
+			check(slash.mesh != null and get_nodes_in_group("enemy_attack_trails").is_empty(), "骷髅只生成专属刀光")
+			check(enemy._weapon_shape.size == strike_size, "刀光不改变命中范围")
+			enemy.on_parried(null)
+			check(slash.released and not enemy.weapon.active, "弹反立即停止挥砍")
+			slash.advance_tail(0.1)
+			check(slash.trail_opacity < 1.0, "弹反后原刀光独立淡出")
+			slash.advance_tail(0.5)
+			check(slash.is_queued_for_deletion(), "专属刀光结束后释放")
+			enemy.queue_free()
+			await process_frame
+			continue
 		var size: Vector2 = enemy._weapon_shape.size
 		enemy.phase = 1
 		enemy._phase_time = 0.1
 		enemy._attack_vfx.advance(1, 0.1, 1.0)
-		if enemy.get("custom_windup_glint") == true:
-			enemy._update_pose()
-			check(enemy._tip_glow.visible and not enemy._attack_vfx._charge.visible,
-				"骷髅用刀尖高光提示蓄力")
-		else:
-			check(enemy._attack_vfx._charge.visible, "前摇有明确蓄力提示")
+		check(enemy._attack_vfx._charge.visible, "前摇有明确蓄力提示")
 		enemy.weapon.attack_direction = Vector2.RIGHT
 		enemy.weapon.activate()
 		enemy.phase = 2

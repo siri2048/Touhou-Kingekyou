@@ -4,9 +4,9 @@ const Icon := preload("res://ui/skill_icon.gd")
 const SkillPopup := preload("res://ui/skill_popup.gd")
 @export_enum("离剑之见", "停时瞬步", "个人空间") var skill := 0
 var struck := false
-var hurtbox := Hurtbox.new()
+var hurtbox: Hurtbox
 var age := 0.0
-var icon := Icon.new()
+var icon: Icon
 @onready var player := get_tree().get_first_node_in_group(&"player")
 
 
@@ -17,11 +17,13 @@ func _ready() -> void:
 		return
 	add_to_group(&"skill_pickups")
 	z_index = 5
+	icon = Icon.new()
 	icon.skill = skill
 	icon.size = Vector2(36, 36)
 	icon.position = -icon.size / 2
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(icon)
+	hurtbox = Hurtbox.new()
 	hurtbox.owner_actor = self
 	hurtbox.collision_layer = 64
 	hurtbox.collision_mask = 8

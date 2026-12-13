@@ -26,6 +26,15 @@ func spawn_boss_near_player() -> void:
 		_spawn_region.update_at_arrival(_boss_spawn, _player)
 
 
+func has_pending_enemy_near(point: Vector2, radius_squared: float) -> bool:
+	for marker in _spawn_region.pending:
+		if marker.enemy_scene == RUIN_HAZARD and marker.enemy_kind != Ruin.SPIDER:
+			continue
+		if point.distance_squared_to(marker.global_position) <= radius_squared:
+			return true
+	return false
+
+
 func _saved_enemy_progress() -> PackedStringArray:
 	var defeated := PackedStringArray()
 	for marker in _spawn_markers:

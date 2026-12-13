@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Frontier := preload("res://enemies/navigation_frontier.gd")
+const Budget := preload("res://enemies/navigation_budget.gd")
 const CELL_SIZE := 8.0
 const CELL_OFFSET := Vector2(0.0, -0.5)
 const NEIGHBORS := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
@@ -66,10 +67,8 @@ func detour_to(goal: Vector2, goal_contact: Vector2, delta: float) -> Variant:
 		clear()
 	if _searching and _goal.distance_to(goal) >= TARGET_MOVED:
 		_finish_search()
-	if not _searching and (_retry_left <= 0.0 or _goal.distance_to(goal) >= TARGET_MOVED):
-		_begin(start, goal, goal_contact)
-	if _searching:
-		_advance()
+	if _searching or _retry_left <= 0.0 or _goal.distance_to(goal) >= TARGET_MOVED:
+		Budget.run(_advance.bind(start, goal, goal_contact), 1400)
 		if _path_index < _path.size():
 			var point = _next_waypoint(start)
 			if point != null:
@@ -114,9 +113,12 @@ func _begin(start: Vector2, goal: Vector2, goal_contact: Vector2) -> void:
 					_offer(cell, start.distance_to(_position(cell)))
 
 
-func _advance() -> void:
-	var started := Time.get_ticks_usec()
+func _advance(deadline: int, start: Vector2, goal: Vector2, goal_contact: Vector2) -> void:
+	if not _searching:
+		_begin(start, goal, goal_contact)
 	for _iteration in range(96):
+		if Time.get_ticks_usec() >= deadline:
+			return
 		if _open.is_empty() or _expanded >= _expansion_limit:
 			_finish_search()
 			_retry_left = RETRY_TIME
@@ -154,8 +156,6 @@ func _advance() -> void:
 				continue
 			_parents[next] = cell
 			_offer(next, next_cost)
-		if Time.get_ticks_usec() - started >= 1400:
-			break
 
 
 func _finish_search() -> void:

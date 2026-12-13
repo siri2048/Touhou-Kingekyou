@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Frontier := preload("res://enemies/navigation_frontier.gd")
+const Budget := preload("res://enemies/navigation_budget.gd")
 
 const COARSE_CELL_SIZE := 16.0
 const FINE_CELL_SIZE := 8.0
@@ -20,7 +21,6 @@ const SEARCH_MARGIN := 768.0
 const MIN_COARSE_EXPANSION_LIMIT := 4096
 const MIN_FINE_EXPANSION_LIMIT := 9000
 const MAX_EXPANSIONS_PER_FRAME := 160
-const MAX_FRAME_BUDGET_USEC := 2500
 const WAYPOINT_REACH_RADIUS := 10.0
 const REPLAN_MOVE_DIST := 48.0
 const ABORT_SEARCH_MOVE_DIST := 320.0
@@ -99,13 +99,8 @@ func step(goal: Vector2, goal_contact: Vector2, attack_reach: float, delta: floa
 		or (path_empty and (_retry_left <= 0.0 or _search_goal.distance_to(goal) >= REPLAN_MOVE_DIST))
 		or (not path_empty and _repath_left <= 0.0 and _active_goal.distance_to(goal) >= REPLAN_MOVE_DIST)
 	)
-	if need_search:
-		_force_replan = false
-		_used_fine_fallback = false
-		_begin_search(start, goal, goal_contact, attack_reach, COARSE_CELL_SIZE)
-
-	if _searching:
-		_advance_search()
+	if need_search or _searching:
+		Budget.run(_advance_search.bind(start, goal, goal_contact, attack_reach))
 
 	if _active_index < _active_path.size():
 		while _active_index < _active_path.size() and start.distance_to(_active_path[_active_index]) <= WAYPOINT_REACH_RADIUS:
@@ -218,9 +213,14 @@ func _begin_search(start: Vector2, goal: Vector2, goal_contact: Vector2, attack_
 					_offer(cell, start.distance_to(pos))
 
 
-func _advance_search() -> void:
-	var started := Time.get_ticks_usec()
+func _advance_search(deadline: int, start: Vector2, goal: Vector2, goal_contact: Vector2, attack_reach: float) -> void:
+	if not _searching:
+		_force_replan = false
+		_used_fine_fallback = false
+		_begin_search(start, goal, goal_contact, attack_reach, COARSE_CELL_SIZE)
 	for _iteration in range(MAX_EXPANSIONS_PER_FRAME):
+		if Time.get_ticks_usec() >= deadline:
+			return
 		if _open.is_empty() or _expanded >= _expansion_limit:
 			if not _used_fine_fallback and _cell_size > FINE_CELL_SIZE:
 				_used_fine_fallback = true
@@ -264,9 +264,6 @@ func _advance_search() -> void:
 				continue
 			_parents[next] = cell
 			_offer(next, next_cost)
-
-		if Time.get_ticks_usec() - started >= MAX_FRAME_BUDGET_USEC:
-			break
 
 
 func _commit_path(end_cell: Vector2i, append_goal: bool) -> void:

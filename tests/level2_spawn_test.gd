@@ -23,13 +23,64 @@ func _run() -> void:
 	world.set_process(false)
 	var player: Node2D = world.get_node("Player")
 	player.set_physics_process(false)
-	var placement_count := 0
+	var placements: Array[SpawnMarker] = []
 	for container in [world.get_node("Enemies"), world.get_node("Enemies2"), world.get_node("Enemies3")]:
 		for child in container.get_children():
-			placement_count += 1
 			check(child is SpawnMarker, "placement is a marker, not an enemy")
-	check(placement_count > 0 and world._spawn_markers.size() == placement_count,
-		"all authored placements are registered")
+			if child is SpawnMarker:
+				placements.append(child)
+	check(not placements.is_empty() and placements == world._spawn_markers,
+		"register every placement from each container once, in scene order")
+	# 在实际地图里选出最密集的出生区，摆怪数量变化不应使测试失效。
+	var size: Vector2 = world._spawn_region._screen_size(player)
+	var center := Vector2.ZERO
+	var expected: Array[SpawnMarker] = []
+	for origin in placements:
+		var nearby: Array[SpawnMarker] = []
+		for other in placements:
+			if ((other.global_position - origin.global_position) / size).length_squared() <= other.spawn_screens ** 2:
+				nearby.append(other)
+		if nearby.size() > expected.size():
+			center = origin.global_position
+			expected = nearby
+	player.global_position = center
+	var spawned := 0
+	var peak := 0
+	var peak_usec := 0
+	for frame in range(expected.size() + 1):
+		var start := Time.get_ticks_usec()
+		world._process(1.0 / 60.0)
+		peak_usec = maxi(peak_usec, Time.get_ticks_usec() - start)
+		var count := 0
+		for placement in expected:
+			if is_instance_valid(placement.enemy):
+				count += 1
+		peak = maxi(peak, count - spawned)
+		if frame == 0:
+			check(expected.any(func(m): return m.global_position == center and is_instance_valid(m.enemy)),
+				"the nearest placement is active on the first frame")
+			check(world.has_pending_enemy_near(center, size.length_squared() * 4.0),
+				"queued opponents count for a nearby enemy gate")
+		spawned = count
+		if spawned == expected.size():
+			break
+	check(spawned == expected.size() and peak <= 4, "a burst is spread over frames without dropping enemies")
+	check(not world.has_pending_enemy_near(center, INF), "no queued enemies remain after the batch")
+	check(placements.all(func(m): return m in expected or m.enemy == null),
+		"no enemy outside the configured radius was spawned")
+	print("Dense region: ", spawned, " enemies, peak ", peak, " new per update, ", peak_usec, " us")
+	player.global_position = Vector2(100000, 100000)
+	world._process(1.0 / 60.0)
+	await process_frame
+	check(expected.all(func(m): return m.enemy == null or m.enemy is KisumeBoss),
+		"teleporting outside the indexed region unloads its ordinary enemies")
+	player.global_position = center
+	world._process(1.0 / 60.0)
+	player.global_position = Vector2(100000, 100000)
+	world._process(1.0 / 60.0)
+	await process_frame
+	check(expected.all(func(m): return m.enemy == null or m.enemy is KisumeBoss),
+		"abandoning a partially loaded group discards outstanding spawns")
 	var marker := SpawnMarker.new()
 	marker.enemy_scene = HAZARD
 	marker.enemy_kind = 2

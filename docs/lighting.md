@@ -172,12 +172,12 @@ static func create(
 | --- | --- | --- |
 | `shadow_enabled` | `true` | 批量影子开关 |
 | `light_roots` | `[NodePath("../FixedTorches")]` | 递归采集 `PointLight2D` 的根节点列表 |
-| `include_wisp_lights` | `true` | 额外采集父节点下鬼火（`RuinHazard.Kind.WISP`）的 `_flame_light` |
-| `refresh_shadows` | `(delta: float = 0.0) -> void` | 补注册新节点、清理已释放节点并刷新所有影子 |
+| `include_wisp_lights` | `true` | 额外采集鬼火（`RuinHazard.Kind.WISP`）下的点光源 |
+| `refresh_shadows` | `(delta: float = 0.0) -> void` | 按当前可见性和能量过滤已注册光源，刷新所有影子 |
 | `has_shadow_for` | `(actor: Node) -> bool` | 查询目标是否已挂载有效影子 |
 
 自动纳管与排除规则：
-- 监听父节点 `child_entered_tree`，仅纳管父节点的**直接子节点**。
+- 启动时扫描场景，随后通过 `node_added` 和 `tree_exiting` 维护角色与光源。角色可位于 `Enemies` 等子容器内。
 - 目标需为 `CharacterBody2D`，且属于 `player` 分组或继承 `EnemyBase`。
 - 自动排除鬼火（`RuinHazard.Kind.WISP`）；对泡泡（`RuinHazard.Kind.BUBBLE`）自动设置 `alpha_scale = 0.4`。
 
@@ -260,13 +260,10 @@ static func create(
 
 1. 若目标场景尚无 `ActorShadows`，在场景根节点下新增 `Node2D` 命名为 `ActorShadows`，挂载脚本 [common/scene_shadow_manager.gd](../common/scene_shadow_manager.gd)，将 `light_roots` 指向场景的火把容器（默认 `[NodePath("../FixedTorches")]`）。
 2. 确保角色/怪物满足自动纳管约定：
-   - 是 `ActorShadows` 父节点的直接子节点；
+   - 位于 `ActorShadows` 父节点的子树内；
    - 节点类型为 `CharacterBody2D`，且在 `player` 组中或继承 `EnemyBase`；
    - 内部包含 `Sprite`（或 `Sprite2D`）以及 `PhysicsBox` / `CollisionShape2D` / `Body` 之一。
-3. 如某类怪物为自发光体不需要影子（类似鬼火），在 [common/scene_shadow_manager.gd](../common/scene_shadow_manager.gd) 的 `_should_cast_shadow()` 中排除；如需半透明影子（类似泡泡），在 `_try_register()` 中传入对应 `alpha_scale`。
-
-> [!NOTE]
-> `SceneShadowManager` 当前仅扫描 `get_parent().get_children()`（直接子节点）。若要在把敌人统一放在 `Enemies` 子容器下的正式关卡（`level/Level1~3/main.tscn`）中启用 `ActorShadows`，需先扩展 [common/scene_shadow_manager.gd](../common/scene_shadow_manager.gd) 以遍历指定敌人容器或 `enemies` 分组。
+3. 在 [common/scene_shadow_manager.gd](../common/scene_shadow_manager.gd) 的 `_try_register()` 中排除鬼火等自发光体，或通过 `alpha_scale` 调整影子透明度。
 
 #### 方式 2：手动挂载单个 `ActorShadow`（自定义 `CharacterBody2D`）
 

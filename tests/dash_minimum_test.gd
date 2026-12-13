@@ -80,7 +80,12 @@ func _run() -> void:
 	# 回到地面位置并贴地后再验证地面自然恢复。
 	actor.position = ground_pos
 	actor.velocity = Vector2.ZERO
-	actor._physics_process(0.02)
+	# 练习室出生点在地面上方，等待角色落地再开始测量。
+	for frame in 60:
+		actor._physics_process(1.0 / 60.0)
+		if actor.is_on_floor():
+			break
+	check(actor.is_on_floor(), "ground recovery test starts on the floor")
 	actor._set_dash_time(0.2)
 	actor._physics_process(0.4)
 	check(actor.is_on_floor() and not actor._can_dash() and is_equal_approx(actor.dash_time_left, 0.296),
