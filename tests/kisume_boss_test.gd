@@ -211,14 +211,28 @@ func _check_defeat_animation(boss: KisumeBoss, world: Node) -> void:
 	await _frames(60)
 	check(is_instance_valid(pose) and pose.frame > 0 and pose.global_position.y > start.y and not result.visible,
 		"The airborne defeat animation settles to the ground before displaying the result")
-	await _wait_until(func(): return not is_instance_valid(pose), 2.5)
+	var pose_id := pose.get_instance_id()
+	await _wait_until(func(): return not is_instance_id_valid(pose_id), 2.5)
 	var powder := get_first_node_in_group(KisumeScript.DEFEAT_VISUAL_GROUP) as SpritePixelDeathVfx
 	check(is_instance_valid(powder) and powder.pixel_count > 0 and not result.visible,
 		"Kisume and the broken barrel turn into pixel particles before victory")
-	await _wait_until(func(): return result.visible, 3.0)
-	check(not is_instance_valid(powder) and result.visible
+	await _wait_until(func(): return world.has_node(^"BossDialogue"), 3.0)
+	var dialogue := world.get_node_or_null(^"BossDialogue/KisumeDialogue")
+	check(not is_instance_valid(powder) and paused and dialogue != null and not result.visible,
+		"Dialogue pauses combat after the defeat particles clear")
+	if dialogue != null:
+		var speaker := dialogue.get_node(^"Dialogue/NamePlate/SpeakerName") as Label
+		for expected in ["十六夜咲夜", "琪斯美", "十六夜咲夜", "琪斯美"]:
+			await _frames(60)
+			check(paused and speaker.text == expected, "Active speaker is " + expected)
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_J
+			key.pressed = true
+			root.push_input(key)
+	await _wait_until(func(): return result.visible, 1.0)
+	check(not paused and result.visible
 		and result.get_node(^"Center/Card/Copy/Title").text == "敌人已击败",
-		"Victory appears after the defeat particles clear")
+		"Victory appears after the last line")
 
 
 func _check_action1_slam_miss_and_debris_parry() -> void:

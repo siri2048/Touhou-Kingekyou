@@ -8,6 +8,7 @@ const TEST_ENEMY_SCENE := preload("res://enemies/enemy_melee.tscn")
 const RUIN_HAZARD := preload("res://enemies/ruin_hazard.tscn")
 const RUIN_FIGHTER := preload("res://enemies/ruin_fighter.tscn")
 const RUIN_SWORD := preload("res://enemies/ruin_sword.tscn")
+const KISUME_DIALOGUE := preload("res://begin story/kisume_dialogue.tscn")
 const KISUME_SCENE := preload("res://enemies/kisume_boss.tscn")
 const BOSS_ACTION_PANEL_SCRIPT := preload("res://ui/boss_action_panel.gd")
 const KEDAMA_LIMIT := 5
@@ -49,6 +50,8 @@ static var _last_wisp_lifetime := 8.0
 
 var _opponent_defeated := false
 var enemies_remaining: int = 0
+var _dialogue_pending := false
+var _dialogue_layer: CanvasLayer
 var _level_completed := false
 var _kedama: Array[Kedama] = []
 var _ruin_enemies: Array[EnemyBase] = []
@@ -236,6 +239,8 @@ func _add_opponent(opponent: EnemyBase) -> void:
 	if "life_count" in opponent:
 		opponent.life_count = enemy_lives
 	opponent.died.connect(_on_opponent_died)
+	if opponent is KisumeBoss:
+		opponent.died.connect(_on_kisume_defeated)
 	add_child(opponent)
 	_opponents.append(opponent)
 	enemies_remaining += 1
@@ -282,6 +287,7 @@ func _respawn_kisume() -> void:
 			continue
 		boss.position = to_local(spawn)
 		boss.died.connect(_on_opponent_died)
+		boss.died.connect(_on_kisume_defeated)
 		add_child(boss)
 		_kisume_bosses.append(boss)
 		enemies_remaining += 1
@@ -393,23 +399,49 @@ func _on_opponent_died() -> void:
 	_queue_result()
 
 
+func _on_kisume_defeated() -> void:
+	_dialogue_pending = true
+	_queue_result()
+
+
+func _start_kisume_dialogue() -> void:
+	_dialogue_pending = false
+	_dialogue_layer = CanvasLayer.new()
+	_dialogue_layer.name = "BossDialogue"
+	_dialogue_layer.layer = 100
+	_dialogue_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_dialogue_layer)
+	var dialogue := KISUME_DIALOGUE.instantiate()
+	dialogue.finished.connect(_dialogue_layer.queue_free)
+	_dialogue_layer.tree_exited.connect(_finish_kisume_dialogue)
+	_dialogue_layer.add_child(dialogue)
+
+
+func _finish_kisume_dialogue() -> void:
+	_dialogue_layer = null
+	_queue_result()
+
+
 func _queue_result() -> void:
 	# 两个死亡信号可能来自同一对命中，等这次结算完成再决定文案。
 	_show_result.call_deferred()
 
 
 func _show_result() -> void:
-	if _level_completed or not is_inside_tree():
+	if _level_completed or not is_inside_tree() or _dialogue_layer != null:
 		return
-	if _opponent_defeated and (_player.is_dead or not hide_victory_ui):
+	if _dialogue_pending or (_opponent_defeated and (_player.is_dead or not hide_victory_ui)):
 		var animation := get_tree().get_first_node_in_group(KisumeBoss.DEFEAT_VISUAL_GROUP)
 		if animation != null:
 			if not animation.tree_exited.is_connected(_queue_result):
 				animation.tree_exited.connect(_queue_result, CONNECT_ONE_SHOT)
 			return
 	if _player.is_dead:
+		_dialogue_pending = false
 		_bgm.play(BackgroundMusic.FALL)
 		_duel_hud.show_result("同归于尽" if _opponent_defeated else "你已倒下")
+	elif _dialogue_pending:
+		_start_kisume_dialogue()
 	elif _opponent_defeated and not hide_victory_ui:
 		_bgm.play(BackgroundMusic.CLEAR)
 		_duel_hud.show_result("敌人已击败")

@@ -1,6 +1,6 @@
 extends RefCounted
 
-enum Actor { NARRATOR, SAKUYA, REMILIA, MEILING }
+enum Actor { NARRATOR, SAKUYA, REMILIA, MEILING, KISUME }
 
 const BEATS: Array[Dictionary] = [
 	{
@@ -144,5 +144,28 @@ const BEATS: Array[Dictionary] = [
 	{
 		"leave": Actor.SAKUYA,
 		"text": "话音未落，完美潇洒的女仆长双脚并拢，向着深渊笔直坠落。随着鞋底第一轮银刃朝下方黑暗齐射而出，清脆的破空声瞬间炸响了整座地底风穴。",
+	},
+]
+
+
+# 琪斯美战后临时台词。
+const KISUME_DEFEAT: Array[Dictionary] = [
+	{
+		"speaker": Actor.SAKUYA,
+		"poses": {Actor.SAKUYA: "deadpan", Actor.KISUME: "peek"},
+		"text": "那只桶……是你故意往我头上扔的？",
+	},
+	{
+		"speaker": Actor.KISUME,
+		"text": "我敲了三下桶沿，你都没抬头呀。",
+	},
+	{
+		"speaker": Actor.SAKUYA,
+		"poses": {Actor.SAKUYA: "smirk"},
+		"text": "原来如此。下次请先喊一声。往地底走，是这条路吗？",
+	},
+	{
+		"speaker": Actor.KISUME,
+		"text": "嗯，顺着风走就到了。还有……能把桶还给我吗？",
 	},
 ]
