@@ -119,6 +119,6 @@ func _on_hurtbox_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2)
 		_hurtbox.monitorable = false
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
-		sfx.play(&"heart_pickup")
+		sfx.play(&"max_health_pickup")
 	HEART_PICKUP_SCRIPT.spawn_heal_particles(attacker)
 	queue_free()

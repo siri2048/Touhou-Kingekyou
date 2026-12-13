@@ -5,7 +5,7 @@ extends Control
 ## 第 0 帧：常态（顶部 y=0）
 ## 第 1 帧：完全按下（顶部 y=2，深蓝灰键面，字色 #868188）
 ## 第 2 帧：回弹/半按（顶部 y=1，字色 #b8b5b9）
-## 图集无专属字母的键（如 ESC、F3、F5、[、]）自动使用 EMPTY1.png 三段拉伸并在键面居中绘字。
+## 图集无专属字母的键（如 F3、F5、[、]）自动使用 EMPTY1.png 三段拉伸并在键面居中绘字。
 
 const KEY_DIR := "res://assets/ui/simple_keys/"
 const EMPTY_KEY_PATH := "res://assets/ui/simple_keys/EMPTY1.png"
@@ -38,8 +38,6 @@ const KEYCODE_MAP := {
 }
 
 const CUSTOM_KEY_LABELS := {
-	"ESC": "Esc",
-	"ESCAPE": "Esc",
 	"F3": "F3",
 	"F5": "F5",
 	"[": "[",
@@ -130,13 +128,14 @@ func trigger_press() -> void:
 
 func _reload_texture() -> void:
 	var upper := key_name.to_upper()
+	var tex_key := "ESC" if upper == "ESCAPE" else upper
 	_display_label = custom_label
-	var direct_path := KEY_DIR + upper + ".png"
-	if CUSTOM_KEY_LABELS.has(upper) or not ResourceLoader.exists(direct_path):
+	var direct_path := KEY_DIR + tex_key + ".png"
+	if CUSTOM_KEY_LABELS.has(tex_key) or not ResourceLoader.exists(direct_path):
 		_tex = load(EMPTY_KEY_PATH) as Texture2D
 		_is_empty_fallback = true
 		if _display_label.is_empty():
-			_display_label = String(CUSTOM_KEY_LABELS.get(upper, key_name))
+			_display_label = String(CUSTOM_KEY_LABELS.get(tex_key, key_name))
 	else:
 		_tex = load(direct_path) as Texture2D
 		_is_empty_fallback = false

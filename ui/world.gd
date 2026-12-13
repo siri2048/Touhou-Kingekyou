@@ -1,7 +1,6 @@
 extends Node2D
 
 const CampaignSave := preload("res://common/campaign_save.gd")
-const SAVE_PANEL := preload("res://ui/save_panel.tscn")
 
 const KEDAMA_SCENE := preload("res://enemies/kedama.tscn")
 const KEDAMA_DEBUG := preload("res://ui/kedama_debug.tscn")
@@ -68,10 +67,7 @@ func _ready() -> void:
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
 	if scene_file_path in CampaignSave.LEVELS:
-		var save_panel := SAVE_PANEL.instantiate()
-		save_panel.world = self
-		add_child(save_panel)
-		_duel_hud.enable_save_hint()
+		_duel_hud.enable_campaign_mode()
 		_restore_saved_progress.call_deferred()
 	if start_invincible_mode:
 		set_invincible_mode(true)

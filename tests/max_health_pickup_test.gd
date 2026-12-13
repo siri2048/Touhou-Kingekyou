@@ -40,6 +40,9 @@ func _run() -> void:
 	var dummy := world.get_node_or_null(^"DummyEnemy")
 	if dummy != null:
 		dummy.queue_free()
+	for sp in get_nodes_in_group(&"skill_pickups"):
+		if is_instance_valid(sp):
+			sp.queue_free()
 	player.set_physics_process(false)
 	player.set_process_input(false)
 	player.invincible_mode = true
@@ -122,7 +125,7 @@ func _run() -> void:
 	check(not is_instance_valid(pickup), "player basic attack triggers and consumes MaxHealthPickup")
 	check(player.life_count == 4 and player.lives_left == 4,
 		"MaxHealthPickup increases player max lives and fully heals (lives=%d/%d)" % [player.lives_left, player.life_count])
-	check(sfx_events.has(&"heart_pickup"), "MaxHealthPickup plays heart_pickup SFX")
+	check(sfx_events.has(&"max_health_pickup"), "MaxHealthPickup plays max_health_pickup SFX")
 
 	var fx_nodes := get_nodes_in_group(&"heart_heal_particles")
 	check(not fx_nodes.is_empty(), "MaxHealthPickup spawns shared heart heal particles")
@@ -206,6 +209,32 @@ func _run() -> void:
 	check(h_min_y < heart_base_y - 1.5 and h_max_y > heart_base_y + 1.5
 		and absf((h_min_y + h_max_y) * 0.5 - heart_base_y) < 3.0,
 		"heart_pickup.tscn supports floating mode without gravity (min=%.1f, max=%.1f)" % [h_min_y, h_max_y])
+
+	# 7. 验证技能拾取触发 skill_pickup 音效。
+	var skill_script := preload("res://common/skill_pickup.gd")
+	var skill_node := Node2D.new()
+	skill_node.set_script(skill_script)
+	skill_node.skill = 0
+	world.add_child(skill_node)
+	var skill_sfx_events: Array[StringName] = []
+	var skill_sfx_listener := func(id: StringName, _pitch: float, _vol: float) -> void:
+		skill_sfx_events.append(id)
+	if sfx != null:
+		sfx.reset_cooldowns()
+		sfx.sfx_played.connect(skill_sfx_listener)
+	var slash_box := Hitbox.new()
+	slash_box.owner_actor = player
+	slash_box.is_basic_slash = true
+	world.add_child(slash_box)
+	var skill_data := AttackData.new()
+	skill_data.damage = 1
+	skill_node.hurtbox.receive_hit(skill_data, player, skill_node.global_position, Vector2.RIGHT, slash_box)
+	slash_box.queue_free()
+	if sfx != null:
+		sfx.sfx_played.disconnect(skill_sfx_listener)
+	check(skill_node.struck and skill_sfx_events.has(&"skill_pickup"),
+		"SkillPickup hit by basic slash plays skill_pickup SFX")
+	skill_node.queue_free()
 
 	print("MAX HEALTH PICKUP: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

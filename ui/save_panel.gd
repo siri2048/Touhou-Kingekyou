@@ -68,14 +68,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var viewport := get_viewport()
 	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
-	if code == KEY_F5 and is_instance_valid(world):
-		if visible:
-			_close_menu()
-		elif not get_tree().paused or not world.can_save_progress():
-			show_menu()
-		else:
-			return
-	elif visible:
+	if visible:
 		match code:
 			KEY_ESCAPE:
 				_close_menu()

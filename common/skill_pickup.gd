@@ -43,6 +43,9 @@ func _ignore_hit(_data: AttackData, attacker: Node2D, source: Hitbox) -> bool:
 
 func _on_hit(_data: AttackData, _attacker: Node2D, _point: Vector2) -> void:
 	struck = true
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play(&"skill_pickup")
 
 
 func _physics_process(delta: float) -> void:

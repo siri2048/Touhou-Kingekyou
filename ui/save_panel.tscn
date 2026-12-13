@@ -141,7 +141,7 @@ layout_mode = 2
 mouse_filter = 2
 
 [node name="KeyEsc" type="Control" parent="Center/Card/Content/Footer/Keys"]
-custom_minimum_size = Vector2(31, 21)
+custom_minimum_size = Vector2(41, 16)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2

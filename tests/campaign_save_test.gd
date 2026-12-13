@@ -53,11 +53,15 @@ func _run() -> void:
 	player.time_arts.energy = 39.0
 	player._set_dash_time(0.42)
 	player.animated_sprite.flip_h = true
+	check(world.get_node_or_null(^"SavePanel") == null
+		and world.get_node_or_null(^"ScreenLayout/Columns/LeftHUD/Contents/Keys/SaveMenu") == null,
+		"levels do not mount an in-level SavePanel or F5 save key hint")
 	check(CampaignSave.mark_monster_seen("ruin.skeleton"), "first encounter is new before saving")
 	_press(KEY_F5)
-	panel = world.get_node(^"SavePanel")
-	check(paused and panel.visible and panel._save_button.has_focus(), "F5 opens the paused save menu")
-	_press(KEY_J)
+	check(not paused and world.get_node_or_null(^"SavePanel") == null,
+		"pressing F5 inside a level does not pause or open a save menu")
+	check(CampaignSave.save(1, world.capture_save_progress()) == OK,
+		"slot 1 saves captured level progress")
 	var saved := CampaignSave.read_slot(1)
 	check(saved.get("position") == destination and saved.get("lives") == 4
 		and saved.get("defeated") == defeated_paths and saved.get("score") == 2,
@@ -67,10 +71,8 @@ func _run() -> void:
 		and CampaignSave.read_slot(1)["seen_monsters"].has("ruin.shield"),
 		"encounters persist immediately for the active slot")
 	player.lives_left = 3
-	panel._save_button.pressed.emit()
-	check(CampaignSave.read_slot(1).get("lives") == 3, "overwriting replaces the checkpoint on disk")
-	_press(KEY_ESCAPE)
-	check(not paused and current_scene == world, "closing the menu resumes the level")
+	check(CampaignSave.save(1, world.capture_save_progress()) == OK
+		and CampaignSave.read_slot(1).get("lives") == 3, "overwriting replaces the checkpoint on disk")
 
 	# 去掉新版本的保存顺序，模拟此前的单槽文件。
 	var legacy := ConfigFile.new()
@@ -88,12 +90,8 @@ func _run() -> void:
 		await scene_changed
 		current_scene.get_node(^"Player").lives_left = slot + 3
 		CampaignSave.mark_monster_seen("slot_%d.monster" % slot)
-		_press(KEY_F5)
-		panel = current_scene.get_node(^"SavePanel")
-		check(panel._selected_slot == slot and panel._save_button.has_focus(),
-			"a fresh run initially selects the next empty slot")
-		_press(KEY_J)
-		_press(KEY_ESCAPE)
+		check(CampaignSave.save(slot, current_scene.capture_save_progress()) == OK,
+			"slot %d saves independent campaign progress" % slot)
 	check(CampaignSave.read_slot(1).get("lives") == 3 and CampaignSave.read_slot(2).get("lives") == 5
 		and CampaignSave.read_slot(3).get("lives") == 6 and CampaignSave.latest_slot() == 3,
 		"the three slots keep independent progress in manual save order")
@@ -131,18 +129,20 @@ func _run() -> void:
 	player.is_dead = true
 	paused = true
 	_press(KEY_F5)
-	panel = world.get_node(^"SavePanel")
-	check(panel.visible and panel._save_button.disabled and not panel._load_button.disabled,
-		"the player can load from the death screen without saving a dead character")
-	_press(KEY_R)
-	await process_frame
-	check(current_scene == world and panel.visible, "the open save menu consumes the restart shortcut")
+	check(world.get_node_or_null(^"SavePanel") == null,
+		"pressing F5 on the death screen does not open a save menu")
+	paused = false
+	change_scene_to_file(TITLE)
+	await scene_changed
+	_press(KEY_D)
+	_press(KEY_J)
+	panel = current_scene.get_node(^"SavePanel")
 	_press(KEY_S)
-	check(panel._selected_slot == 2 and panel._load_button.has_focus(), "the player can select another slot in the level")
+	check(panel._selected_slot == 2 and panel._load_button.has_focus(), "the title save panel can select slot 2")
 	_press(KEY_J)
 	await scene_changed
 	check(not paused and current_scene.scene_file_path == CampaignSave.LEVELS[1] and CampaignSave.active_slot == 2,
-		"loading slot 2 during a level resumes that slot")
+		"loading slot 2 from the title resumes that slot")
 	_kill_player(current_scene)
 	await process_frame
 	check(current_scene.get_node(^"DuelHUD/Result/Center/Card/Copy/Restart").text == "按 R 键读取最近存档",

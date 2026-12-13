@@ -6,10 +6,9 @@
 [ext_resource type="Texture2D" uid="uid://dqpe6rinpneda" path="res://assets/ui/portraits/sakuya_hit_transparent.png" id="4_sakuya_hit"]
 [ext_resource type="Script" uid="uid://b1d144gtdnjrv" path="res://ui/heart_bar.gd" id="5_heart_bar"]
 [ext_resource type="StyleBox" path="res://ui/dark_ages/frame_large.tres" id="6_frame"]
-[ext_resource type="Script" path="res://ui/framed_progress_bar.gd" id="7_framed_bar"]
-[ext_resource type="Script" path="res://ui/keycap_icon.gd" id="8_keycap"]
-
-[ext_resource type="Script" path="res://ui/skill_icon.gd" id="9_skill"]
+[ext_resource type="Script" uid="uid://dpqnpoxt5xgeu" path="res://ui/framed_progress_bar.gd" id="7_framed_bar"]
+[ext_resource type="Script" uid="uid://b7hb3eq22ccn4" path="res://ui/keycap_icon.gd" id="8_keycap"]
+[ext_resource type="Script" uid="uid://bhgk6708qtn31" path="res://ui/skill_icon.gd" id="9_skill"]
 
 [sub_resource type="Gradient" id="Gradient_backdrop"]
 offsets = PackedFloat32Array(0, 0.58, 1)
@@ -53,11 +52,11 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 
 [node name="LeftHUD" type="Panel" parent="Columns" unique_id=32615364]
+texture_filter = 1
 clip_contents = true
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-texture_filter = 1
 theme_override_styles/panel = ExtResource("6_frame")
 
 [node name="Contents" type="VBoxContainer" parent="Columns/LeftHUD" unique_id=365803296]
@@ -107,7 +106,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
 
-[node name="Controls" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys"]
+[node name="Controls" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys" unique_id=1963081128]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 12
@@ -122,26 +121,25 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="KeyJ" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Attack"]
+[node name="KeyJ" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Attack" unique_id=1844209284]
 custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("8_keycap")
-key_name = "J"
 
-[node name="AttackLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Attack"]
+[node name="AttackLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Attack" unique_id=26373332]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
 text = "攻击"
 
-[node name="Parry" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat"]
+[node name="Parry" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat" unique_id=777350190]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="KeyI" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Parry"]
+[node name="KeyI" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Parry" unique_id=439257921]
 custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
@@ -149,18 +147,18 @@ mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "I"
 
-[node name="ParryLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Parry"]
+[node name="ParryLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Parry" unique_id=1798463649]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
 text = "弹反"
 
-[node name="Dash" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat"]
+[node name="Dash" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat" unique_id=223580128]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 5
 
-[node name="KeyK" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Dash"]
+[node name="KeyK" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Dash" unique_id=1579922694]
 custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
@@ -168,7 +166,7 @@ mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "K"
 
-[node name="DashLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Dash"]
+[node name="DashLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/Dash" unique_id=1119309224]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
@@ -180,72 +178,71 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="KeyJ" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/RiposteStatus"]
+[node name="KeyJ" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/RiposteStatus" unique_id=1149179919]
 custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("8_keycap")
-key_name = "J"
 idle_demo_interval = 0.6
 
-[node name="Text" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/RiposteStatus"]
+[node name="Text" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Combat/RiposteStatus" unique_id=1331506786]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.83, 0.35, 1)
 theme_override_font_sizes/font_size = 17
 text = "强化反击"
 
-[node name="Movement" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls"]
+[node name="Movement" type="VBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls" unique_id=1607601799]
 layout_mode = 2
 size_flags_horizontal = 10
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_constants/separation = 3
 
-[node name="W" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement"]
+[node name="W" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement" unique_id=1632983993]
 layout_mode = 2
-alignment = 1
 mouse_filter = 2
 theme_override_constants/separation = 3
+alignment = 1
 
-[node name="KeyW" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/W"]
+[node name="KeyW" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/W" unique_id=1104933648]
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "W"
 
-[node name="ASD" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement"]
+[node name="ASD" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement" unique_id=2001121364]
 layout_mode = 2
-alignment = 1
 mouse_filter = 2
 theme_override_constants/separation = 3
+alignment = 1
 
-[node name="KeyA" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/ASD"]
+[node name="KeyA" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/ASD" unique_id=818326346]
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "A"
 
-[node name="KeyS" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/ASD"]
+[node name="KeyS" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/ASD" unique_id=9858307]
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "S"
 
-[node name="KeyD" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/ASD"]
+[node name="KeyD" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement/ASD" unique_id=1630678684]
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "D"
 
-[node name="MoveLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement"]
+[node name="MoveLabel" type="Label" parent="Columns/LeftHUD/Contents/Keys/Controls/Movement" unique_id=1612008071]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
 text = "移动"
 horizontal_alignment = 1
 
-[node name="RightInset" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls"]
+[node name="RightInset" type="Control" parent="Columns/LeftHUD/Contents/Keys/Controls" unique_id=820049809]
 custom_minimum_size = Vector2(8, 0)
 layout_mode = 2
 mouse_filter = 2
@@ -256,46 +253,26 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="KeyEsc" type="Control" parent="Columns/LeftHUD/Contents/Keys/Settings"]
-custom_minimum_size = Vector2(31, 21)
+[node name="KeyEsc" type="Control" parent="Columns/LeftHUD/Contents/Keys/Settings" unique_id=872614302]
+custom_minimum_size = Vector2(41, 16)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "ESC"
 
-[node name="Text" type="Label" parent="Columns/LeftHUD/Contents/Keys/Settings"]
+[node name="Text" type="Label" parent="Columns/LeftHUD/Contents/Keys/Settings" unique_id=721622184]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
 text = "设置"
 
-[node name="SaveMenu" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys" unique_id=970787237]
-visible = false
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="KeyF5" type="Control" parent="Columns/LeftHUD/Contents/Keys/SaveMenu"]
-custom_minimum_size = Vector2(27, 21)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-script = ExtResource("8_keycap")
-key_name = "F5"
-
-[node name="Text" type="Label" parent="Columns/LeftHUD/Contents/Keys/SaveMenu"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
-theme_override_font_sizes/font_size = 16
-text = "存档 / 读档"
-
-[node name="Jump" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys"]
+[node name="Jump" type="HBoxContainer" parent="Columns/LeftHUD/Contents/Keys" unique_id=603602997]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 7
 
-[node name="Space" type="Control" parent="Columns/LeftHUD/Contents/Keys/Jump"]
+[node name="Space" type="Control" parent="Columns/LeftHUD/Contents/Keys/Jump" unique_id=1144063465]
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -304,7 +281,7 @@ key_name = "SPACEALTERNATIVE"
 physical_keycode = 32
 action_name = &"jump"
 
-[node name="Text" type="Label" parent="Columns/LeftHUD/Contents/Keys/Jump"]
+[node name="Text" type="Label" parent="Columns/LeftHUD/Contents/Keys/Jump" unique_id=122348472]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.84, 0.92, 1)
 theme_override_font_sizes/font_size = 16
@@ -316,11 +293,11 @@ layout_mode = 2
 mouse_filter = 2
 
 [node name="RightHUD" type="Panel" parent="Columns" unique_id=154344927]
+texture_filter = 1
 clip_contents = true
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-texture_filter = 1
 theme_override_styles/panel = ExtResource("6_frame")
 
 [node name="Stats" type="VBoxContainer" parent="Columns/RightHUD" unique_id=477588169]
@@ -407,7 +384,6 @@ fill_inset_x = 2
 fill_inset_top = 7
 fill_inset_bottom = 2
 fill_region = Rect2(295, 176, 82, 4)
-fill_cap_width = 2
 
 [node name="TimeEnergy" type="VBoxContainer" parent="Columns/RightHUD/Stats/Meters" unique_id=2048489677]
 layout_mode = 2
@@ -437,7 +413,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="KeyF" type="Control" parent="Columns/RightHUD/Stats/Skills/Field"]
+[node name="KeyF" type="Control" parent="Columns/RightHUD/Stats/Skills/Field" unique_id=31984337]
 custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
@@ -445,7 +421,7 @@ mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "F"
 
-[node name="Icon" type="Control" parent="Columns/RightHUD/Stats/Skills/Field"]
+[node name="Icon" type="Control" parent="Columns/RightHUD/Stats/Skills/Field" unique_id=913196933]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
@@ -453,7 +429,7 @@ mouse_filter = 2
 script = ExtResource("9_skill")
 skill = 2
 
-[node name="Text" type="Label" parent="Columns/RightHUD/Stats/Skills/Field"]
+[node name="Text" type="Label" parent="Columns/RightHUD/Stats/Skills/Field" unique_id=251683014]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
@@ -465,7 +441,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="KeyE" type="Control" parent="Columns/RightHUD/Stats/Skills/Knife"]
+[node name="KeyE" type="Control" parent="Columns/RightHUD/Stats/Skills/Knife" unique_id=1186539649]
 custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
@@ -473,15 +449,14 @@ mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "E"
 
-[node name="Icon" type="Control" parent="Columns/RightHUD/Stats/Skills/Knife"]
+[node name="Icon" type="Control" parent="Columns/RightHUD/Stats/Skills/Knife" unique_id=1031571875]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("9_skill")
-skill = 0
 
-[node name="Text" type="Label" parent="Columns/RightHUD/Stats/Skills/Knife"]
+[node name="Text" type="Label" parent="Columns/RightHUD/Stats/Skills/Knife" unique_id=974781477]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
@@ -493,7 +468,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="KeyQ" type="Control" parent="Columns/RightHUD/Stats/Skills/Step"]
+[node name="KeyQ" type="Control" parent="Columns/RightHUD/Stats/Skills/Step" unique_id=205448230]
 custom_minimum_size = Vector2(19, 21)
 layout_mode = 2
 size_flags_vertical = 4
@@ -501,7 +476,7 @@ mouse_filter = 2
 script = ExtResource("8_keycap")
 key_name = "Q"
 
-[node name="Icon" type="Control" parent="Columns/RightHUD/Stats/Skills/Step"]
+[node name="Icon" type="Control" parent="Columns/RightHUD/Stats/Skills/Step" unique_id=738376245]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
@@ -509,7 +484,7 @@ mouse_filter = 2
 script = ExtResource("9_skill")
 skill = 1
 
-[node name="Text" type="Label" parent="Columns/RightHUD/Stats/Skills/Step"]
+[node name="Text" type="Label" parent="Columns/RightHUD/Stats/Skills/Step" unique_id=905435548]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
