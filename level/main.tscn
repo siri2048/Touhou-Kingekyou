@@ -1,7 +1,5 @@
 [gd_scene format=4 uid="uid://c7iofdeil1rw6"]
 
-[ext_resource type="PackedScene" path="res://common/strawberry_pickup.tscn" id="strawberry"]
-[ext_resource type="PackedScene" path="res://level/shared/save_point.tscn" id="save_point"]
 [ext_resource type="Script" uid="uid://b07fowgt8xotn" path="res://level/main.gd" id="1_campaign"]
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="s1_1_fblgx"]
 [ext_resource type="TileSet" uid="uid://dyvx1r7jwhk70" path="res://level/tilesets/shaft.tres" id="s1_5_tileset"]
@@ -32,6 +30,7 @@
 [ext_resource type="PackedScene" path="res://level/shared/passage_teleport.tscn" id="s2_17_21q12"]
 [ext_resource type="TileSet" uid="uid://b6nebcmbjmgt" path="res://level/tilesets/hell.tres" id="s3_5_tileset"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="s3_7_world"]
+[ext_resource type="PackedScene" path="res://level/shared/save_point.tscn" id="save_point"]
 
 [sub_resource type="Environment" id="s1_Environment_combat"]
 background_mode = 3
@@ -228,22 +227,10 @@ position = Vector2(250, 250)
 parry_window = 0.18
 parry_cooldown = 0.6
 
-[node name="StrawberryPickup" parent="Level1" instance=ExtResource("strawberry")]
-position = Vector2(76, 2826)
+[node name="SavePoints" type="Node2D" parent="Level1" unique_id=1633971693]
 
-[node name="SavePoints" type="Node2D" parent="Level1"]
-
-[node name="Point1" parent="Level1/SavePoints" instance=ExtResource("save_point")]
+[node name="Point1" parent="Level1/SavePoints" unique_id=957700486 instance=ExtResource("save_point")]
 position = Vector2(128, 2858)
-
-[node name="Point2" parent="Level1/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(3488, 1130)
-
-[node name="Point3" parent="Level1/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(4176, 5674)
-
-[node name="Point4" parent="Level1/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(2208, 5514)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Level1" unique_id=612242590]
 environment = SubResource("s1_Environment_combat")
@@ -771,27 +758,12 @@ position = Vector2(5922, -66)
 parry_window = 0.18
 parry_cooldown = 0.6
 
-[node name="SavePoints" type="Node2D" parent="Level2"]
+[node name="SavePoints" type="Node2D" parent="Level2" unique_id=969579839]
 
-[node name="Point1" parent="Level2/SavePoints" instance=ExtResource("save_point")]
+[node name="Point1" parent="Level2/SavePoints" unique_id=1993502462 instance=ExtResource("save_point")]
 position = Vector2(5488, -64)
 
-[node name="Point2" parent="Level2/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(7168, 288)
-
-[node name="Point3" parent="Level2/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(10816, 1472)
-
-[node name="Point4" parent="Level2/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(2688, 4288)
-
-[node name="Point5" parent="Level2/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(1536, 12640)
-
-[node name="Point6" parent="Level2/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(3200, 12640)
-
-[node name="Point7" parent="Level2/SavePoints" instance=ExtResource("save_point")]
+[node name="Point7" parent="Level2/SavePoints" unique_id=865647043 instance=ExtResource("save_point")]
 position = Vector2(2560, 13920)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Level2" unique_id=200000051]
@@ -3347,17 +3319,6 @@ follow_target = NodePath("../Player")
 [node name="Player" parent="Level3" unique_id=300000020 instance=ExtResource("s1_1_fblgx")]
 parry_window = 0.18
 parry_cooldown = 0.6
-
-[node name="SavePoints" type="Node2D" parent="Level3"]
-
-[node name="Point1" parent="Level3/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(-96, 522)
-
-[node name="Point2" parent="Level3/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(160, 1802)
-
-[node name="Point3" parent="Level3/SavePoints" instance=ExtResource("save_point")]
-position = Vector2(80, 2250)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Level3" unique_id=300000021]
 environment = SubResource("s3_Environment_combat")

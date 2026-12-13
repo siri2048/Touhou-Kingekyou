@@ -67,7 +67,9 @@ func _run() -> void:
 		quit(1)
 		return
 	var arrival_fade := map.get_node(^"ArrivalFade") as ColorRect
-	_check(arrival_fade.visible and map._selected_stage == 1, "the map fades in with the second stage selected")
+	_check(arrival_fade.visible and map._selected_stage == map.CONTINUE_TARGET
+		and map._targets.size() == 1,
+		"the map fades in with Continue selected and unvisited checkpoints locked")
 	await _until(func() -> bool: return not arrival_fade.visible)
 	_press(KEY_J)
 	await _until(func() -> bool: return campaign.active_stage != null)
@@ -131,13 +133,18 @@ func _run() -> void:
 		and current_scene.active_stage.name == &"Level2", "restarting from the result returns to stage two")
 
 	campaign = current_scene
-	campaign.show_exit_map()
-	var third_map := campaign.get_node(^"ExitMap/LevelSelect") as Control
-	var third_fade := third_map.get_node(^"ArrivalFade") as ColorRect
-	await _until(func() -> bool: return not third_fade.visible)
-	_press(KEY_D)
+	wind = campaign.active_stage
+	player = wind.get_node(^"Player")
+	player.set_physics_process(false)
+	player.global_position = wind.level_exit.global_position - offset
+	await _until(func() -> bool: return paused)
 	_press(KEY_J)
-	await _until(func() -> bool: return campaign.active_stage != null)
+	await _until(func() -> bool: return campaign.has_node(^"CheckpointMap/LevelSelect"))
+	var third_map := campaign.get_node_or_null(^"CheckpointMap/LevelSelect") as Control
+	_check(third_map != null and third_map._selected_stage == third_map.CONTINUE_TARGET,
+		"the second exit offers Continue on the checkpoint map")
+	_press(KEY_J)
+	await _until(func() -> bool: return campaign.active_stage.campaign_stage == 2)
 	var hell: Node2D = campaign.active_stage
 	_check(current_scene == campaign and hell != null and hell.campaign_stage == 2,
 		"selecting the third stage stays inside the merged scene")

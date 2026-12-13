@@ -2,6 +2,7 @@ extends Node2D
 
 const CampaignSave := preload("res://common/campaign_save.gd")
 const EXIT_MAP := preload("res://level/shared/exit_map.tscn")
+const CHECKPOINT_MAP := preload("res://ui/level_select.tscn")
 const STAGE_NODES := [^"Level1", ^"Level2", ^"Level3"]
 
 var active_stage: Node2D
@@ -27,15 +28,41 @@ func restart_stage() -> Error:
 func show_exit_map() -> void:
 	_clear_stage()
 	get_tree().paused = false
-	var layer := CanvasLayer.new()
-	layer.name = "ExitMap"
-	add_child(layer)
 	var map := EXIT_MAP.instantiate()
-	map.open_stage = _select_from_exit_map
+	map.continue_route = _advance_from_map.bind(1)
+	_mount_map(map, &"ExitMap")
+
+
+func show_checkpoint_map(on_closed: Callable) -> void:
+	var was_paused := get_tree().paused
+	var next_stage: int = active_stage.next_stage_after_exit()
+	var map := CHECKPOINT_MAP.instantiate()
+	if next_stage != -1:
+		map.continue_route = _advance_from_map.bind(next_stage)
+	map.go_back = _close_checkpoint_map.bind(was_paused, on_closed)
+	get_tree().paused = true
+	_mount_map(map, &"CheckpointMap")
+
+
+func _mount_map(map: Control, layer_name: StringName) -> void:
+	var layer := CanvasLayer.new()
+	layer.name = layer_name
+	layer.layer = 101
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
 	layer.add_child(map)
 
 
-func _select_from_exit_map(index: int) -> Error:
+func _close_checkpoint_map(was_paused: bool, on_closed: Callable) -> void:
+	var layer := $CheckpointMap
+	remove_child(layer)
+	layer.queue_free()
+	get_tree().paused = was_paused
+	active_stage.resume_music()
+	on_closed.call()
+
+
+func _advance_from_map(index: int) -> Error:
 	if index < 0 or index >= STAGE_NODES.size():
 		return ERR_INVALID_PARAMETER
 	var packed := load(CampaignSave.MAIN_SCENE) as PackedScene
@@ -52,6 +79,7 @@ func _select_from_exit_map(index: int) -> Error:
 
 func _mount_stage(index: int, stage: Node2D) -> void:
 	_clear_stage()
+	get_tree().paused = false
 	_stage_index = index
 	active_stage = stage
 	add_child(active_stage)

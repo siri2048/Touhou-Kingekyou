@@ -13,6 +13,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _settings: PanelContainer = $PauseOverlay/Center/SettingsPage
 @onready var _result: Control = $Result
 @onready var _title: Label = $Result/Center/Card/Copy/Title
+@onready var _result_map_button: Button = $Result/Center/Card/Copy/MapButton
 @onready var _invincibility_monitor: PanelContainer = get_node_or_null("InvincibilityMonitor") as PanelContainer
 @onready var _invincibility_monitor_label: Label = get_node_or_null("InvincibilityMonitor/Label") as Label
 @onready var _life_flight: Control = $LifeFlight
@@ -65,7 +66,8 @@ void fragment() {
 """
 	_locked_icon.shader = grayscale
 	_settings.closed.connect(_resume)
-	_settings.level_select_requested.connect(_return_to_select)
+	_settings.level_select_requested.connect(_return_to_map)
+	_result_map_button.pressed.connect(_return_to_map)
 	_portrait_hit_timer.timeout.connect(_set_portrait_hit.bind(false))
 	if is_instance_valid(_player):
 		_player.strawberry_collected.connect(_on_strawberry_collected)
@@ -366,6 +368,8 @@ func show_result(title: String) -> void:
 	restart_hint.text = "按 R 键读取最近存档" if _can_retry_from_save() and CampaignSave.latest_slot() != 0 \
 		else "按 R 键重新开始"
 	_result.show()
+	if _result_map_button.visible and not _overlay.visible and not _scene_change_requested:
+		_result_map_button.grab_focus()
 
 
 func hide_result() -> void:
@@ -376,6 +380,7 @@ func enable_level_navigation() -> void:
 	_level_navigation_enabled = true
 	_keys.get_node("Settings").show()
 	$Result/Center/Card/Copy/Settings.show()
+	_result_map_button.show()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -389,6 +394,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().paused = true
 		_overlay.show()
 		_settings.open(true)
+	elif _result_map_button.is_visible_in_tree() and event is InputEventKey and event.pressed \
+			and not event.echo and event.physical_keycode == KEY_J:
+		get_viewport().set_input_as_handled()
+		_return_to_map()
 	elif _result.visible and event.is_action_pressed(&"restart"):
 		get_viewport().set_input_as_handled()
 		_scene_change_requested = true
@@ -398,12 +407,32 @@ func _unhandled_input(event: InputEvent) -> void:
 func _resume() -> void:
 	_overlay.hide()
 	get_tree().paused = _was_paused
+	if _result_map_button.is_visible_in_tree():
+		_result_map_button.grab_focus()
 
 
-func _return_to_select() -> void:
+func _return_to_map() -> void:
 	if not _scene_change_requested:
 		_scene_change_requested = true
-		_change_scene.call_deferred(LEVEL_SELECT_SCENE)
+		_open_map.call_deferred()
+
+
+func _open_map() -> void:
+	var scene := get_tree().current_scene
+	if not scene.has_method(&"show_checkpoint_map"):
+		_change_scene(LEVEL_SELECT_SCENE)
+		return
+	_settings.hide()
+	_result_map_button.release_focus()
+	scene.show_checkpoint_map(_close_map)
+
+
+func _close_map() -> void:
+	_scene_change_requested = false
+	if _overlay.visible:
+		_settings.open(true)
+	elif _result_map_button.is_visible_in_tree():
+		_result_map_button.grab_focus()
 
 
 func _restart() -> void:
