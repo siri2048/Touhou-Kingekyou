@@ -22,6 +22,8 @@ var blocked_by_terrain := true
 var allows_melee_trade := true
 ## 仅两段普攻与上下劈为 true，用于触发鬼火泡反冲等近战挥砍派生。
 var is_basic_slash := false
+## Optional per-attack target eligibility check, independent of hit cooldown.
+var target_filter: Callable
 var _hit_targets: Array[Node] = []
 var _melee_body: CollisionShape2D
 
@@ -79,7 +81,7 @@ func _physics_process(_delta: float) -> void:
 			break
 		if area is Hurtbox and area.owner_actor != owner_actor:
 			var target: Node2D = area.owner_actor if area.owner_actor != null else area
-			if target in _hit_targets or area.is_invincible_to(attack_data):
+			if target in _hit_targets or area.is_invincible_to(attack_data) or not _allows_target(target):
 				continue
 			var counter := area.trade_weapon as Hitbox
 			if counter != null and counter.active:
@@ -94,6 +96,10 @@ func _physics_process(_delta: float) -> void:
 				hit_confirmed.emit(attack_data, target, hit_pos)
 
 
+func _allows_target(target: Node2D) -> bool:
+	return not target_filter.is_valid() or target_filter.call(target)
+
+
 func _owner_hurtbox() -> Hurtbox:
 	return owner_actor.get_node_or_null(^"Hurtbox") as Hurtbox if is_instance_valid(owner_actor) else null
 
@@ -104,6 +110,8 @@ func _try_lethal_trade(other: Hitbox, hit_pos: Vector2) -> bool:
 	var own := _owner_hurtbox()
 	var theirs := other._owner_hurtbox()
 	if own == null or theirs == null or own.is_invincible_to(other.attack_data) or theirs.is_invincible_to(attack_data):
+		return false
+	if not _allows_target(other.owner_actor) or not other._allows_target(owner_actor):
 		return false
 	if not (_target_in_front(theirs) or body_hits(theirs)) \
 			or not (other._target_in_front(own) or other.body_hits(own)):

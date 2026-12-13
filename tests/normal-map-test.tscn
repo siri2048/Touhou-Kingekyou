@@ -110,7 +110,7 @@ bloom_strength = 0.2
 
 [node name="BannerRed" type="Sprite2D" parent="Props" unique_id=1892496868]
 texture_filter = 1
-position = Vector2(-96, -110)
+position = Vector2(-106, -109)
 texture = SubResource("CanvasTexture_props")
 centered = false
 offset = Vector2(-16, 0)

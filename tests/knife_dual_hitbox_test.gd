@@ -87,9 +87,38 @@ func run() -> void:
 	knife._update_hitbox()
 	knife._update_hitbox()
 	check(hits[0] == before + 1, "overlapping blades and repeated queries cannot double-hit")
+	# Both blades share a lifetime cap even across repeated cooldown windows.
+	for i in range(6):
+		knife._shared_hit_targets.clear()
+		knife._update_hitbox()
+	check(hits[0] == 3, "one throw damages each enemy at most three times")
+	var another := preload("res://enemies/dummy_enemy.tscn").instantiate() as EnemyBase
+	world.add_child(another)
+	another.global_position = dummy.global_position
+	another.set_physics_process(false)
+	var other_hits := [0]
+	another.hit_received.connect(func(_data: AttackData, _actor: Node2D): other_hits[0] += 1)
+	await physics_frame
+	await physics_frame
+	another.hurtbox.is_invincible = true
+	knife._shared_hit_targets.clear()
+	knife._update_hitbox()
+	check(other_hits[0] == 0, "invincible target consumes no successful hits")
+	another.hurtbox.is_invincible = false
+	for i in range(5):
+		knife._shared_hit_targets.clear()
+		knife._update_hitbox()
+	check(hits[0] == 3 and other_hits[0] == 3, "different enemies have independent three-hit caps")
 	check(knife.state == FlyingKnives.State.OUTBOUND, "second-blade hits do not trigger return")
 	knife.begin_return()
 	knife.advance_attack(1.0)
+	combat._start_attack(3)
+	var next_knife := combat.flying_knives
+	next_knife.set_physics_process(false)
+	next_knife.global_position = dummy.hurtbox.global_position
+	next_knife.spin_angle = 0.0
+	next_knife._update_hitbox()
+	check(hits[0] == 4 and other_hits[0] == 4, "a new throw resets each enemy's hit budget")
 	print("KNIFE DUAL HITBOX: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	await process_frame

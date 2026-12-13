@@ -534,6 +534,33 @@ func _check_skeletons() -> void:
 	parried_shield.queue_free()
 	await process_frame
 
+	# A time-stopped shield accepts frontal damage without entering guard.
+	_place_player(Vector2(45, 0))
+	var frozen_shield := _spawn_fighter(1, Vector2.ZERO)
+	frozen_shield.set_physics_process(false)
+	frozen_shield._facing = 1.0
+	var surviving_shield := _spawn_fighter(1, Vector2(-100, 0))
+	surviving_shield.set_physics_process(false)
+	surviving_shield._facing = 1.0
+	var arts: Node2D = player.time_arts
+	arts._activate_field()
+	var guard_effect_count := get_nodes_in_group(&"shield_block_effects").size()
+	check(frozen_shield.hurtbox.receive_hit(AttackData.new(), player,
+		frozen_shield.hurtbox.global_position, Vector2.LEFT)
+		and frozen_shield.state == EnemyBase.State.DEAD,
+		"frontal hit kills a time-stopped shield skeleton")
+	check(is_zero_approx(frozen_shield._guard_flash)
+		and get_nodes_in_group(&"shield_block_effects").size() == guard_effect_count,
+		"time-stopped shield does not enter guard or spawn block effect")
+	arts._physics_process(arts.field_duration + 0.01)
+	check(not surviving_shield.hurtbox.receive_hit(AttackData.new(), player,
+		surviving_shield.hurtbox.global_position, Vector2.LEFT)
+		and surviving_shield._guard_flash > 0.0,
+		"surviving shield blocks frontal damage again after time stop")
+	frozen_shield.queue_free()
+	surviving_shield.queue_free()
+	await process_frame
+
 
 func _check_shield_attack_range() -> void:
 	for point: Vector2 in [Vector2(85, 0), Vector2(-85, 0)]:

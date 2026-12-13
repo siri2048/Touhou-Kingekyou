@@ -108,5 +108,105 @@ func _run() -> void:
 	check(not is_instance_valid(live_fx) and arts.field_left == 0.0 and arts.field_cast_left == 0.0,
 		"TimeArts._clear() frees active field and resets timers")
 
+	# Reproduce a lethal skeleton hit and a surviving melee hit under global freeze,
+	# including normal attack hitstop and a freed node in the freeze registry.
+	var skeleton := preload("res://enemies/ruin_fighter.tscn").instantiate()
+	skeleton.position = player.position + Vector2(120, 0)
+	current_scene.add_child(skeleton)
+	var survivor := preload("res://enemies/enemy_melee.tscn").instantiate()
+	survivor.life_count = 2
+	survivor.position = player.position + Vector2(-120, 0)
+	current_scene.add_child(survivor)
+	var doomed := preload("res://enemies/ruin_hazard.tscn").instantiate()
+	doomed.position = player.position + Vector2(180, 0)
+	current_scene.add_child(doomed)
+	var survivor_mode: int = survivor.process_mode
+	var skeleton_mode: int = skeleton.process_mode
+	await physics_frame
+	root.get_node("Juice").hitstop_enabled = true
+	arts.field_duration = 0.4
+	arts._activate_field()
+	var hit := AttackData.new()
+	check(skeleton.hurtbox.receive_hit(hit, player, skeleton.hurtbox.global_position),
+		"frozen skeleton can be damaged")
+	check(survivor.hurtbox.receive_hit(hit, player, survivor.hurtbox.global_position),
+		"frozen melee enemy can be damaged nonlethally")
+	doomed.queue_free()
+	player.get_node("BasicAttack").play_hit_feedback(skeleton.hurtbox.global_position, Vector2.RIGHT)
+	var frozen_velocity := Vector2(43.0, -20.0)
+	survivor.velocity = frozen_velocity
+	var frozen_position: Vector2 = survivor.global_position
+	survivor._move_at_time_rate(0.0)
+	check(survivor.velocity == frozen_velocity and survivor.global_position == frozen_position,
+		"zero-rate movement keeps finite momentum and position")
+	check(skeleton.state == EnemyBase.State.DEAD and survivor.state == EnemyBase.State.STAGGERED,
+		"damage records death and stagger during time stop")
+	for i in range(40):
+		await physics_frame
+	check(arts.field_left == 0.0 and not paused, "time stop ends after attack hitstop")
+	check(is_instance_valid(skeleton) and skeleton.process_mode == skeleton_mode and skeleton.can_process(),
+		"dead skeleton resumes its death animation after the thaw")
+	check(survivor.process_mode == survivor_mode and survivor.can_process() and survivor.velocity.is_finite(),
+		"survivor restores processing and finite velocity")
+	for i in range(60):
+		await physics_frame
+	check(not is_instance_valid(skeleton), "skeleton death animation completes and removes corpse")
+	check(get_nodes_in_group(&"enemy_defeat_poses").is_empty(),
+		"defeat sprite copied during time stop does not remain frozen forever")
+	check(survivor.state == EnemyBase.State.IDLE and not survivor.hurtbox.is_invincible and survivor.velocity.is_finite(),
+		"survivor recovers from stagger and temporary invulnerability")
+	# Player-owned effects already present or spawned during a field must advance.
+	root.get_node("Juice").hitstop_enabled = false
+	var combat := player.get_node("BasicAttack") as BasicAttack
+	combat.cancel_attack()
+	arts.energy = 100.0
+	combat._start_attack(1, Vector2.RIGHT)
+	var slash := combat.visuals[0] as SlashVisual
+	combat._launch_knives(Vector2.RIGHT)
+	var spinning := combat.flying_knives
+	arts._deploy_knives()
+	var suspended: Node2D = arts._knives[0]
+	var old_spin := spinning.spin_angle
+	var old_slash_time := slash._effect_time
+	var old_knives_position := suspended.global_position
+	arts.field_duration = 2.0
+	arts._activate_field()
+	check(slash.can_process() and slash._particles.can_process(),
+		"already active player slash and particles are exempt from field freeze")
+	check(spinning.can_process() and spinning._particles.can_process() and suspended.can_process(),
+		"already flying player skill projectiles and their particles are exempt")
+	check(not survivor.can_process(), "enemy still freezes while player effects advance")
+	for i in range(6):
+		await physics_frame
+	check(arts.field_left > 0.0 and slash._effect_time > old_slash_time
+		and spinning.spin_angle != old_spin and suspended.global_position != old_knives_position,
+		"slash, riposte and suspended knives advance while field is active")
+	combat.cancel_attack()
+	combat._start_attack(1, Vector2.RIGHT)
+	var new_slash := combat.visuals[0] as SlashVisual
+	combat.play_hit_feedback(player.hurtbox.global_position + Vector2(40, 0), Vector2.RIGHT)
+	var impact: AttackImpact
+	for effect in get_nodes_in_group(&"player_time_active"):
+		if effect is AttackImpact:
+			impact = effect
+	combat._launch_knives(Vector2.RIGHT)
+	var new_spinning := combat.flying_knives
+	for blade in arts._knives:
+		if is_instance_valid(blade):
+			blade.queue_free()
+	await physics_frame
+	arts._deploy_knives()
+	var new_suspended: Node2D = arts._knives[0]
+	var new_knife_origin := new_suspended.global_position
+	check(new_slash.can_process() and new_spinning.can_process() and new_suspended.can_process()
+		and is_instance_valid(impact) and impact.can_process(),
+		"attacks, skills and hit effects spawned during stop are also exempt")
+	for i in range(6):
+		await physics_frame
+	check(arts.field_left > 0.0 and new_slash._effect_time > 0.0
+		and new_spinning._ticks > 0 and new_suspended.global_position != new_knife_origin
+		and impact._elapsed > 0.0,
+		"new player attack and skill effects animate before the field expires")
+	arts._clear()
 	print("TIME FIELD CLOCK: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

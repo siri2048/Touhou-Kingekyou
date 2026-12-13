@@ -89,6 +89,9 @@ func _time_rate() -> float:
 
 
 func _move_at_time_rate(rate: float) -> void:
+	# A zero-rate tick must not erase momentum or divide velocity by zero.
+	if rate <= 0.0:
+		return
 	# CharacterBody2D 使用当前物理帧的全局步长。缩放实际位移，保留相对速度。
 	velocity *= rate
 	move_and_slide()
