@@ -384,6 +384,7 @@ func capture_progress() -> Dictionary:
 		"lives": lives_left,
 		"max_lives": life_count,
 		"energy": time_arts.energy,
+		"unlocked_skills": time_arts.unlocked_skills,
 		"dash": dash_time_left,
 		"face_right": animated_sprite.flip_h,
 	}
@@ -395,6 +396,7 @@ func restore_progress(data: Dictionary) -> void:
 	life_count = maxi(1, int(data.get("max_lives", life_count)))
 	lives_left = mini(data["lives"], life_count)
 	time_arts.energy = clampf(data["energy"], 0.0, time_arts.CAPACITY)
+	time_arts.unlocked_skills = data.get("unlocked_skills", time_arts.unlocked_skills)
 	_set_dash_time(data["dash"])
 	animated_sprite.flip_h = data["face_right"]
 	reset_physics_interpolation()
