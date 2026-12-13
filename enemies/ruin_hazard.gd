@@ -44,6 +44,8 @@ static var _cached_wisp_hitbox: Dictionary = {}
 var _origin := Vector2.ZERO
 var _drift_anchor := Vector2.ZERO
 var _age := 0.0
+var _wisp_lifetime_started := false
+var _wisp_visible_age := 0.0
 var _silk_left := 0.8
 var _silk_windup_left := 0.0
 var _spider_engaged := false
@@ -271,9 +273,14 @@ func _physics_process(delta: float) -> void:
 			_fire_audio.stream_paused = false
 			_fire_audio.pitch_scale = clampf(_fire_base_pitch * rate, 0.35, 2.0)
 	_age += elapsed
-	if kind == Kind.WISP and _age >= wisp_lifetime:
-		queue_free()
-		return
+	if kind == Kind.WISP:
+		if not _wisp_lifetime_started:
+			_wisp_lifetime_started = _screen_rect().has_point(_sprite.global_position)
+		if _wisp_lifetime_started:
+			_wisp_visible_age += elapsed
+			if _wisp_visible_age >= wisp_lifetime:
+				queue_free()
+				return
 	if kind == Kind.SPIDER:
 		_update_spider(elapsed)
 	else:
@@ -414,7 +421,7 @@ func _update_drift(delta: float) -> void:
 			_flame_light.position = _sprite.position + _wisp_hitbox_offset
 	_sprite.frame = int(floor(_age * flame_fps)) % 8
 	if not is_bubble:
-		_sprite.modulate.a = minf(1.0, (wisp_lifetime - _age) / 0.4)
+		_sprite.modulate.a = minf(1.0, (wisp_lifetime - _wisp_visible_age) / 0.4)
 		if _flame_light != null:
 			_flame_light.energy = wisp_light_energy * _sprite.modulate.a
 
@@ -469,12 +476,20 @@ func take_damage(data: AttackData, attacker: Node2D) -> void:
 		if direction.is_zero_approx():
 			direction = attacker.global_position.direction_to(global_position)
 		attacker.apply_enemy_impulse(-direction.normalized() * 465.0)
+	_reward_bubble_pop(attacker)
 	show_hit_reaction(attacker, true)
 	hit_received.emit(data, attacker)
 	die()
 
 
+func _reward_bubble_pop(actor: Node2D) -> void:
+	if kind == Kind.BUBBLE and is_instance_valid(actor) and actor.has_method(&"refill_dash_and_air_jumps"):
+		actor.refill_dash_and_air_jumps()
+
+
 func on_stomped() -> float:
+	if state != State.DEAD:
+		_reward_bubble_pop(target_player)
 	super.on_stomped()
 	return 2.0 if kind == Kind.BUBBLE else 1.0
 

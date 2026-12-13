@@ -27,6 +27,7 @@ var is_invincible: bool:
 ## 可互杀的近战角色可登记当前武器，用于检测两边同时命中但武器没有相撞的情况。
 var trade_weapon: Area2D
 var accepts_hit: Callable
+var ignores_hit: Callable
 var impact_direction := Vector2.ZERO
 var last_hit_source: Hitbox
 
@@ -91,6 +92,8 @@ func is_invincible_to(data: AttackData) -> bool:
 func receive_hit(data: AttackData, attacker: Node2D, hit_pos: Vector2, direction := Vector2.ZERO,
 		source: Hitbox = null) -> bool:
 	if is_invincible_to(data) or data == null or attacker == owner_actor:
+		return false
+	if ignores_hit.is_valid() and ignores_hit.call(data, attacker, source):
 		return false
 	if accepts_hit.is_valid() and not accepts_hit.call(data, attacker, direction):
 		if source != null:

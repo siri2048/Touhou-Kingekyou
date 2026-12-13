@@ -166,12 +166,11 @@ func _on_actions_flushed(actions: Array) -> void:
 		request_attack()
 
 
-## 空中可以保持横移并用上下键瞄准；地面普攻沿横向释放。
+## 地面和空中都能上挑，下劈仅在空中使用。竖向瞄准优先于横移。
 func input_attack_direction(fallback: Vector2 = Vector2.ZERO) -> Vector2:
-	if not actor.is_on_floor():
-		var vertical := Input.get_axis(&"move_up", &"move_down")
-		if not is_zero_approx(vertical):
-			return Vector2(0.0, signf(vertical))
+	var vertical := Input.get_axis(&"move_up", &"move_down")
+	if vertical < 0.0 or (vertical > 0.0 and not actor.is_on_floor()):
+		return Vector2(0.0, signf(vertical))
 	if Input.is_action_pressed(&"move_right") or Input.is_action_pressed(&"move_left"):
 		return Vector2.RIGHT if Input.is_action_pressed(&"move_right") else Vector2.LEFT
 	if fallback != Vector2.ZERO:

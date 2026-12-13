@@ -4,6 +4,7 @@ extends VBoxContainer
 ## Boss 测试场景右侧 HUD 招式列表：高亮当前招式，支持点击与 [ / ] 切换。
 
 const ACTION_KINDS := KisumeBoss.ACTION_LIST
+const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 
 var _buttons: Dictionary = {}
 var _action_order: Array[int] = []
@@ -11,16 +12,18 @@ var _active_action: int = KisumeBoss.ActionKind.NONE
 var _last_action_index: int = -1
 var _boss: KisumeBoss
 
-var _style_normal: StyleBoxFlat
-var _style_hover: StyleBoxFlat
-var _style_pressed: StyleBoxFlat
-var _style_active: StyleBoxFlat
-var _style_active_hover: StyleBoxFlat
+var _style_normal: StyleBox
+var _style_hover: StyleBox
+var _style_pressed: StyleBox
+var _style_active: StyleBox
+var _style_active_hover: StyleBox
 
 
 func _ready() -> void:
 	name = "BossActionPanel"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = preload("res://ui/dark_ages/widget_theme.tres")
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_theme_constant_override(&"separation", 8)
 	_build_styles()
 	_build_ui()
@@ -28,51 +31,11 @@ func _ready() -> void:
 
 
 func _build_styles() -> void:
-	_style_normal = _make_style(
-		Color(0.058, 0.078, 0.114, 0.95),
-		Color(0.18, 0.24, 0.34, 1.0),
-		1
-	)
-	_style_hover = _make_style(
-		Color(0.10, 0.145, 0.215, 0.98),
-		Color(0.36, 0.56, 0.72, 1.0),
-		1
-	)
-	_style_pressed = _make_style(
-		Color(0.14, 0.20, 0.29, 1.0),
-		Color(0.55, 0.78, 0.94, 1.0),
-		1
-	)
-	_style_active = _make_style(
-		Color(0.30, 0.20, 0.06, 0.98),
-		Color(1.0, 0.82, 0.32, 1.0),
-		3
-	)
-	_style_active_hover = _make_style(
-		Color(0.37, 0.25, 0.08, 1.0),
-		Color(1.0, 0.89, 0.48, 1.0),
-		3
-	)
-
-
-func _make_style(bg: Color, border: Color, left_border_width: int) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.border_width_left = left_border_width
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.corner_radius_top_left = 3
-	sb.corner_radius_top_right = 3
-	sb.corner_radius_bottom_left = 3
-	sb.corner_radius_bottom_right = 3
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 8.0
-	sb.content_margin_top = 4.0
-	sb.content_margin_bottom = 4.0
-	return sb
-
+	_style_normal = preload("res://ui/dark_ages/frame_small.tres")
+	_style_hover = preload("res://ui/dark_ages/frame_small_alt.tres")
+	_style_pressed = preload("res://ui/dark_ages/frame_selected.tres")
+	_style_active = preload("res://ui/dark_ages/frame_selected.tres")
+	_style_active_hover = preload("res://ui/dark_ages/frame_selected.tres")
 
 func _build_ui() -> void:
 	var divider := ColorRect.new()
@@ -96,12 +59,18 @@ func _build_ui() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(title)
 
-	var hint := Label.new()
+	var hint := HBoxContainer.new()
 	hint.name = "Hint"
-	hint.text = "[ / ] 切换"
-	hint.add_theme_font_size_override(&"font_size", 13)
-	hint.add_theme_color_override(&"font_color", Color(0.55, 0.68, 0.80, 1.0))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_constant_override(&"separation", 3)
+	hint.add_child(KEYCAP_SCRIPT.make("[", 0.9))
+	hint.add_child(KEYCAP_SCRIPT.make("]", 0.9))
+	var hint_text := Label.new()
+	hint_text.text = "切换"
+	hint_text.add_theme_font_size_override(&"font_size", 13)
+	hint_text.add_theme_color_override(&"font_color", Color(0.55, 0.68, 0.80, 1.0))
+	hint_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_child(hint_text)
 	header.add_child(hint)
 
 	var list := VBoxContainer.new()

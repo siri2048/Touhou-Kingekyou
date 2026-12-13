@@ -355,19 +355,39 @@ func _build_hint_layer() -> void:
 	anchor.add_child(center)
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.07, 0.11, 0.84)
-	style.border_color = Color(0.42, 0.72, 0.92, 0.9)
-	style.set_border_width_all(1)
-	style.set_content_margin_all(6)
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	panel.add_theme_stylebox_override(&"panel", style)
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	panel.add_theme_stylebox_override(&"panel", preload("res://ui/dark_ages/frame_small.tres"))
 	center.add_child(panel)
-	var label := Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.text = "自由视角  [9] 跟随玩家  [WASD/方向键/拖拽] 移动  [滚轮] 缩放"
-	label.add_theme_font_size_override(&"font_size", 14)
-	label.add_theme_color_override(&"font_color", Color(0.86, 0.95, 1.0, 1.0))
-	panel.add_child(label)
+	var keycap_script := preload("res://ui/keycap_icon.gd")
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 4)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var make_lbl := func(t: String) -> Label:
+		var lbl := Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.text = t
+		lbl.add_theme_font_size_override(&"font_size", 14)
+		lbl.add_theme_color_override(&"font_color", Color(0.86, 0.95, 1.0, 1.0))
+		return lbl
+	var make_gap := func(w: float) -> Control:
+		var g := Control.new()
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.custom_minimum_size = Vector2(w, 0.0)
+		return g
+	row.add_child(make_lbl.call("自由视角"))
+	row.add_child(make_gap.call(6.0))
+	var kp9: Array[Key] = [KEY_KP_9]
+	row.add_child(keycap_script.make("9", 0.95, 0.0, kp9))
+	row.add_child(make_lbl.call("跟随玩家"))
+	row.add_child(make_gap.call(6.0))
+	for k in ["W", "A", "S", "D"]:
+		row.add_child(keycap_script.make(k, 0.95))
+	row.add_child(make_lbl.call("/"))
+	for k in ["ARROWUP", "ARROWLEFT", "ARROWDOWN", "ARROWRIGHT"]:
+		row.add_child(keycap_script.make(k, 0.95))
+	row.add_child(make_lbl.call("/拖拽 移动"))
+	row.add_child(make_gap.call(6.0))
+	row.add_child(make_lbl.call("滚轮 缩放"))
+	panel.add_child(row)
 	add_child(_hint_layer)

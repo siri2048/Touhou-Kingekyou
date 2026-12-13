@@ -164,3 +164,26 @@ func on_stomped() -> float:
 	show_hit_reaction(null, true, Vector2.DOWN)
 	die()
 	return 1.0
+
+
+func _screen_rect() -> Rect2:
+	var viewport := get_viewport()
+	var view_size := viewport.get_visible_rect().size if viewport != null else Vector2(640.0, 640.0)
+	if view_size.x <= 0.0 or view_size.y <= 0.0:
+		view_size = Vector2(640.0, 640.0)
+	var playfield := get_tree().get_first_node_in_group(&"playfield_frame") as Control
+	var frame_width := playfield.size.x if playfield != null and playfield.size.x > 0.0 else view_size.x
+	var cam := viewport.get_camera_2d() if viewport != null else null
+	if cam != null:
+		var zoom_x := maxf(cam.zoom.x, 0.01)
+		var zoom_y := maxf(cam.zoom.y, 0.01)
+		var size := Vector2(frame_width / zoom_x, view_size.y / zoom_y)
+		return Rect2(cam.get_screen_center_position() - size * 0.5, size)
+	var fallback_center := target_player.global_position + Vector2(0.0, -28.0) if is_instance_valid(target_player) else Vector2.ZERO
+	var fallback_size := Vector2(640.0, 640.0)
+	return Rect2(fallback_center - fallback_size * 0.5, fallback_size)
+
+
+func _three_screens_away() -> bool:
+	var offset := (global_position - target_player.global_position) / _screen_rect().size
+	return offset.length_squared() >= 9.0

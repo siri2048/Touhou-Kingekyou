@@ -1,6 +1,7 @@
 extends Control
 
 const BACKGROUND := preload("res://assets/level-map-background.png")
+const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const ART_SIZE := Vector2(1672, 941)
 const CampaignSave := preload("res://common/campaign_save.gd")
 const STAGE_NAMES := CampaignSave.LEVEL_NAMES
@@ -12,7 +13,7 @@ var _selected_stage := 0
 @onready var _body_font: Font = get_theme_default_font()
 @onready var _bold_font: FontVariation = _make_bold_font()
 @onready var _label_shade: GradientTexture2D = _make_label_shade()
-@onready var _confirm_key: StyleBoxFlat = _make_confirm_key()
+var _confirm_keycap: Control
 
 
 func _ready() -> void:
@@ -21,7 +22,24 @@ func _ready() -> void:
 		bgm.play(BackgroundMusic.CLEAR, BackgroundMusic.MAP)
 	else:
 		bgm.play(BackgroundMusic.MAP)
-	resized.connect(queue_redraw)
+	_confirm_keycap = KEYCAP_SCRIPT.make("J", 1.65, 1.8)
+	add_child(_confirm_keycap)
+	_position_confirm_keycap()
+	resized.connect(_on_resized)
+
+
+func _on_resized() -> void:
+	_position_confirm_keycap()
+	queue_redraw()
+
+
+func _position_confirm_keycap() -> void:
+	if _confirm_keycap == null:
+		return
+	var art_scale := minf(size.x / ART_SIZE.x, size.y / ART_SIZE.y)
+	var offset := (size - ART_SIZE * art_scale) * 0.5
+	_confirm_keycap.pixel_scale = 1.65 * art_scale
+	_confirm_keycap.position = offset + Vector2(1584.0, 854.0) * art_scale
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -109,10 +127,8 @@ func _draw_stage(index: int) -> void:
 
 
 func _draw_confirm_hint() -> void:
-	draw_string(_body_font, Vector2(1537, 880), "确认", HORIZONTAL_ALIGNMENT_LEFT,
+	draw_string(_body_font, Vector2(1534, 880), "确认", HORIZONTAL_ALIGNMENT_LEFT,
 		-1, 20, Color("#f1f6ff"))
-	draw_style_box(_confirm_key, Rect2(1589, 861, 23, 23))
-	_draw_centered_text(_bold_font, Vector2(1600.5, 872.5), "J", 15, Color("#0b172e"))
 
 
 func _draw_centered_text(font: Font, center: Vector2, text: String, font_size: int,
@@ -137,10 +153,3 @@ func _make_label_shade() -> GradientTexture2D:
 	texture.gradient = gradient
 	texture.fill_to = Vector2(1, 0)
 	return texture
-
-
-func _make_confirm_key() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#f3f7ff")
-	style.set_corner_radius_all(5)
-	return style

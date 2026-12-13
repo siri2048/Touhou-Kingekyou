@@ -49,6 +49,7 @@ enum BossState {
 const BARREL_TEX := preload("res://assets/characters/kisume/barrel.png")
 const BARREL_ROLL_TEX := preload("res://assets/characters/kisume/barrel_roll.png")
 const SPIKE_TEX := preload("res://assets/spike.png")
+const FRAMED_PROGRESS_BAR := preload("res://ui/framed_progress_bar.gd")
 const DEBRIS_WAVE_SCRIPT := preload("res://enemies/kisume_debris_wave.gd")
 const WISP_BULLET_SCRIPT := preload("res://enemies/kisume_wisp_bullet.gd")
 const AFTERIMAGE := preload("res://common/afterimage.gd")
@@ -330,10 +331,10 @@ var _spawned_minions: Array[Node] = []
 var _debris_damage_history: Array[Dictionary] = []
 
 var _hp_canvas: CanvasLayer
-var _hp_fill: ColorRect
+var _hp_root: VBoxContainer
+var _hp_bar # ProgressBar + framed_progress_bar.gd
 var _hp_label: Label
 var _phase_label: Label
-var _lock_marker: ColorRect
 
 var _rng := RandomNumberGenerator.new()
 
@@ -2967,70 +2968,83 @@ func _setup_boss_hp_bar() -> void:
 	_hp_canvas.layer = 6
 	add_child(_hp_canvas)
 
-	var anchor := Control.new()
-	anchor.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	anchor.offset_top = -54.0
-	anchor.offset_bottom = -14.0
-	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hp_canvas.add_child(anchor)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	anchor.add_child(center)
-
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(420.0, 0.0)
-	vbox.add_theme_constant_override(&"separation", 4)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(vbox)
+	# 血条固定在屏幕游戏主体（Playfield）下方，宽度与游戏主体一致。
+	_hp_root = VBoxContainer.new()
+	_hp_root.add_theme_constant_override(&"separation", 2)
+	_hp_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_canvas.add_child(_hp_root)
 
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(header)
+	_hp_root.add_child(header)
 
 	_hp_label = Label.new()
 	_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hp_label.text = "琪斯美"
 	_hp_label.add_theme_font_size_override(&"font_size", 15)
 	_hp_label.add_theme_color_override(&"font_color", Color(0.95, 0.9, 0.85))
+	_hp_label.add_theme_constant_override(&"outline_size", 4)
+	_hp_label.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.06))
 	header.add_child(_hp_label)
 
 	_phase_label = Label.new()
 	_phase_label.text = "一阶段"
 	_phase_label.add_theme_font_size_override(&"font_size", 13)
 	_phase_label.add_theme_color_override(&"font_color", Color(0.75, 0.85, 0.95))
+	_phase_label.add_theme_constant_override(&"outline_size", 4)
+	_phase_label.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.06))
 	header.add_child(_phase_label)
 
-	var bar_bg := ColorRect.new()
-	bar_bg.custom_minimum_size = Vector2(420.0, 10.0)
-	bar_bg.color = Color(0.08, 0.06, 0.09, 0.88)
-	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(bar_bg)
+	# 边框取自 dark_ages_ui_32px.png 像素 (102,172)-(185,178) 的条，
+	# 左端、中段、右端三段拼接以占满游戏主体宽度。
+	_hp_bar = ProgressBar.new()
+	_hp_bar.set_script(FRAMED_PROGRESS_BAR)
+	_hp_bar.frame_region = Rect2(102, 172, 84, 7)
+	_hp_bar.cap_width = 14
+	_hp_bar.center_ornament_width = 0
+	_hp_bar.pixel_scale = 2
+	_hp_bar.fill_inset_x = 11
+	_hp_bar.fill_inset_top = 1
+	_hp_bar.fill_inset_bottom = 1
+	_hp_bar.fill_region = Rect2(199, 176, 82, 4)
+	_hp_bar.fill_cap_width = 2
+	_hp_bar.fill_tint = Color(1.0, 1.0, 1.0, 1.0)
+	_hp_bar.max_value = 1.0
+	_hp_bar.step = 0.0
+	_hp_bar.value = 1.0
+	_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_bar.marker_ratio = phase2_hp_ratio
+	_hp_root.add_child(_hp_bar)
+	_layout_boss_hp_bar()
 
-	_hp_fill = ColorRect.new()
-	_hp_fill.size = Vector2(420.0, 10.0)
-	_hp_fill.color = Color(0.9, 0.28, 0.26, 1.0)
-	_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_bg.add_child(_hp_fill)
 
-	_lock_marker = ColorRect.new()
-	_lock_marker.size = Vector2(2.0, 10.0)
-	_lock_marker.position = Vector2(420.0 * phase2_hp_ratio - 1.0, 0.0)
-	_lock_marker.color = Color(1.0, 0.95, 0.7, 0.9)
-	_lock_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_bg.add_child(_lock_marker)
+func _layout_boss_hp_bar() -> void:
+	if _hp_root == null:
+		return
+	var rect := Rect2()
+	var playfield := get_tree().get_first_node_in_group(&"playfield_frame") as Control
+	if playfield != null:
+		rect = playfield.get_global_rect()
+	if rect.size.x <= 1.0:
+		var view := get_viewport().get_visible_rect()
+		rect = Rect2(view.get_center().x - 320.0, 0.0, 640.0, view.size.y)
+	var bar_width := maxf(rect.size.x - 12.0, 84.0)
+	_hp_root.size.x = bar_width
+	_hp_root.reset_size()
+	_hp_root.size.x = bar_width
+	_hp_root.position = Vector2(rect.position.x + 6.0, rect.end.y - _hp_root.size.y - 8.0)
 
 
 func _update_boss_hp_bar() -> void:
-	if _hp_fill == null:
+	if _hp_bar == null:
 		return
+	_layout_boss_hp_bar()
 	var ratio := clampf(float(current_hp) / float(maxi(max_hp, 1)), 0.0, 1.0)
-	_hp_fill.size.x = 420.0 * ratio
-	_hp_fill.color = Color(0.95, 0.32, 0.24) if boss_phase == 1 else Color(0.92, 0.20, 0.42)
+	_hp_bar.value = ratio
+	_hp_bar.set_fill_tint(Color(1.0, 1.0, 1.0, 1.0) if boss_phase == 1 else Color(1.15, 0.72, 1.1, 1.0))
 	_phase_label.text = "一阶段" if boss_phase == 1 else "二阶段"
-	_lock_marker.visible = boss_phase == 1
-
+	_hp_bar.set_marker_ratio(phase2_hp_ratio if boss_phase == 1 else -1.0)
 
 func _stagger_clock_offset() -> Vector2:
 	return BARREL_VISUAL_OFFSET + Vector2(0.0, -36.0)

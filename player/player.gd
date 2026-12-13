@@ -15,6 +15,7 @@ const JUMP_APEX_PLAYBACK_SPEED := 2.0
 signal dash_started(direction: Vector2)
 signal dash_time_changed(remaining: float, capacity: float)
 signal life_lost
+signal max_life_gained(pickup_world_pos: Vector2, amount: int, healed: bool)
 signal died
 
 @export_group("Defense")
@@ -83,21 +84,11 @@ signal died
 @export_range(0.1, 1.0, 0.05) var move_anim_min_speed_scale: float = 0.45
 @export_range(1.0, 4.0, 0.05) var move_anim_max_speed_scale: float = 2.5
 
-@export_group("Ground Attack")
-## 地面出刀时按住方向键可维持的跑速比例。
-@export_range(0.0, 1.0, 0.01) var ground_attack_speed_ratio: float = 0.26
-## 当前速度与目标速度的差值减半所需时间。越大，出刀时滑行越远。
-@export_range(0.01, 0.2, 0.005, "suffix:s") var ground_attack_half_life: float = 0.045
-
 @export_group("Air Control")
 @export_range(0.0, 4000.0, 25.0) var air_acceleration: float = 1900.0
 @export_range(0.0, 4000.0, 25.0) var air_brake: float = 1000.0
-## 空中攻击期间保留的水平操控比例。
-@export_range(0.0, 1.0, 0.05) var air_attack_control: float = 0.6
 ## 空中出刀时的下坠重力倍率。上升和后摇沿用正常重力。
 @export_range(0.2, 1.0, 0.05) var air_attack_fall_gravity_scale: float = 0.55
-## 空中出刀时逐渐接近的下坠速度上限。
-@export_range(100.0, 1000.0, 10.0) var air_attack_max_fall_speed: float = 360.0
 
 # 自动上台阶。
 @export_group("Step")
@@ -389,6 +380,16 @@ func heal_life(amount: int = 1) -> bool:
 	return true
 
 
+func increase_max_life(amount: int = 1, heal: bool = true, pickup_world_pos: Vector2 = global_position) -> bool:
+	if is_dead or amount <= 0:
+		return false
+	life_count += amount
+	if heal:
+		lives_left = mini(life_count, lives_left + amount)
+	max_life_gained.emit(pickup_world_pos, amount, heal)
+	return true
+
+
 func catch_spider_silk(hold_time: float) -> void:
 	if is_dead:
 		return
@@ -544,18 +545,13 @@ func _physics_process(delta):
 	elif _enemy_impulse_left > 0.0:
 		_enemy_impulse_left = maxf(0.0, _enemy_impulse_left - delta)
 		_apply_gravity(delta)
-	elif was_on_floor and attack_requested:
-		# 只调整脚步，出刀朝向仍由攻击输入决定。
-		_handle_ground_attack_movement(delta)
-		jump_buffer_timer = 0.0
-		if ground_jump_pressed and not attack_in_progress:
-			_handle_jump(true, false)
-		_try_start_dash()
 	else:
-		var air_attack := not was_on_floor and attack_requested
-		_apply_gravity(delta, air_attack and not attack.is_recovering())
-		_handle_jump(ground_jump_pressed, air_jump_pressed)
-		_handle_horizontal(delta, air_attack)
+		_apply_gravity(delta, attack_requested and not attack.is_recovering())
+		if was_on_floor and attack_in_progress:
+			jump_buffer_timer = 0.0
+		else:
+			_handle_jump(ground_jump_pressed, air_jump_pressed)
+		_handle_horizontal(delta, attack_requested)
 		_try_start_dash()
 	var pre_pos := global_position
 	var pre_vel := velocity
@@ -612,18 +608,11 @@ func _try_stomp(previous_feet: Vector2) -> void:
 func _apply_gravity(delta: float, soften_fall: bool = false) -> void:
 	if not is_on_floor():
 		var mult := rise_gravity_mult if velocity.y < 0.0 else fall_gravity_mult
-		var fall_limit := max_fall_speed
 		if soften_fall and velocity.y >= 0.0:
-			fall_limit = minf(air_attack_max_fall_speed, max_fall_speed)
-			if velocity.y <= fall_limit:
-				mult *= air_attack_fall_gravity_scale
+			mult *= air_attack_fall_gravity_scale
 		if absf(velocity.y) < apex_speed_threshold:
 			mult *= apex_gravity_mult
-		var gravity_step := base_gravity * mult * delta
-		if soften_fall and velocity.y > fall_limit:
-			velocity.y = move_toward(velocity.y, fall_limit, gravity_step)
-		else:
-			velocity.y = minf(velocity.y + gravity_step, fall_limit)
+		velocity.y = minf(velocity.y + base_gravity * mult * delta, max_fall_speed)
 
 
 func _handle_jump(ground_jump_pressed: bool, air_jump_pressed: bool = false) -> void:
@@ -662,6 +651,11 @@ func _tick_dash(delta):
 	var time_spent := minf(delta, dash_time_left)
 	velocity = dash_dir * dash_speed * (time_spent / delta)
 	_set_dash_time(dash_time_left - time_spent)
+
+
+func refill_dash_and_air_jumps() -> void:
+	air_jumps_left = max_air_jumps
+	_set_dash_time(dash_capacity)
 
 
 func _set_dash_time(seconds: float) -> void:
@@ -778,25 +772,13 @@ func _try_start_dash():
 		juice.shake(dash_shake_intensity, dash_shake_duration, dash_dir)
 
 
-func _handle_ground_attack_movement(delta: float) -> void:
-	var direction := Input.get_axis("move_left", "move_right")
-	var target := direction * speed * ground_attack_speed_ratio
-	var weight := 1.0 - pow(0.5, delta / ground_attack_half_life)
-	velocity.x = lerpf(velocity.x, target, weight)
-	# 避免松键后因指数衰减的尾速持续漂移。
-	if absf(velocity.x - target) < 1.0:
-		velocity.x = target
-
-
-func _handle_horizontal(delta: float, air_attack: bool = false) -> void:
+func _handle_horizontal(delta: float, hold_attack_facing: bool = false) -> void:
 	var direction := Input.get_axis("move_left", "move_right")
 	var rate := acceleration if is_on_floor() else air_acceleration
 	if is_zero_approx(direction):
 		rate = friction if is_on_floor() else air_brake
-	if air_attack:
-		rate *= air_attack_control
 	velocity.x = move_toward(velocity.x, direction * speed, rate * delta)
-	if not air_attack and not is_zero_approx(direction):
+	if not hold_attack_facing and not is_zero_approx(direction):
 		animated_sprite.flip_h = direction > 0.0
 
 
@@ -990,7 +972,7 @@ func _attack_animation_name(step: int) -> StringName:
 		return StringName("attack_%d" % clampi(step, 1, 3))
 	if step == 3:
 		return &"attack_3"
-	# 空中上挑和下劈都按第一段结算，动画按这次出刀锁定的方向选择。
+	# 上挑和下劈都按第一段结算，动画按这次出刀锁定的方向选择。
 	var attack := $BasicAttack as BasicAttack
 	var direction := attack._windup_direction if attack.is_winding_up() else attack.attack_direction
 	return &"attack_2" if step == 2 or direction.y < 0.0 else &"attack_1"

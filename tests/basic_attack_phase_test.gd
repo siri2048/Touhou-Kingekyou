@@ -42,6 +42,7 @@ func run() -> void:
 	check(player.is_on_floor(), "player is grounded for the movement test")
 	await check_movement_and_combo()
 	await check_ground_momentum()
+	await check_ground_up_attack()
 	await check_interrupts(arena)
 	await check_air_control()
 	await check_enemy_guard(arena)
@@ -66,13 +67,13 @@ func check_movement_and_combo() -> void:
 	check(attack.hitboxes[0].active and animation.get_playing_speed() > 0.0,
 		"active swing enables damage and plays the animation")
 	check(await wait_for(attack.is_recovering), "the swing enters recovery")
-	check(player.is_on_floor() and player.position.x > x and player.velocity.x > 0.0
-		and player.velocity.x < player.speed, "a standing attack allows slow steps but no mid-swing jump")
+	check(player.is_on_floor() and player.position.x > x and is_equal_approx(player.velocity.x, player.speed),
+		"地面攻击可加速到正常跑速，攻击中按跳跃仍留在地面")
 	check(not attack.hitboxes[0].active and is_zero_approx(animation.get_playing_speed()),
 		"recovery disables damage and holds the finishing pose")
 	check(await wait_for(func(): return not attack.is_recovering()), "recovery expires")
 	check(await wait_for(func(): return player.position.x > x and animation.current_animation == &"run"),
-		"running resumes after recovery")
+		"后摇结束切回跑步动画")
 	Input.action_release(&"move_right")
 	for step in [2, 1, 2]:
 		await tap_attack()
@@ -91,29 +92,46 @@ func check_ground_momentum() -> void:
 	Input.action_press(&"move_right")
 	check(await wait_for(func(): return is_equal_approx(player.velocity.x, player.speed)),
 		"player reaches full run speed before swinging")
-	var slow_speed: float = player.speed * player.ground_attack_speed_ratio
 	await tap_attack()
-	var initial := player.velocity.x
-	check(initial > slow_speed and initial < player.speed, "attacking eases out of a run without clamping speed")
-	await frames(3)
-	check(player.velocity.x > slow_speed and player.velocity.x < initial, "momentum decays over multiple ticks")
+	check(is_equal_approx(player.velocity.x, player.speed), "攻击缓冲期间保持完整跑速")
+	check(await wait_for(func(): return attack.is_attacking) and is_equal_approx(player.velocity.x, player.speed),
+		"挥砍期间保持完整跑速")
 	check(await wait_for(attack.is_recovering), "moving attack enters recovery")
-	check(absf(player.velocity.x - slow_speed) < 3.0, "holding forward settles into slow movement")
+	check(is_equal_approx(player.velocity.x, player.speed), "后摇期间保持完整跑速")
 	await tap_attack()
-	check(await wait_for(attack.is_winding_up) and is_equal_approx(player.velocity.x, slow_speed),
-		"chaining attacks keeps the same slow pace")
+	check(await wait_for(attack.is_winding_up) and is_equal_approx(player.velocity.x, player.speed),
+		"连段前摇期间保持完整跑速")
 	Input.action_release(&"move_right")
 	Input.action_press(&"move_left")
 	await physics_frame
-	check(player.velocity.x > 0.0 and player.velocity.x < slow_speed, "reversing first brakes existing motion")
-	check(await wait_for(func(): return attack.is_attacking) and player.velocity.x < 0.0
-		and player.animated_sprite.flip_h and attack.attack_direction == Vector2.RIGHT,
-		"backstepping preserves the direction of the queued swing")
+	check(player.velocity.x > 0.0 and player.velocity.x < player.speed, "反向输入先按正常加速度减速")
+	var brake_step: float = player.friction / Engine.physics_ticks_per_second
+	check(await wait_for(func(): return attack.is_attacking and player.velocity.x < -brake_step)
+		and player.animated_sprite.flip_h and attack.attack_direction == Vector2.RIGHT, "挥砍时反向移动保留出刀朝向")
+	var speed_before_release := player.velocity.x
 	Input.action_release(&"move_left")
 	await physics_frame
-	check(player.velocity.x < 0.0, "releasing movement does not stop the player instantly")
+	check(is_equal_approx(player.velocity.x, move_toward(speed_before_release, 0.0, brake_step)),
+		"挥砍时松键按正常摩擦减速")
 	check(await wait_for(func(): return is_zero_approx(player.velocity.x)) and attack.locks_movement(),
 		"releasing movement settles to a stop before the attack ends")
+	await wait_for(func(): return not attack.locks_movement())
+
+
+func check_ground_up_attack() -> void:
+	attack.cancel_attack()
+	check(player.is_on_floor(), "地面上挑测试从站立开始")
+	set_key_pressed(KEY_W, true)
+	await tap_attack()
+	set_key_pressed(KEY_W, false)
+	check(await wait_for(attack.is_winding_up) and animation.current_animation == &"attack_2",
+		"地面 W 加攻击进入上挑前摇，松开 W 仍保留方向")
+	Input.action_press(&"move_right")
+	check(await wait_for(func(): return attack.is_attacking) and attack.attack_direction == Vector2.UP
+		and attack.current_step == 1 and player.is_on_floor(), "原地上挑使用单段且无需跳跃")
+	check(await wait_for(attack.is_recovering) and is_equal_approx(player.velocity.x, player.speed),
+		"地面上挑可移动到正常跑速")
+	Input.action_release(&"move_right")
 	await wait_for(func(): return not attack.locks_movement())
 
 
@@ -155,6 +173,8 @@ func check_interrupts(attacker: Node2D) -> void:
 
 func check_enemy_guard(arena: Node2D) -> void:
 	attack.cancel_attack()
+	player.velocity.x = 0.0
+	player.animated_sprite.flip_h = true
 	var enemy := SHIELD.instantiate() as RUIN_FIGHTER
 	enemy.kind = RUIN_FIGHTER.Kind.SHIELD
 	enemy.position = player.position + Vector2(20.0, 0.0)
@@ -165,13 +185,11 @@ func check_enemy_guard(arena: Node2D) -> void:
 	var defenses := [0]
 	attack.attack_interrupted.connect(func(): defenses[0] += 1, CONNECT_ONE_SHOT)
 	await frames(2)
-	Input.action_press(&"move_right")
 	await tap_attack()
 	check(await wait_for(func(): return attack.is_attacking and animation.get_playing_speed() > 0.0),
 		"the attack animation is already playing before the shield receives the hit")
 	enemy.hurtbox.is_invincible = false
 	check(await wait_for(func(): return defenses[0] == 1), "actual shield blocks the frontal normal attack")
-	Input.action_release(&"move_right")
 	check(enemy.state != EnemyBase.State.DEAD and not attack.is_attacking and attack.is_recovering(),
 		"shield cancels the swing immediately and leaves its recovery")
 	check(not attack.hitboxes[0].active and not animation.current_animation.begins_with("attack_"),
@@ -191,15 +209,16 @@ func check_air_control() -> void:
 	check(await wait_for(func(): return attack.is_attacking), "air windup reaches the swing")
 	player.velocity = Vector2(175.0, 560.0)
 	var start_position := player.position
+	var expected_x: float = 175.0 - player.air_acceleration * 3.0 / Engine.physics_ticks_per_second
 	Input.action_press(&"move_left")
 	await frames(3)
 	Input.action_release(&"move_left")
-	check(player.position.x > start_position.x and player.velocity.x < 175.0 and player.velocity.x > 0.0,
-		"air attacks keep horizontal momentum while allowing the player to steer")
+	check(player.position.x > start_position.x and is_equal_approx(player.velocity.x, expected_x),
+		"空中挥砍沿用正常水平加速度")
 	check(player.animated_sprite.flip_h and attack.attack_direction == Vector2.RIGHT,
 		"steering during a swing preserves the attack facing")
-	check(player.position.y > start_position.y and player.velocity.y > 0.0 and player.velocity.y < 560.0,
-		"a missed swing slows a fast descent without suspending it")
+	check(player.position.y > start_position.y and player.velocity.y > 560.0
+		and player.velocity.y <= player.max_fall_speed, "挥砍期间不会压低已有的下坠速度")
 	check(await wait_for(attack.is_recovering), "air attack enters recovery before landing")
 	check(attack._recovery_left <= attack.attack_recovery * attack.air_attack_timing_scale + 0.000001,
 		"air recovery uses the shorter timing")
@@ -239,13 +258,17 @@ func tap_attack() -> void:
 
 
 func tap_key(key: Key) -> void:
-	for down in [true, false]:
-		var event := InputEventKey.new()
-		event.physical_keycode = key
-		event.keycode = key
-		event.pressed = down
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
+	set_key_pressed(key, true)
+	set_key_pressed(key, false)
+
+
+func set_key_pressed(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func frames(count: int) -> void:

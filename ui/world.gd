@@ -130,6 +130,7 @@ func capture_save_progress() -> Dictionary:
 		"position": _player.global_position,
 		"velocity": _player.velocity,
 		"lives": _player.lives_left,
+		"max_lives": _player.life_count,
 		"energy": _player.time_arts.energy,
 		"dash": _player.dash_time_left,
 		"face_right": _player.animated_sprite.flip_h,
@@ -153,6 +154,8 @@ func _restore_saved_progress() -> void:
 	_restore_enemy_progress(data["defeated"])
 	_player.global_position = data["position"]
 	_player.velocity = data["velocity"]
+	if data.has("max_lives"):
+		_player.life_count = maxi(1, int(data["max_lives"]))
 	_player.lives_left = mini(data["lives"], _player.life_count)
 	_player.time_arts.energy = clampf(data["energy"], 0.0, _player.time_arts.CAPACITY)
 	_player._set_dash_time(data["dash"])

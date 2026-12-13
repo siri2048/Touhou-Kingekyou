@@ -31,6 +31,10 @@ func refresh_shadows(delta: float = 0.0) -> void:
 		for child in parent_node.get_children():
 			if not _shadows.has(child):
 				_try_register(child)
+			if child.name == "Enemies":
+				for sub_child in child.get_children():
+					if not _shadows.has(sub_child):
+						_try_register(sub_child)
 
 	var lights := _gather_scene_lights(parent_node)
 	var stale: Array = []

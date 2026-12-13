@@ -4,14 +4,14 @@
 [ext_resource type="PackedScene" uid="uid://4vn1nni7ocbp" path="res://enemies/enemy_melee.tscn" id="3_melee"]
 [ext_resource type="PackedScene" uid="uid://dv3nq5wy0mjqs" path="res://enemies/dummy_enemy.tscn" id="3_r4kgx"]
 [ext_resource type="TileSet" uid="uid://dce2rojvur2e6" path="res://assets/dungeon_tileset.tres" id="5_tileset"]
-[ext_resource type="PackedScene" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
+[ext_resource type="PackedScene" uid="uid://mx0shpr6ahbi" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
 [ext_resource type="PackedScene" uid="uid://7tsg1g2dx2" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
 [ext_resource type="Script" uid="uid://d2i3x1c8u0mg1" path="res://ui/pixel_vfx_filter.gd" id="9_pixel_vfx_filter"]
+[ext_resource type="PackedScene" path="res://common/max_health_pickup.tscn" id="9_rkvmd"]
 [ext_resource type="Script" uid="uid://037dhwlk3ocf" path="res://ui/vertical_follow_camera.gd" id="10_vertical_camera"]
 [ext_resource type="PackedScene" uid="uid://cpi26imydttw3" path="res://level/shared/normal_map_torch.tscn" id="11_torch"]
-[ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="12_dungeon_diff"]
-[ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="13_dungeon_norm"]
+[ext_resource type="Texture2D" uid="uid://bmi0tupn3jri4" path="res://assets/good_dungeon_tiles_canvas.tres" id="11_u61fw"]
 [ext_resource type="Script" uid="uid://b8kv65y5km04v" path="res://common/scene_shadow_manager.gd" id="14_shadow_manager"]
 [ext_resource type="PackedScene" uid="uid://c5wcfcdbyppq5" path="res://enemies/ruin_fighter.tscn" id="15_ruin_fighter"]
 
@@ -34,11 +34,6 @@ distance = -320.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ceiling"]
 size = Vector2(640, 32)
-
-[sub_resource type="CanvasTexture" id="CanvasTexture_main_props"]
-diffuse_texture = ExtResource("12_dungeon_diff")
-normal_texture = ExtResource("13_dungeon_norm")
-texture_filter = 1
 
 [node name="World2" type="Node2D" unique_id=329961337]
 script = ExtResource("7_world")
@@ -86,6 +81,9 @@ copy_mode = 2
 visible = false
 script = ExtResource("9_pixel_vfx_filter")
 
+[node name="MaxHealthPickup" parent="." unique_id=161074204 instance=ExtResource("9_rkvmd")]
+position = Vector2(234, 724)
+
 [node name="StaticBody2D2" type="StaticBody2D" parent="." unique_id=490526495]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D2" unique_id=1509579157]
@@ -116,7 +114,7 @@ texture_filter = 1
 [node name="BannerRed" type="Sprite2D" parent="Props" unique_id=1798059453]
 texture_filter = 1
 position = Vector2(-96, -110)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-16, 0)
 region_enabled = true
@@ -125,7 +123,7 @@ region_rect = Rect2(128, 480, 32, 62)
 [node name="BannerGold" type="Sprite2D" parent="Props" unique_id=1587690571]
 texture_filter = 1
 position = Vector2(96, -110)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-16, 0)
 region_enabled = true
@@ -134,7 +132,7 @@ region_rect = Rect2(192, 481, 32, 62)
 [node name="LargeCrateUpper" type="Sprite2D" parent="Props" unique_id=38027902]
 texture_filter = 1
 position = Vector2(-110, 10)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-30, -42)
 region_enabled = true
@@ -143,7 +141,7 @@ region_rect = Rect2(322, 416, 60, 42)
 [node name="SmallCrateUpper" type="Sprite2D" parent="Props" unique_id=1928927386]
 texture_filter = 1
 position = Vector2(-62, 10)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-16, -25)
 region_enabled = true
@@ -152,7 +150,7 @@ region_rect = Rect2(384, 432, 32, 25)
 [node name="TallVaseUpper" type="Sprite2D" parent="Props" unique_id=1829239495]
 texture_filter = 1
 position = Vector2(96, 10)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-10.5, -34)
 region_enabled = true
@@ -161,7 +159,7 @@ region_rect = Rect2(422, 423, 21, 34)
 [node name="RoundPotUpper" type="Sprite2D" parent="Props" unique_id=466399769]
 texture_filter = 1
 position = Vector2(122, 10)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-15.5, -29)
 region_enabled = true
@@ -170,7 +168,7 @@ region_rect = Rect2(481, 428, 31, 29)
 [node name="WoodenDoorUpper" type="Sprite2D" parent="Props" unique_id=1033229867]
 texture_filter = 1
 position = Vector2(228, 10)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-31, -87)
 region_enabled = true
@@ -179,7 +177,7 @@ region_rect = Rect2(257, 372, 62, 87)
 [node name="TwinPotsMid1" type="Sprite2D" parent="Props" unique_id=1662702489]
 texture_filter = 1
 position = Vector2(48, 202)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-13, -32)
 region_enabled = true
@@ -188,7 +186,7 @@ region_rect = Rect2(450, 425, 26, 32)
 [node name="SmallCrateMid1" type="Sprite2D" parent="Props" unique_id=1998897055]
 texture_filter = 1
 position = Vector2(112, 202)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-16, -25)
 region_enabled = true
@@ -197,7 +195,7 @@ region_rect = Rect2(384, 432, 32, 25)
 [node name="StonePillarMid" type="Sprite2D" parent="Props" unique_id=663675300]
 texture_filter = 1
 position = Vector2(-112, 266)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-16, -181)
 region_enabled = true
@@ -206,7 +204,7 @@ region_rect = Rect2(224, 171, 32, 181)
 [node name="LargeCrateMid2" type="Sprite2D" parent="Props" unique_id=775227709]
 texture_filter = 1
 position = Vector2(-200, 522)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-30, -42)
 region_enabled = true
@@ -215,7 +213,7 @@ region_rect = Rect2(322, 416, 60, 42)
 [node name="TallVaseMid2" type="Sprite2D" parent="Props" unique_id=1434921506]
 texture_filter = 1
 position = Vector2(64, 522)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-10.5, -34)
 region_enabled = true
@@ -224,7 +222,7 @@ region_rect = Rect2(422, 423, 21, 34)
 [node name="RoundPotMid2" type="Sprite2D" parent="Props" unique_id=1756550851]
 texture_filter = 1
 position = Vector2(92, 522)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-15.5, -29)
 region_enabled = true
@@ -233,7 +231,7 @@ region_rect = Rect2(481, 428, 31, 29)
 [node name="TwinPotsMid3" type="Sprite2D" parent="Props" unique_id=2069606015]
 texture_filter = 1
 position = Vector2(-64, 1386)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-13, -32)
 region_enabled = true
@@ -242,7 +240,7 @@ region_rect = Rect2(450, 425, 26, 32)
 [node name="SmallCrateMid4" type="Sprite2D" parent="Props" unique_id=1139033276]
 texture_filter = 1
 position = Vector2(160, 1802)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-16, -25)
 region_enabled = true
@@ -251,7 +249,7 @@ region_rect = Rect2(384, 432, 32, 25)
 [node name="WoodenDoorBottom" type="Sprite2D" parent="Props" unique_id=2025630696]
 texture_filter = 1
 position = Vector2(0, 3210)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-31, -87)
 region_enabled = true
@@ -260,7 +258,7 @@ region_rect = Rect2(257, 372, 62, 87)
 [node name="LargeCrateBottom" type="Sprite2D" parent="Props" unique_id=808616900]
 texture_filter = 1
 position = Vector2(-180, 3210)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-30, -42)
 region_enabled = true
@@ -269,7 +267,7 @@ region_rect = Rect2(322, 416, 60, 42)
 [node name="SmallCrateBottom" type="Sprite2D" parent="Props" unique_id=978783707]
 texture_filter = 1
 position = Vector2(-132, 3210)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-16, -25)
 region_enabled = true
@@ -278,7 +276,7 @@ region_rect = Rect2(384, 432, 32, 25)
 [node name="TallVaseBottom" type="Sprite2D" parent="Props" unique_id=727944197]
 texture_filter = 1
 position = Vector2(140, 3210)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-10.5, -34)
 region_enabled = true
@@ -287,7 +285,7 @@ region_rect = Rect2(422, 423, 21, 34)
 [node name="RoundPotBottom" type="Sprite2D" parent="Props" unique_id=1549988926]
 texture_filter = 1
 position = Vector2(168, 3210)
-texture = SubResource("CanvasTexture_main_props")
+texture = ExtResource("11_u61fw")
 centered = false
 offset = Vector2(-15.5, -29)
 region_enabled = true

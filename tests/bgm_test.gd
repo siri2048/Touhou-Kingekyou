@@ -73,6 +73,10 @@ func _run() -> void:
 			_check(paused and not music._current.stream_paused and not music._previous.playing,
 				"clear fanfare fades in while gameplay is paused")
 		_press(KEY_ESCAPE)
+		_check(paused and not music._current.stream_paused, "settings keep music playing")
+		for step in range(3):
+			_press(KEY_S)
+		_press(KEY_J)
 		await scene_changed
 		_expect("map")
 

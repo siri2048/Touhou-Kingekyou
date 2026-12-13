@@ -1,0 +1,146 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/settings_page.gd" id="1_script"]
+[ext_resource type="Theme" uid="uid://cwg8er8otmw74" path="res://ui/menu_theme.tres" id="3_theme"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_selected.tres" id="6_selected"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_large.tres" id="7_large"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/slider_track.tres" id="8_track"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/slider_fill.tres" id="9_fill"]
+[ext_resource type="StyleBox" path="res://ui/dark_ages/slider_fill_focus.tres" id="10_fill_focus"]
+
+[node name="SettingsPage" type="PanelContainer"]
+visible = false
+custom_minimum_size = Vector2(340, 202)
+theme = ExtResource("3_theme")
+theme_override_styles/panel = ExtResource("7_large")
+script = ExtResource("1_script")
+
+[node name="Content" type="VBoxContainer" parent="." unique_id=1016936420]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SkinLabel" type="Label" parent="Content" unique_id=417384664]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "咲夜皮肤"
+horizontal_alignment = 1
+
+[node name="SkinChoices" type="HBoxContainer" parent="Content" unique_id=1186740705]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ModernSkinButton" type="Button" parent="Content/SkinChoices" unique_id=166256013]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath(".")
+focus_neighbor_right = NodePath("%ClassicSkinButton")
+focus_neighbor_bottom = NodePath("%MusicVolume")
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+theme_override_styles/pressed = ExtResource("6_selected")
+theme_override_styles/hover_pressed = ExtResource("6_selected")
+toggle_mode = true
+text = "新版"
+
+[node name="ClassicSkinButton" type="Button" parent="Content/SkinChoices" unique_id=319581099]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("%ModernSkinButton")
+focus_neighbor_top = NodePath(".")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath("%MusicVolume")
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+theme_override_styles/pressed = ExtResource("6_selected")
+theme_override_styles/hover_pressed = ExtResource("6_selected")
+toggle_mode = true
+text = "经典版"
+
+[node name="Music" type="HBoxContainer" parent="Content" unique_id=450968847]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MusicLabel" type="Label" parent="Content/Music" unique_id=666376354]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "背景音乐"
+
+[node name="MusicVolume" type="HSlider" parent="Content/Music" unique_id=65827030]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_neighbor_bottom = NodePath("%SettingsBackButton")
+theme_override_styles/slider = ExtResource("8_track")
+theme_override_styles/grabber_area = ExtResource("9_fill")
+theme_override_styles/grabber_area_highlight = ExtResource("10_fill_focus")
+step = 5.0
+
+[node name="Focus" type="Panel" parent="Content/Music/MusicVolume" unique_id=939183846]
+visible = false
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -6.0
+offset_top = -8.0
+offset_right = 6.0
+offset_bottom = 8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = ExtResource("6_selected")
+
+[node name="MusicValue" type="Label" parent="Content/Music" unique_id=1542999902]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "70%"
+horizontal_alignment = 2
+
+[node name="SettingsStatus" type="Label" parent="Content" unique_id=592213335]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "无法保存设置"
+horizontal_alignment = 1
+
+[node name="SettingsBackButton" type="Button" parent="Content" unique_id=956347791]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath("%MusicVolume")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath(".")
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "返回"
+
+[node name="LevelSelectButton" type="Button" parent="Content"]
+visible = false
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath("%SettingsBackButton")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath(".")
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "回到选关"
+
+[connection signal="pressed" from="Content/SkinChoices/ModernSkinButton" to="." method="_select_skin" binds= [false]]
+[connection signal="pressed" from="Content/SkinChoices/ClassicSkinButton" to="." method="_select_skin" binds= [true]]
+[connection signal="focus_entered" from="Content/Music/MusicVolume" to="Content/Music/MusicVolume/Focus" method="show"]
+[connection signal="focus_exited" from="Content/Music/MusicVolume" to="Content/Music/MusicVolume/Focus" method="hide"]
+[connection signal="pressed" from="Content/SettingsBackButton" to="." method="_close_page"]

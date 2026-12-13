@@ -1,18 +1,7 @@
 [gd_scene format=3 uid="uid://bb8kn81eo12ua"]
 
 [ext_resource type="Texture2D" uid="uid://mdvejc45wiyx" path="res://assets/characters/sakuya/sakuya_gemini_run.png" id="1_atlas"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stage"]
-bg_color = Color(0.16, 0.18, 0.25, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.3, 0.34, 0.44, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_large.tres" id="2_stage_frame"]
 
 [sub_resource type="Animation" id="Animation_run"]
 resource_name = "run"
@@ -90,9 +79,10 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="Native" type="Panel" parent="Center/Content/Panels" unique_id=376484185]
+texture_filter = 1
 custom_minimum_size = Vector2(200, 254)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_stage")
+theme_override_styles/panel = ExtResource("2_stage_frame")
 
 [node name="Label" type="Label" parent="Center/Content/Panels/Native" unique_id=607736894]
 layout_mode = 0
@@ -119,9 +109,10 @@ hframes = 5
 vframes = 4
 
 [node name="Zoomed" type="Panel" parent="Center/Content/Panels" unique_id=210235271]
+texture_filter = 1
 custom_minimum_size = Vector2(260, 254)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_stage")
+theme_override_styles/panel = ExtResource("2_stage_frame")
 
 [node name="Label" type="Label" parent="Center/Content/Panels/Zoomed" unique_id=1827648090]
 layout_mode = 0
