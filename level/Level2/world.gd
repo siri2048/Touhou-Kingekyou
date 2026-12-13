@@ -1,6 +1,9 @@
 extends "res://ui/world.gd"
 
 const SpawnMarker := preload("enemy_spawn_marker.gd")
+
+@onready var _boss_spawn := get_node_or_null(^"Enemies/KisumeBossSpawn") as SpawnMarker
+
 var _spawn_markers: Array[SpawnMarker] = []
 
 
@@ -15,6 +18,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _player.is_dead:
 		return
+	var size := _spawn_screen_size()
+	for marker in _spawn_markers:
+		marker.update_spawn(_player, size)
+
+
+func spawn_boss_near_player() -> void:
+	if _boss_spawn != null:
+		_boss_spawn.update_spawn(_player, _spawn_screen_size())
+
+
+func _spawn_screen_size() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
 	var frame := get_tree().get_first_node_in_group(&"playfield_frame") as Control
 	if frame != null and frame.size.x > 0.0:
@@ -22,9 +36,7 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_2d()
 	if camera != null:
 		size /= camera.zoom
-	size = size.max(Vector2.ONE)
-	for marker in _spawn_markers:
-		marker.update_spawn(_player, size)
+	return size.max(Vector2.ONE)
 
 
 func _saved_enemy_progress() -> PackedStringArray:
