@@ -86,6 +86,16 @@ func _run() -> void:
 		and bar.is_heart_filled(2) and not bar.is_heart_filled(3),
 		"shrinking max lives 15 -> 4 restores equal spacing and trims extra nodes")
 
+	# 5. 验证槽位坐标预测（常规与叠放模式）与实际排版一致。
+	var pred_5 := bar.predict_heart_slot_local_position(4, 5)
+	bar.set_lives(5, 5)
+	check(pred_5.is_equal_approx((bar.get_child(4) as Control).position),
+		"predict_heart_slot_local_position matches non-overlapping layout (index=4, cap=5)")
+	var pred_12 := bar.predict_heart_slot_local_position(11, 12)
+	bar.set_lives(12, 12)
+	check(pred_12.is_equal_approx((bar.get_child(11) as Control).position),
+		"predict_heart_slot_local_position matches overlapping layout (index=11, cap=12)")
+
 	print("HEART BAR: %d checks, %d failures" % [checks, failures])
 	bar.queue_free()
 	await process_frame

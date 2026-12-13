@@ -87,6 +87,55 @@ func is_heart_filled(index: int) -> bool:
 	return heart != null and heart.visible and heart.texture == _full_texture
 
 
+func get_full_heart_texture() -> Texture2D:
+	_ensure_textures()
+	return _full_texture
+
+
+func get_empty_heart_texture() -> Texture2D:
+	_ensure_textures()
+	return _empty_texture
+
+
+## 预测指定容量下某个索引红心槽位的局部坐标（与 `_layout_hearts` 保持一致）。
+func predict_heart_slot_local_position(index: int, capacity: int) -> Vector2:
+	var count := maxi(capacity, 0)
+	if count == 0:
+		return Vector2.ZERO
+	var clamped_index := clampi(index, 0, count - 1)
+	var available_width := size.x
+	var step_x := 0.0
+	var clamp_right := false
+	if count > 1:
+		var natural_width := float(count) * heart_size.x + float(count - 1) * heart_spacing
+		if available_width <= 0.0 or natural_width <= available_width:
+			step_x = heart_size.x + heart_spacing
+		else:
+			clamp_right = true
+			step_x = maxf(0.0, (available_width - heart_size.x) / float(count - 1))
+	var max_x := maxf(0.0, available_width - heart_size.x)
+	var x := roundf(step_x * float(clamped_index))
+	if clamp_right and clamped_index == count - 1:
+		x = roundf(max_x)
+	return Vector2(x, 0.0)
+
+
+func predict_heart_slot_global_position(index: int, capacity: int) -> Vector2:
+	return get_global_transform_with_canvas().origin + predict_heart_slot_local_position(index, capacity)
+
+
+func pulse_heart(index: int) -> void:
+	if index < 0 or index >= get_child_count():
+		return
+	var heart := get_child(index) as TextureRect
+	if heart == null:
+		return
+	heart.pivot_offset = heart_size * 0.5
+	heart.scale = Vector2(1.30, 1.30)
+	var tween := create_tween()
+	tween.tween_property(heart, ^"scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
 func _layout_hearts() -> void:
 	custom_minimum_size.y = heart_size.y
 	var count := get_child_count()
@@ -118,6 +167,7 @@ func _layout_hearts() -> void:
 		if heart == null:
 			continue
 		heart.size = heart_size
+		heart.pivot_offset = heart_size * 0.5
 		var x := roundf(step_x * float(i))
 		if clamp_right and i == count - 1:
 			x = roundf(max_x)
