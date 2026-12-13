@@ -23,8 +23,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _hit_portrait: TextureRect = _left_contents.get_node("Portrait/Hit")
 @onready var _keys: VBoxContainer = _left_contents.get_node("Keys")
 @onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
-@onready var _berry_icon: TextureRect = _stats.get_node("Strawberries/Icon")
-@onready var _berry_count: Label = _stats.get_node("Strawberries/Count")
+@onready var _berries: Control = _stats.get_node("Strawberries")
 @onready var _riposte_status: Control = _keys.get_node("Controls/Combat/RiposteStatus")
 @onready var _knife_label: Label = _stats.get_node("Skills/Knife/Text")
 @onready var _step_label: Label = _stats.get_node("Skills/Step/Text")
@@ -54,7 +53,13 @@ var _hidden_heal_lives: int = 0
 var _max_heart_flights: Array[Dictionary] = []
 
 
+func _align_stats() -> void:
+	_stats.offset_top = _stats.position.x
+
+
 func _ready() -> void:
+	_stats.get_parent().resized.connect(_align_stats, CONNECT_DEFERRED)
+	_align_stats()
 	var grayscale := Shader.new()
 	grayscale.code = """
 shader_type canvas_item;
@@ -80,7 +85,7 @@ func _process(delta: float) -> void:
 	_advance_max_heart_flights(delta)
 	if not is_instance_valid(_player):
 		return
-	_berry_count.text = "× %d" % (_player.strawberries.size() - _flying_berries)
+	_berries.set_count(_player.strawberries.size() - _flying_berries)
 	if _invincible_label != null:
 		_invincible_label.visible = _player.invincible_mode
 	_update_invincibility_monitor()
@@ -224,9 +229,9 @@ func _dock_life_status() -> void:
 
 func _on_strawberry_collected(world_pos: Vector2) -> void:
 	_flying_berries += 1
-	var icon := _berry_icon.duplicate() as TextureRect
+	var count: int = _player.strawberries.size()
+	var icon: TextureRect = _berries.create_icon()
 	_life_flight.add_child(icon)
-	icon.pivot_offset = icon.size * 0.5
 	icon.global_position = get_viewport().get_canvas_transform() * world_pos - icon.pivot_offset
 	icon.scale = Vector2.ONE * 0.5
 	var pop := icon.global_position + Vector2.UP * 30.0
@@ -234,7 +239,8 @@ func _on_strawberry_collected(world_pos: Vector2) -> void:
 	tween.tween_property(icon, "global_position", pop, MAX_HEART_POP_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(icon, "scale", Vector2.ONE * 1.24, MAX_HEART_POP_SECONDS)
 	tween.tween_method(func(t: float) -> void:
-		icon.global_position = _max_heart_flight_position(pop, _berry_icon.global_position, t)
+		var dest: Vector2 = _berries.global_position + _berries.slot_position(count - 1, count)
+		icon.global_position = _max_heart_flight_position(pop, dest, t)
 	, 0.0, 1.0, MAX_HEART_FLY_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(icon, "scale", Vector2.ONE, MAX_HEART_FLY_SECONDS)
 	await tween.finished

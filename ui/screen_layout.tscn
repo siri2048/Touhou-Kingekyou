@@ -9,7 +9,7 @@
 [ext_resource type="Script" uid="uid://dpqnpoxt5xgeu" path="res://ui/framed_progress_bar.gd" id="7_framed_bar"]
 [ext_resource type="Script" uid="uid://b7hb3eq22ccn4" path="res://ui/keycap_icon.gd" id="8_keycap"]
 [ext_resource type="Script" uid="uid://bhgk6708qtn31" path="res://ui/skill_icon.gd" id="9_skill"]
-
+[ext_resource type="Script" path="res://ui/icon_row.gd" id="icon_row"]
 [ext_resource type="Texture2D" path="res://assets/strawberry.png" id="strawberry"]
 
 [sub_resource type="AtlasTexture" id="StrawberryFirstFrame"]
@@ -312,29 +312,17 @@ layout_mode = 0
 anchor_left = 0.09
 anchor_right = 0.91
 anchor_bottom = 1.0
-offset_top = 10.0
+offset_top = 26.0
 offset_bottom = -22.0
 mouse_filter = 2
 theme_override_constants/separation = 18
 
-[node name="Strawberries" type="HBoxContainer" parent="Columns/RightHUD/Stats"]
+[node name="Strawberries" type="Control" parent="Columns/RightHUD/Stats"]
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="Icon" type="TextureRect" parent="Columns/RightHUD/Stats/Strawberries"]
-texture_filter = 1
-custom_minimum_size = Vector2(20, 26)
-layout_mode = 2
-size_flags_vertical = 0
-mouse_filter = 2
-texture = SubResource("StrawberryFirstFrame")
-
-[node name="Count" type="Label" parent="Columns/RightHUD/Stats/Strawberries"]
-layout_mode = 2
-size_flags_vertical = 0
-theme_override_font_sizes/font_size = 17
-text = "× 0"
+script = ExtResource("icon_row")
+icon_texture = SubResource("StrawberryFirstFrame")
 
 [node name="InvincibleStatus" type="Label" parent="Columns/RightHUD/Stats" unique_id=684420974]
 visible = false
