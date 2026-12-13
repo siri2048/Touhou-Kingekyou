@@ -176,11 +176,8 @@ func _draw_stage(index: int) -> void:
 	var selected := index == _selected_stage
 	var radius := 40.0 if selected else 38.0
 	var rim := Color("#8daed0") if unlocked else Color("#96989f")
-	var text_color := Color("#d2e1f1") if unlocked else Color("#b5b7bd")
-	var font: Font = _bold_font if selected else _body_font
 	if selected:
 		rim = Color("#31e2ff")
-		text_color = Color("#f5fbff")
 		for glow in range(1, 8):
 			var color := Color(0.08, 0.73, 1.0, (8 - glow) * 0.014)
 			draw_circle(center, radius + glow * 2, color, false, 2.0, true)
@@ -189,7 +186,11 @@ func _draw_stage(index: int) -> void:
 	draw_circle(center, radius - 6, Color("#416589") if unlocked else Color("#62646c"), false, 1.0, true)
 	if selected:
 		draw_circle(center, radius - 8, Color("#14345c"), true, -1.0, true)
+	if not unlocked:
+		return
 
+	var font: Font = _bold_font if selected else _body_font
+	var text_color := Color("#f5fbff") if selected else Color("#d2e1f1")
 	draw_texture_rect(_label_shade, Rect2(center + Vector2(46, -37), Vector2(236, 74)), false)
 	var baseline := (_body_font.get_ascent(27) - _body_font.get_descent(27)) * 0.5
 	draw_string(font, center + Vector2(62, baseline), STAGE_NAMES[index],
