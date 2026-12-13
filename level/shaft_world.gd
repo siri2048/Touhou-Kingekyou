@@ -5,7 +5,6 @@ const SpawnMarker := preload("res://level/shared/enemy_spawn_marker.gd")
 const SpawnRegion := preload("res://level/shared/enemy_spawn_region.gd")
 const TeleportTransition := preload("res://level/shared/teleport_transition.gd")
 const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
-const TeleportTransition := preload("res://level/shared/teleport_transition.gd")
 const DOOR_RANGE := Rect2(-52, -80, 104, 88)
 
 @export var door_guards: Array[SpawnMarker]
