@@ -30,7 +30,8 @@ func _run() -> void:
 			var hit := world.get_world_2d().direct_space_state.intersect_ray(ray)
 			_check(not hit.is_empty() and pos.distance_to(hit.position) < 1.0,
 				"Check floor at %s" % point.get_path())
-			_check(point.get_node(^"Flag").frame == 0, "Unused pole must be empty")
+			_check(point.get_node(^"Pole").visible and not point.get_node(^"Flag").visible,
+				"Unused pole must be empty")
 			player.global_position = pos + Vector2(12, -8)
 			await _settle()
 			order += 1
@@ -38,9 +39,10 @@ func _run() -> void:
 			_check(data.get("stage") == stage and data.get("checkpoint") == String(point.name)
 				and data.get("position") == world.to_local(pos) and data.get("velocity") == Vector2.ZERO
 				and data.get("save_order") == order, "Failed autosave at %s" % point.get_path())
-			_check(point.get_node(^"Flag").frame > 0, "Flag did not rise")
+			_check(point.get_node(^"Flag").visible and not point.get_node(^"Pole").visible, "Flag did not rise")
 			if previous != null:
-				_check(previous.get_node(^"Flag").frame == 0, "Previous flag still active")
+				_check(not previous.get_node(^"Flag").visible and previous.get_node(^"Pole").visible,
+					"Previous flag still active")
 			previous = point
 		var last := previous.name
 		Save.load_into(self, 1)
@@ -50,10 +52,10 @@ func _run() -> void:
 		_check(world.get_node(^"Player").time_arts.unlocked_skills == 7, "Lost unlocked skills")
 		var flag := world.get_node("SavePoints/%s/Flag" % last) as Sprite2D
 		var frames := {}
-		for tick in 40:
+		for tick in 70:
 			frames[flag.frame] = true
 			await process_frame
-		_check(frames.size() == 4 and not frames.has(0), "Expected looping frames 2–5")
+		_check(flag.visible and frames.size() == 8, "Expected eight waving flag frames")
 		_check(Save.read_slot(1).get("save_order") == order, "Loading must not trigger a write")
 	Save.begin_new_game()
 	_check(Save.autosave_slot() == 2, "New runs should use a free slot")

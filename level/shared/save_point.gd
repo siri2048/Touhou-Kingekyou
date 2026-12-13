@@ -10,10 +10,12 @@ func _ready() -> void:
 
 func set_active(active: bool) -> void:
 	_elapsed = 0.0
-	$Flag.frame = 1 if active else 0
+	$Pole.visible = not active
+	$Flag.visible = active
+	$Flag.frame = 0
 	set_process(active)
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
-	$Flag.frame = 1 + int(_elapsed * FPS) % 4
+	$Flag.frame = int(_elapsed * FPS) % ($Flag.hframes * $Flag.vframes)
