@@ -412,9 +412,13 @@ func _start_kisume_dialogue() -> void:
 	_dialogue_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_dialogue_layer)
 	var dialogue := KISUME_DIALOGUE.instantiate()
-	dialogue.finished.connect(_dialogue_layer.queue_free)
+	dialogue.finished.connect(_on_kisume_dialogue_finished)
 	_dialogue_layer.tree_exited.connect(_finish_kisume_dialogue)
 	_dialogue_layer.add_child(dialogue)
+
+
+func _on_kisume_dialogue_finished() -> void:
+	_dialogue_layer.queue_free()
 
 
 func _finish_kisume_dialogue() -> void:
