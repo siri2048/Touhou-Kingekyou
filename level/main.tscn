@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://b07fowgt8xotn" path="res://level/main.gd" id="1_campaign"]
 [ext_resource type="PackedScene" path="res://common/max_health_pickup.tscn" id="27_7l2l8"]
+[ext_resource type="PackedScene" path="res://common/strawberry_pickup.tscn" id="35_augcw"]
 [ext_resource type="PackedScene" path="res://level/shared/dungeon_backdrop.tscn" id="backdrop_art"]
 [ext_resource type="PackedScene" path="res://level/shared/backdrop_motes.tscn" id="backdrop_motes"]
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="s1_1_fblgx"]
@@ -4366,3 +4367,54 @@ position = Vector2(15823, -457)
 
 [node name="RuinFighter2" parent="." unique_id=1783954761 instance=ExtResource("s1_11_7vsvk")]
 position = Vector2(15756, -454)
+
+[node name="StrawberryPickup" parent="." unique_id=557351967 instance=ExtResource("35_augcw")]
+position = Vector2(265, 2549)
+
+[node name="StrawberryPickup2" parent="." unique_id=192907066 instance=ExtResource("35_augcw")]
+position = Vector2(3925, 1108)
+
+[node name="StrawberryPickup3" parent="." unique_id=645842109 instance=ExtResource("35_augcw")]
+position = Vector2(4489, 6474)
+
+[node name="StrawberryPickup4" parent="." unique_id=1599974222 instance=ExtResource("35_augcw")]
+position = Vector2(2251, 5852)
+
+[node name="StrawberryPickup5" parent="." unique_id=644867730 instance=ExtResource("35_augcw")]
+position = Vector2(2847, 7178)
+
+[node name="StrawberryPickup6" parent="." unique_id=152030672 instance=ExtResource("35_augcw")]
+position = Vector2(9873, 8869)
+
+[node name="StrawberryPickup7" parent="." unique_id=1231276398 instance=ExtResource("35_augcw")]
+position = Vector2(10838, 7917)
+
+[node name="StrawberryPickup8" parent="." unique_id=250266096 instance=ExtResource("35_augcw")]
+position = Vector2(10883, -431)
+
+[node name="StrawberryPickup9" parent="." unique_id=1210033712 instance=ExtResource("35_augcw")]
+position = Vector2(12182, -398)
+
+[node name="StrawberryPickup10" parent="." unique_id=1766795709 instance=ExtResource("35_augcw")]
+position = Vector2(11665, -761)
+
+[node name="StrawberryPickup11" parent="." unique_id=314868641 instance=ExtResource("35_augcw")]
+position = Vector2(16238, 713)
+
+[node name="StrawberryPickup12" parent="." unique_id=748820808 instance=ExtResource("35_augcw")]
+position = Vector2(16851, 1104)
+
+[node name="StrawberryPickup13" parent="." unique_id=1793393359 instance=ExtResource("35_augcw")]
+position = Vector2(18219, 656)
+
+[node name="StrawberryPickup14" parent="." unique_id=1147703799 instance=ExtResource("35_augcw")]
+position = Vector2(19684, 1335)
+
+[node name="StrawberryPickup15" parent="." unique_id=1696197235 instance=ExtResource("35_augcw")]
+position = Vector2(9695, 12614)
+
+[node name="StrawberryPickup16" parent="." unique_id=441164327 instance=ExtResource("35_augcw")]
+position = Vector2(11407, 12635)
+
+[node name="StrawberryPickup17" parent="." unique_id=1155033755 instance=ExtResource("35_augcw")]
+position = Vector2(10563, 13692)
