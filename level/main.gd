@@ -61,7 +61,7 @@ func show_checkpoint_map(on_closed: Callable) -> void:
 	var next_stage: int = active_stage.next_stage_after_exit()
 	var map := CHECKPOINT_MAP.instantiate()
 	if next_stage != -1:
-		map.continue_route = _advance_from_map.bind(next_stage)
+		map.continue_route = advance_to_stage.bind(next_stage)
 	map.go_back = _close_checkpoint_map.bind(was_paused, on_closed)
 	get_tree().paused = true
 	_mount_map(map, &"CheckpointMap")
@@ -85,7 +85,7 @@ func _close_checkpoint_map(was_paused: bool, on_closed: Callable) -> void:
 	on_closed.call()
 
 
-func _advance_from_map(index: int) -> Error:
+func advance_to_stage(index: int) -> Error:
 	if index < 0 or index >= STAGE_NODES.size():
 		return ERR_INVALID_PARAMETER
 	var stage := _instantiate_stage(index)

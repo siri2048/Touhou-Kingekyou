@@ -23,7 +23,9 @@ func _run() -> void:
 		and not wind_bounds.intersects(hell_bounds), "the three authored tile maps do not overlap")
 	layout.free()
 
-	change_scene_to_file("res://begin story/begin_story_game.tscn")
+	change_scene_to_file("res://ui/start.tscn")
+	await scene_changed
+	_press(KEY_J)
 	await scene_changed
 	while current_scene._transitioning:
 		await process_frame
@@ -74,7 +76,8 @@ func _run() -> void:
 	await _until(func() -> bool: return campaign.active_stage != null and campaign.active_stage.campaign_stage == 1)
 	var wind: Node2D = campaign.active_stage
 	_check(current_scene == campaign and wind != null and wind.name == &"Level2"
-		and not campaign.has_node(^"ExitMap") and not campaign.has_node(^"Level1"),
+		and not campaign.has_node(^"ExitMap") and not campaign.has_node(^"CheckpointMap")
+		and not campaign.has_node(^"Level1"),
 		"the exit enters stage two directly inside the same main scene")
 	if wind == null or wind.name != &"Level2":
 		quit(1)
