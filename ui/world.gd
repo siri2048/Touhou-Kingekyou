@@ -49,6 +49,7 @@ static var _last_wisp_lifetime := 8.0
 @onready var _bgm: BackgroundMusic = get_node("/root/Bgm")
 @onready var _save_points := get_node_or_null(^"SavePoints") as Node2D
 
+var starting_skills := 0
 var _opponent_defeated := false
 var enemies_remaining: int = 0
 var _dialogue_pending := false
@@ -67,9 +68,12 @@ var _refresh_kisume := false
 
 
 func _ready() -> void:
-	for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
-		if is_ancestor_of(pickup):
-			_player.time_arts.unlocked_skills &= ~(1 << pickup.skill)
+	if campaign_stage >= 0:
+		_player.time_arts.unlocked_skills = starting_skills
+	else:
+		for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
+			if is_ancestor_of(pickup):
+				_player.time_arts.unlocked_skills &= ~(1 << pickup.skill)
 	_player.life_count = player_lives
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)

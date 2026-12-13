@@ -87,6 +87,8 @@ func _run() -> void:
 	_write_legacy_slot(1, 0)
 	check(CampaignSave.read_slot(1).get("lives") == 3 and CampaignSave.latest_slot() == 1,
 		"slot 1 reads the existing single-slot file without migration")
+	check(CampaignSave.read_slot(1).get("unlocked_skills") == 0b001,
+		"a legacy shaft save keeps the knife pickup and removes default-only skills")
 
 	for slot in [2, 3]:
 		CampaignSave.begin_new_game()
@@ -104,6 +106,9 @@ func _run() -> void:
 	check(CampaignSave.read_slot(2)["seen_monsters"] == PackedStringArray(["slot_2.monster"])
 		and CampaignSave.read_slot(3)["seen_monsters"] == PackedStringArray(["slot_3.monster"]),
 		"starting separate campaigns keeps the monster encounter history independent")
+	check(CampaignSave.read_slot(2).get("unlocked_skills") == 0b011
+		and CampaignSave.read_slot(3).get("unlocked_skills") == 0,
+		"legacy skills carry only when a saved stage records their pickups")
 
 	change_scene_to_file(TITLE)
 	await scene_changed
@@ -195,8 +200,18 @@ func _write_legacy_slot(slot: int, stage: int) -> void:
 	var progress: Dictionary = legacy.get_value("save", "progress")
 	progress["scene"] = "res://level/Level%d/main.tscn" % (stage + 1)
 	progress.erase("stage")
+	progress["unlocked_skills"] = 0b011 if stage == 1 else 0b111
+	if stage == 1:
+		var shaft_record := progress.duplicate()
+		shaft_record["scene"] = CampaignSave.MAIN_SCENE
+		shaft_record["stage"] = 0
+		shaft_record["unlocked_skills"] = 0b111
+		shaft_record["checkpoint"] = "Point1"
+		shaft_record.erase("checkpoints")
+		progress["checkpoints"] = {0: shaft_record}
 	if slot == 1:
 		progress.erase("save_order")
+	legacy.set_value("save", "version", 1)
 	legacy.set_value("save", "progress", progress)
 	legacy.save(path)
 

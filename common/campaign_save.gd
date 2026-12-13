@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 1
+const VERSION := 2
 const SLOT_COUNT := 3
 const MAIN_SCENE := "res://level/main.tscn"
 # Version 1 saves previously used these paths as their stage identifiers.
@@ -10,12 +10,15 @@ const LEGACY_LEVEL_SCENES := [
 	"res://level/level3/main.tscn",
 ]
 const LEVEL_NAMES := ["间歇泉竖井", "地底风穴", "灼热地狱"]
+# Version 1 only required pickups authored in the stage being saved.
+const LEGACY_PICKUP_SKILLS := [0b001, 0b110, 0b000]
 # 上到下。第二、三个地图节点都回到风穴，一个在入口，一个在出口附近。
 const MAP_CHECKPOINTS := [[0, "Point1"], [1, "Point1"], [1, "Point7"]]
 
 static var save_path := "user://campaign.cfg"
 static var active_slot := 0
 static var _entry_stage := 0
+static var _entry_skills := 0
 static var _pending: Dictionary = {}
 static var _seen_monsters := PackedStringArray()
 static var _checkpoints: Dictionary = {}
@@ -27,14 +30,16 @@ static func begin_new_game() -> void:
 	_checkpoints.clear()
 	active_slot = 0
 	_entry_stage = 0
+	_entry_skills = 0
 
 
-static func open_stage(tree: SceneTree, index: int) -> Error:
+static func open_stage(tree: SceneTree, index: int, starting_skills := 0) -> Error:
 	if index < 0 or index >= LEVEL_NAMES.size():
 		return ERR_INVALID_PARAMETER
 	var result := tree.change_scene_to_file(MAIN_SCENE)
 	if result == OK:
 		_entry_stage = index
+		_entry_skills = starting_skills
 		_pending = {}
 		tree.paused = false
 	return result
@@ -44,6 +49,12 @@ static func take_entry_stage() -> int:
 	var index := _entry_stage
 	_entry_stage = 0
 	return index
+
+
+static func take_entry_skills() -> int:
+	var skills := _entry_skills
+	_entry_skills = 0
+	return skills
 
 
 static func slot_path(slot: int) -> String:
@@ -58,13 +69,18 @@ static func read_slot(slot: int) -> Dictionary:
 	if path.is_empty() or not FileAccess.file_exists(path):
 		return {}
 	var file := ConfigFile.new()
-	if file.load(path) != OK or file.get_value("save", "version", 0) != VERSION:
+	if file.load(path) != OK:
+		return {}
+	var version: Variant = file.get_value("save", "version", 0)
+	if version not in [1, VERSION]:
 		return {}
 	var data: Variant = file.get_value("save", "progress", {})
 	if not data is Dictionary or not _valid_progress(data):
 		return {}
 	data["stage"] = _progress_stage(data)
 	data["scene"] = MAIN_SCENE
+	if version == 1:
+		_migrate_legacy_skills(data)
 	var seen: Variant = file.get_value("save", "seen_monsters", PackedStringArray())
 	data["seen_monsters"] = seen if seen is PackedStringArray else PackedStringArray()
 	return data
@@ -134,7 +150,7 @@ static func load_into(tree: SceneTree, slot: int) -> Error:
 	var data := read_slot(slot)
 	if data.is_empty():
 		return ERR_FILE_CORRUPT if FileAccess.file_exists(path) else ERR_FILE_NOT_FOUND
-	var result := open_stage(tree, data["stage"])
+	var result := open_stage(tree, data["stage"], data.get("unlocked_skills", 0))
 	if result == OK:
 		_pending = data
 		_seen_monsters = data["seen_monsters"].duplicate()
@@ -151,7 +167,7 @@ static func revive_at_checkpoint(tree: SceneTree, index: int) -> Error:
 	if not has_checkpoint(index):
 		return ERR_DOES_NOT_EXIST
 	var data: Dictionary = _checkpoints[index]
-	var result := open_stage(tree, data["stage"])
+	var result := open_stage(tree, data["stage"], data.get("unlocked_skills", 0))
 	if result == OK:
 		_pending = data.duplicate(true)
 	return result
@@ -181,6 +197,23 @@ static func _read_checkpoints(data: Dictionary) -> Dictionary:
 	if index != -1 and not checkpoints.has(index):
 		checkpoints[index] = _checkpoint_snapshot(data)
 	return checkpoints
+
+
+static func _migrate_legacy_skills(data: Dictionary) -> void:
+	var checkpoints := _read_checkpoints(data)
+	var records := checkpoints.values()
+	records.append(data)
+	var earned_by_stage := PackedInt32Array([0, 0, 0])
+	for record: Dictionary in records:
+		var stage := _progress_stage(record)
+		var old_skills: Variant = record.get("unlocked_skills", 0)
+		var earned: int = (old_skills & LEGACY_PICKUP_SKILLS[stage]) if old_skills is int else 0
+		record["unlocked_skills"] = earned
+		earned_by_stage[stage] |= earned
+	for record: Dictionary in records:
+		for earlier_stage in _progress_stage(record):
+			record["unlocked_skills"] |= earned_by_stage[earlier_stage]
+	data["checkpoints"] = checkpoints
 
 
 static func take_pending(stage: int) -> Dictionary:

@@ -39,6 +39,14 @@ func _run() -> void:
 	_check(campaign.get_child_count() == 1 and shaft.name == &"Level1"
 		and get_nodes_in_group(&"player") == [player], "only the first stage enters the gameplay tree")
 	_check(get_nodes_in_group(&"enemies").is_empty(), "the distant shaft enemies are not instantiated at entry")
+	for key in [KEY_E, KEY_Q, KEY_F]:
+		await _tap_skill_key(key)
+	var arts: Node = player.time_arts
+	_check(arts.unlocked_skills == 0 and arts.knife_cast_left == 0.0 and arts.step_cast_left == 0.0
+		and arts.field_cast_left == 0.0 and arts.energy == arts.starting_energy,
+		"all three skill inputs are blocked in a new campaign")
+	await _collect_skill(player, ^"KnifePickup")
+	_check(arts.unlocked_skills == 0b001, "the first pickup unlocks only Suspended Knives")
 	var portal := shaft.get_node(^"ExitDoor") as Node2D
 	player.global_position = portal.global_position
 	await process_frame
@@ -82,6 +90,7 @@ func _run() -> void:
 	player = wind.get_node(^"Player")
 	player.set_physics_process(false)
 	player.hurtbox.is_invincible = true
+	_check(player.time_arts.unlocked_skills == 0b001, "stage two carries only the skill already collected")
 	var boss_marker: Marker2D = wind.get_node(^"Enemies/KisumeBossSpawn")
 	_check(get_nodes_in_group(&"player") == [player] and boss_marker.enemy == null,
 		"only the active player exists and the distant Boss stays unloaded")
@@ -136,6 +145,18 @@ func _run() -> void:
 	wind = campaign.active_stage
 	player = wind.get_node(^"Player")
 	player.set_physics_process(false)
+	arts = player.time_arts
+	_check(arts.unlocked_skills == 0b001, "restarting stage two restores its entry skills")
+	await _collect_skill(player, ^"FixedTorches/WallTorch33/StepPickup")
+	await _tap_skill_key(KEY_Q)
+	_check(arts.unlocked_skills == 0b011 and arts.step_cast_left > 0.0,
+		"collecting Time Step enables Q and leaves Private Square locked")
+	arts._clear()
+	await _collect_skill(player, ^"FixedTorches3/NormalMapTorch16/FieldPickup")
+	await _tap_skill_key(KEY_F)
+	_check(arts.unlocked_skills == 0b111 and arts.field_cast_left > 0.0,
+		"collecting Private Square enables F")
+	arts._clear()
 	player.global_position = wind.level_exit.global_position - offset
 	await _until(func() -> bool: return paused)
 	_press(KEY_J)
@@ -151,6 +172,7 @@ func _run() -> void:
 	if hell != null:
 		player = hell.get_node(^"Player")
 		player.set_physics_process(false)
+		_check(player.time_arts.unlocked_skills == 0b111, "stage three carries all collected skills")
 		body = player.get_node(^"PhysicsBox")
 		exit = hell.level_exit
 		player.global_position = exit.global_position - (body.global_position - player.global_position)
@@ -174,6 +196,36 @@ func _until(condition: Callable) -> void:
 		if condition.call():
 			return
 		await physics_frame
+
+
+func _collect_skill(player: CharacterBody2D, path: NodePath) -> void:
+	var pickup := player.get_parent().get_node(path) as Node2D
+	var skill: int = pickup.skill
+	var slash := Hitbox.new()
+	slash.owner_actor = player
+	slash.is_basic_slash = true
+	player.add_child(slash)
+	_check(pickup.hurtbox.receive_hit(AttackData.new(), player, pickup.global_position, Vector2.RIGHT, slash),
+		"a basic slash collects %s" % pickup.name)
+	slash.queue_free()
+	await _until(func() -> bool: return player.time_arts.has_skill(skill))
+	_press(KEY_J)
+	await _until(func() -> bool: return not paused)
+
+
+func _tap_skill_key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await physics_frame
+	await physics_frame
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await physics_frame
 
 
 func _press(code: Key) -> void:
