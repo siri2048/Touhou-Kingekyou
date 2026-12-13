@@ -225,18 +225,16 @@ size = Vector2(56, 36)
 [node name="Campaign" type="Node2D" unique_id=1809068370]
 script = ExtResource("1_campaign")
 
-[node name="Level1" type="Node2D" parent="." unique_id=329961337 node_paths=PackedStringArray("door_guards", "exit_door_guards")]
+[node name="Level1" type="Node2D" parent="." unique_id=329961337]
 script = ExtResource("s1_7_world")
-door_guards = [NodePath("Enemies/RuinFighter"), NodePath("Enemies/RuinFighter2")]
-exit_door_guards = [NodePath("Enemies/RuinFighter4"), NodePath("Enemies/RuinFighter5"), NodePath("Enemies/RuinFighter6"), NodePath("Enemies/Kedama5"), NodePath("Enemies/Kedama6"), NodePath("Enemies/Kedama7")]
 campaign_stage = 0
 player_lives = 5
 hide_victory_ui = true
 
-[node name="Camera2D" type="Camera2D" parent="Level1" unique_id=165963641 node_paths=PackedStringArray("follow_target", "shaft_exit_wall")]
+[node name="Camera2D" type="Camera2D" parent="Level1" unique_id=165963641 node_paths=PackedStringArray("shaft_exit_wall", "follow_target")]
 script = ExtResource("s1_10_vertical_camera")
-follow_target = NodePath("../Player")
 shaft_exit_wall = NodePath("../StaticBody2D4/CollisionShape2D")
+follow_target = NodePath("../Player")
 
 [node name="Player" parent="Level1" unique_id=32043150 instance=ExtResource("s1_1_fblgx")]
 position = Vector2(250, 250)
