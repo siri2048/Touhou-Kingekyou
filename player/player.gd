@@ -245,9 +245,10 @@ func _ready():
 	hurtbox.invincibility_changed.connect(_on_dash_invincibility_changed)
 	_sync_dash_body_collision()
 	if use_classic_skin:
-		# 经典图集按 96 × 96 画布裁切，保留该皮肤的脚底和生命图标位置。
+		# 场景按站立帧的可见高度将新版从 90 px 缩至 64 px。
+		# 经典裁剪帧沿用原来的对齐位置与比例。
 		animated_sprite.position.y = -45.0
-		$LifeHudAnchor.position.y = -68.0
+		animated_sprite.scale = Vector2.ONE
 	_sprite_offset = animated_sprite.position
 	dash_time_left = dash_capacity
 	air_jumps_left = max_air_jumps
@@ -311,6 +312,14 @@ func _start_parry() -> void:
 	queue_redraw()
 
 
+## World-space player effects must keep running even while the scene is time-stopped.
+## PAUSABLE preserves the normal menu pause and short combat hitstop.
+func add_player_effect(effect: Node) -> void:
+	effect.add_to_group(&"player_time_active")
+	effect.process_mode = Node.PROCESS_MODE_PAUSABLE
+	get_tree().current_scene.add_child(effect)
+
+
 func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void:
 	parry_cooldown_left = 0.0
 	if auto_parry_window > 0.0:
@@ -324,7 +333,7 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 		return
 	var effect := PARRY_SUCCESS.new()
 	effect.position = hit_pos
-	get_tree().current_scene.add_child(effect)
+	add_player_effect(effect)
 	if sfx != null:
 		sfx.play(&"combat_parry")
 	if juice != null:
@@ -539,7 +548,8 @@ func _update_damage_protection_blink(delta: float) -> void:
 # 绘制精灵对齐美术像素网格，物理角色则保留亚像素位置。
 # 例如角色横坐标为 12.37 时，若直接绘制，像素会偏离场景网格，产生相对背景漂浮的观感。
 func _snap_sprite_to_pixel_grid():
-	var mirror_dx: float = -2.0 * animated_sprite.offset.x if animated_sprite.flip_h else 0.0
+	var frame_offset := animated_sprite.offset * animated_sprite.global_scale
+	var mirror_dx := -2.0 * frame_offset.x if animated_sprite.flip_h else 0.0
 	var body_position := global_position
 	var clip := animation_player.current_animation if animation_player != null else &""
 	if (clip == &"jump_fall" or clip == &"jump_land") \
@@ -552,8 +562,8 @@ func _snap_sprite_to_pixel_grid():
 		animated_sprite.global_position = target
 		return
 	var grid := maxf(pixel_size, 0.001)
-	# 原尺寸帧先合入逐帧偏移再对齐，经典裁剪帧保留奇数宽高带来的半像素偏移。
-	var draw_offset := Vector2.ZERO if use_classic_skin else animated_sprite.offset
+	# 新版帧先合入缩放后的逐帧偏移再对齐，经典裁剪帧保留半像素偏移。
+	var draw_offset := Vector2.ZERO if use_classic_skin else frame_offset
 	animated_sprite.global_position = ((target + draw_offset) / grid).round() * grid - draw_offset
 
 

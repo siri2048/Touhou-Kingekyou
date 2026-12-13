@@ -78,7 +78,7 @@ func fire(direction: Vector2) -> void:
 	_root = Node2D.new()
 	_root.z_as_relative = false
 	_root.z_index = _actor.z_index - 1
-	get_tree().current_scene.add_child(_root)
+	_actor.add_player_effect(_root)
 	_root.global_position = _actor.global_position + CENTER_OFFSET
 	_root.rotation = _direction.angle()
 

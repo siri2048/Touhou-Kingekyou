@@ -5,6 +5,7 @@ signal returned
 
 enum State { OUTBOUND, HOLD, RETURN, CAUGHT }
 const RATE := 120.0
+const MAX_HITS_PER_TARGET := 3
 const SPIN_STEP := 0.41
 const TRAIL_LENGTH := 20
 const PALETTE := preload("res://assets/vfx/riposte_palette.tres")
@@ -50,6 +51,8 @@ var _caught_time: float = 0.0
 var hitbox: Hitbox
 var hitboxes: Array[Hitbox] = []
 var _shared_hit_targets: Array[Node] = []
+# Lifetime successful hit counts shared by both blades, never cleared by cooldown.
+var _target_hit_counts: Dictionary = {}
 
 
 func terrain_radius() -> float:
@@ -91,6 +94,7 @@ func _ready() -> void:
 		blade_hitbox.attack_blocked.connect(_on_blade_blocked)
 		blade_hitbox.activate(attack_data)
 		blade_hitbox._hit_targets = _shared_hit_targets
+		blade_hitbox.target_filter = _can_hit_target
 		hitboxes.append(blade_hitbox)
 	hitbox = hitboxes[0]
 	for i in range(2):
@@ -330,7 +334,7 @@ func _create_sweep_particles() -> void:
 	(_particles.material as ShaderMaterial).set_shader_parameter("color_palette", PALETTE)
 	(_particles.material as ShaderMaterial).set_shader_parameter("width_scale", 0.55)
 	# 粒子独立存在于世界空间，回收飞刀不截断已发出的粒子。
-	get_tree().current_scene.add_child(_particles)
+	actor.add_player_effect(_particles)
 	_particles.global_position = global_position
 	_particles.z_index = z_index + 1
 	var extent := travel_distance + 140.0 * knife_scale + 220.0 * size_ratio
@@ -389,7 +393,14 @@ func _update_hitbox(query_damage: bool = true) -> void:
 				break
 
 
-func _on_hit(_data: AttackData, _target: Node2D, hit_pos: Vector2) -> void:
+func _can_hit_target(target: Node2D) -> bool:
+	return _target_hit_counts.get(target.get_instance_id(), 0) < MAX_HITS_PER_TARGET
+
+
+func _on_hit(_data: AttackData, target: Node2D, hit_pos: Vector2) -> void:
+	if is_instance_valid(target):
+		var id := target.get_instance_id()
+		_target_hit_counts[id] = _target_hit_counts.get(id, 0) + 1
 	# 沿用原版旋转接触攻击；命中敌人不改变飞行状态。
 	if is_instance_valid(combat):
 		combat.play_hit_feedback(hit_pos, travel_direction)

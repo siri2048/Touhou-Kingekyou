@@ -815,6 +815,9 @@ func _enter_guard(spawn_vfx: bool) -> void:
 func _accept_strike(_data: AttackData, attacker: Node2D, direction: Vector2) -> bool:
 	if kind != Kind.SHIELD or state == State.STAGGERED:
 		return true
+	# A frozen shield cannot react to the player's attack.
+	if attacker == target_player and _time_rate() <= 0.0:
+		return true
 	var incoming := direction
 	if incoming.is_zero_approx() and is_instance_valid(attacker):
 		incoming = global_position - attacker.global_position

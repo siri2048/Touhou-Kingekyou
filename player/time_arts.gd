@@ -188,8 +188,6 @@ func _deploy_knives() -> void:
 		knife.hit_targets = hit_targets
 		add_child(knife)
 		_knives.append(knife)
-		if field_left > 0.0:
-			_freeze_branch(knife)
 
 
 func _is_lockable_enemy(enemy: Variant) -> bool:
@@ -365,9 +363,6 @@ func _activate_field() -> void:
 	# Keep the actual physics world intact while suspending gameplay processing.
 	var scene := get_tree().current_scene
 	_freeze_branch(scene)
-	for knife in _knives:
-		if is_instance_valid(knife):
-			_freeze_branch(knife)
 	_field_overlay = CanvasLayer.new()
 	_field_overlay.layer = 1
 	add_child(_field_overlay)
@@ -380,6 +375,9 @@ func _activate_field() -> void:
 
 
 func _freeze_branch(node: Node) -> void:
+	# World-space player attacks and effects are explicitly pausable, not frozen.
+	if node.is_in_group(&"player_time_active"):
+		return
 	if node == actor or node is Camera2D or node is CanvasLayer or node is TileMapLayer:
 		_frozen_modes[node] = node.process_mode
 		if node.process_mode == Node.PROCESS_MODE_INHERIT:

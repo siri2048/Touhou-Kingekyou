@@ -47,6 +47,9 @@ static func defeat_pose(sprite: Sprite2D, direction: Vector2, color: Color, flas
 		return
 	# 只留下当前绘制帧，原角色的碰撞、攻击和死亡事件照常结束。
 	var pose := sprite.duplicate(0) as Sprite2D
+	# A copy created during time stop must inherit the scene freeze, not copy
+	# the source sprite's temporary PROCESS_MODE_DISABLED permanently.
+	pose.process_mode = Node.PROCESS_MODE_INHERIT
 	pose.material = sprite.material.duplicate()
 	pose.add_to_group(&"enemy_defeat_poses")
 	scene.add_child(pose)

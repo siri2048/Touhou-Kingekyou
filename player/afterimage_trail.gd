@@ -71,6 +71,6 @@ func _spawn() -> void:
 	# 绘制在角色后方、关卡前方。
 	ghost.z_as_relative = false
 	ghost.z_index = actor.z_index - 1
-	get_tree().current_scene.add_child(ghost)
+	actor.add_player_effect(ghost)
 	ghost.global_transform = Transform2D(sprite.global_rotation, sprite.global_scale,
 		0.0, here)

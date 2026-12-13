@@ -398,7 +398,7 @@ func notify_landed() -> void:
 	var vfx := DIVE_SLAM_VFX.new()
 	vfx.effect_intensity = effect_intensity
 	vfx.global_position = impact_pos
-	get_tree().current_scene.add_child(vfx)
+	actor.add_player_effect(vfx)
 	var data: AttackData = slam_attack_data if slam_attack_data != null else attack_data
 	if data != null and is_instance_valid(_slam_hitbox):
 		_slam_hitbox.activate(data)
@@ -570,7 +570,7 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
 	effect.sweep_particle_count = roundi(sweep_particle_count * effect_intensity)
 	effect.rotation = slashes[i].rotation
 	effect.scale = slashes[i].scale
-	get_tree().current_scene.add_child(effect)
+	actor.add_player_effect(effect)
 	visuals[i] = effect
 	effect.start(attack_duration(), slash_glow_energy * effect_intensity)
 	if step == 3:
@@ -583,7 +583,7 @@ func _start_attack(step: int, direction: Vector2 = Vector2.ZERO) -> void:
 		cross_visual.distortion_strength = distortion_strength * effect_intensity
 		cross_visual.sweep_particle_count = roundi(sweep_particle_count * effect_intensity)
 		cross_visual.scale = Vector2(facing, 1.0)
-		get_tree().current_scene.add_child(cross_visual)
+		actor.add_player_effect(cross_visual)
 		cross_visual.start(attack_duration(), slash_glow_energy * effect_intensity)
 	_strike_cancelled[i] = false
 	hitboxes[i].attack_direction = direction
@@ -652,7 +652,7 @@ func play_hit_feedback(hit_pos: Vector2, direction: Vector2) -> void:
 	impact.particle_count = maxi(1, roundi(impact_particle_count * effect_intensity))
 	impact.glow_energy = impact_glow_energy * effect_intensity
 	impact.direction = direction
-	get_tree().current_scene.add_child(impact)
+	actor.add_player_effect(impact)
 	impact.global_position = hit_pos
 	actor.restore_dash_on_hit()
 	if sfx != null:
@@ -699,7 +699,7 @@ func _launch_knives(direction: Vector2 = Vector2.ZERO) -> void:
 		+ knives.travel_direction * knives.spawn_forward_offset()
 	knives.returned.connect(_on_knives_returned.bind(knives))
 	flying_knives = knives
-	get_tree().current_scene.add_child(knives)
+	actor.add_player_effect(knives)
 	if sfx != null:
 		sfx.play(&"combat_sword_light", 1.14)
 	attack_started.emit(3)
