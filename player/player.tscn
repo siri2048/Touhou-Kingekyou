@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://d32eni4vgc8g"]
 
 [ext_resource type="Script" uid="uid://d13rec2t2wiuk" path="res://player/player.gd" id="1_rkbax"]
-[ext_resource type="Shader" uid="uid://d1ad0qm2k4eqq" path="res://player/pixel_outline.gdshader" id="2_outline_shader"]
 [ext_resource type="Texture2D" uid="uid://0344x130dcio" path="res://assets/characters/sakuya/sakuya_idle_canvas.tres" id="1_sakuya_canvas"]
+[ext_resource type="Shader" uid="uid://d1ad0qm2k4eqq" path="res://player/pixel_outline.gdshader" id="2_outline_shader"]
 [ext_resource type="PackedScene" uid="uid://p02wx445grno" path="res://player/basic_attack.tscn" id="3_attack"]
 [ext_resource type="Script" uid="uid://dq3d1hvcqvshq" path="res://common/hurtbox.gd" id="4_hurtbox"]
 [ext_resource type="Script" uid="uid://lp46astk1l0i" path="res://player/afterimage_trail.gd" id="6_trail"]
@@ -29,7 +29,7 @@ shader_parameter/hit_recoil = Vector2(0, 0)
 [node name="Player" type="CharacterBody2D" unique_id=32043150 groups=["player"]]
 collision_layer = 2
 script = ExtResource("1_rkbax")
-parry_window = 0.2
+parry_window = 0.3
 parry_cooldown = 0.5
 damage_vignette_strength = 0.06
 damage_vignette_inner_radius = 0.92

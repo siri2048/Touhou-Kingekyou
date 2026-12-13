@@ -22,14 +22,15 @@ const ACTIONS: Array[StringName] = [&"suspend_knives", &"time_step", &"private_s
 @export_range(0.01, 0.5, 0.01) var knife_place_windup := 0.15
 @export_group("Time Step")
 @export_range(0.01, 0.5, 0.01) var step_windup := 0.10
-@export var step_distance := 112.0
+@export_range(32.0, 1024.0, 1.0, "suffix:px") var step_distance := 224.0
+@export_range(0.1, 1.0, 0.01, "suffix:s") var step_trail_duration := 0.32
 @export var step_dash_cost := 0.3
 @export_group("Private Square")
 @export var field_cost := 60.0
 @export_range(0.0, 1.0, 0.01) var field_windup := 0.22
 @export_range(0.1, 10.0, 0.1) var field_duration := 2.0
 @export_range(16.0, 640.0, 1.0) var field_radius := 168.0
-@export_range(0.05, 1.0, 0.01) var field_rate := 0.35
+
 ## 时停领域生成展开动画时长（秒）。
 @export_range(0.05, 1.2, 0.01, "suffix:s") var field_spawn_duration := 0.26
 ## 时停领域结束消散动画时长（秒）。
@@ -44,6 +45,10 @@ var step_cast_left := 0.0
 var field_left := 0.0
 var field_cast_left := 0.0
 var _field_center := Vector2.ZERO
+var _frozen_modes: Dictionary = {}
+var _collision_modes: Dictionary = {}
+var _field_overlay: CanvasLayer
+const TIME_STOP_SOURCE := &"private_square"
 var _knives: Array[SuspendedKnife] = []
 var _knife_facing := Vector2.RIGHT
 var _knife_target := Vector2.ZERO
@@ -56,6 +61,11 @@ var _step_cue: AnimatedSprite2D
 var _field_fx: TimeFieldClock
 var _field_cue: TimeFieldClock
 var _buffered: Array[StringName] = []
+@export_flags("离剑之见", "停时瞬步", "个人空间") var unlocked_skills := 7
+
+
+func has_skill(index: int) -> bool:
+	return (unlocked_skills & (1 << index)) != 0
 
 
 func _ready() -> void:
@@ -88,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	if field_left > 0.0:
 		field_left = maxf(0.0, field_left - delta)
 		if field_left == 0.0:
+			_end_freeze()
 			if is_instance_valid(_field_fx):
 				_field_fx.begin_disappear()
 				_field_fx = null
@@ -96,6 +107,8 @@ func _physics_process(delta: float) -> void:
 	if field_cast_left > 0.0:
 		_advance_field_cast(delta)
 	for action in ACTIONS:
+		if not has_skill(ACTIONS.find(action)):
+			continue
 		if action not in _buffered and not Input.is_action_just_pressed(action):
 			continue
 		match action:
@@ -125,10 +138,8 @@ func gain_energy(amount: float) -> void:
 	energy = clampf(energy + amount, 0.0, CAPACITY)
 
 
-func rate_at(point: Vector2) -> float:
-	if field_left > 0.0 and point.distance_squared_to(_field_center) <= field_radius * field_radius:
-		return field_rate
-	return 1.0
+func rate_at(_point: Vector2) -> float:
+	return 0.0 if field_left > 0.0 else 1.0
 
 
 func _start_knife_cast() -> void:
@@ -173,6 +184,8 @@ func _deploy_knives() -> void:
 		knife.hit_targets = hit_targets
 		add_child(knife)
 		_knives.append(knife)
+		if field_left > 0.0:
+			_freeze_branch(knife)
 
 
 func _is_lockable_enemy(enemy: Variant) -> bool:
@@ -232,20 +245,51 @@ func _time_step(direction: Vector2) -> void:
 	var origin := actor.global_position
 	# 使用身体的连续碰撞检测，在第一个障碍前结束瞬步。
 	actor.move_and_collide(direction * step_distance)
-	if origin.distance_squared_to(actor.global_position) < 1.0:
+	if origin.distance_squared_to(actor.global_position) < 4.0:
 		return
 	actor._set_dash_time(actor.dash_time_left - step_dash_cost)
 	actor.velocity = Vector2.ZERO
 	actor.can_cut_jump = false
 	if direction.x != 0.0:
 		actor.animated_sprite.flip_h = direction.x > 0.0
-	var scene := get_tree().current_scene
+	var scene := self
+	_draw_step_trail(origin, actor.global_position)
 	var depart := SpriteFx.play_at(scene, BLINK_DEPARTURE, origin, Vector2(32, 72), 1.0, 2.4)
 	depart.name = "TimeStepDeparture"
 	depart.set_frame_and_progress(1, 0.0)
 	var arrive := SpriteFx.play_at(scene, BLINK_ARRIVAL, actor.global_position, Vector2(20, 57), 1.1, 2.5)
 	arrive.name = "TimeStepArrival"
 	arrive.set_frame_and_progress(5, 0.0)
+
+
+func _draw_step_trail(origin: Vector2, destination: Vector2) -> void:
+	var trail := Node2D.new()
+	trail.name = "TimeStepTrail"
+	trail.top_level = true
+	trail.z_index = 6
+	add_child(trail)
+	trail.global_position = origin + Vector2(0, -28)
+	var end := destination - origin
+	var taper := Curve.new()
+	taper.add_point(Vector2(0.0, 0.05))
+	taper.add_point(Vector2(0.18, 0.85))
+	taper.add_point(Vector2(0.85, 1.0))
+	taper.add_point(Vector2(1.0, 0.05))
+	for i in range(3):
+		var line := Line2D.new()
+		line.points = PackedVector2Array([Vector2.ZERO, end * 0.18, end * 0.5, end * 0.85, end])
+		line.width = [22.0, 10.0, 3.0][i]
+		line.default_color = [Color(0.2, 0.55, 1.0, 0.22), Color(0.4, 0.85, 1.0, 0.65), Color(0.9, 0.98, 1.0, 0.95)][i]
+		line.width_curve = taper
+		line.antialiased = true
+		var mat := CanvasItemMaterial.new()
+		mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		line.material = mat
+		trail.add_child(line)
+	var tween := trail.create_tween()
+	tween.tween_property(trail, "modulate:a", 0.0, step_trail_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(trail.queue_free)
 
 
 func _play_charge(frames: SpriteFrames, pivot: Vector2, offset: Vector2, size: float, duration: float) -> AnimatedSprite2D:
@@ -303,11 +347,62 @@ func _activate_field() -> void:
 	_field_fx.name = "PrivateSquareCircle"
 	add_child(_field_fx)
 	_field_fx.global_position = _field_center
-	_field_fx.setup_active(field_radius, field_duration, field_spawn_duration,
-		field_fade_out_duration, field_edge_softness)
+	_field_fx.setup_active(field_radius, field_duration, field_spawn_duration, field_fade_out_duration, field_edge_softness)
+	actor.hurtbox.grant_invincibility(TIME_STOP_SOURCE, INF)
+	# Keep the actual physics world intact while suspending gameplay processing.
+	var scene := get_tree().current_scene
+	_freeze_branch(scene)
+	for knife in _knives:
+		if is_instance_valid(knife):
+			_freeze_branch(knife)
+	_field_overlay = CanvasLayer.new()
+	_field_overlay.layer = 1
+	add_child(_field_overlay)
+	var tint := ColorRect.new()
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_field_overlay.add_child(tint)
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tint.color = Color(0.26, 0.47, 0.78, 0.0)
+	tint.create_tween().tween_property(tint, "color:a", 0.18, field_spawn_duration)
+
+
+func _freeze_branch(node: Node) -> void:
+	if node == actor or node is Camera2D or node is CanvasLayer or node is TileMapLayer:
+		_frozen_modes[node] = node.process_mode
+		if node.process_mode == Node.PROCESS_MODE_INHERIT:
+			node.process_mode = Node.PROCESS_MODE_PAUSABLE
+		return
+	if node is CollisionObject2D:
+		_collision_modes[node] = node.disable_mode
+		node.disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE
+	_frozen_modes[node] = node.process_mode
+	for child in node.get_children():
+		_freeze_branch(child)
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _end_freeze() -> void:
+	for node in _frozen_modes:
+		if is_instance_valid(node):
+			node.process_mode = _frozen_modes[node]
+	_frozen_modes.clear()
+	for node in _collision_modes:
+		if is_instance_valid(node):
+			node.disable_mode = _collision_modes[node]
+	_collision_modes.clear()
+	if is_instance_valid(actor) and is_instance_valid(actor.hurtbox):
+		actor.hurtbox.revoke_invincibility(TIME_STOP_SOURCE)
+	if is_instance_valid(_field_overlay):
+		_field_overlay.queue_free()
+		_field_overlay = null
+
+
+func _exit_tree() -> void:
+	_end_freeze()
 
 
 func _clear() -> void:
+	_end_freeze()
 	for child in get_children():
 		child.queue_free()
 	_knives.clear()

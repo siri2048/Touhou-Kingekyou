@@ -61,6 +61,9 @@ var _refresh_kisume := false
 
 
 func _ready() -> void:
+	for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
+		if is_ancestor_of(pickup):
+			_player.time_arts.unlocked_skills &= ~(1 << pickup.skill)
 	_player.life_count = player_lives
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)

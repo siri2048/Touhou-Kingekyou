@@ -23,7 +23,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _hit_portrait: TextureRect = _left_contents.get_node("Portrait/Hit")
 @onready var _keys: VBoxContainer = _left_contents.get_node("Keys")
 @onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
-@onready var _riposte_status: Control = _keys.get_node("Combat/RiposteStatus")
+@onready var _riposte_status: Control = _keys.get_node("Controls/Combat/RiposteStatus")
 @onready var _knife_label: Label = _stats.get_node("Skills/Knife/Text")
 @onready var _step_label: Label = _stats.get_node("Skills/Step/Text")
 @onready var _field_label: Label = _stats.get_node("Skills/Field/Text")
@@ -35,6 +35,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _clocks: Control = _stats.get_node("Meters/TimeEnergy/Clocks")
 @onready var _invincible_label: Label = _stats.get_node_or_null("InvincibleStatus") as Label
 
+var _shown_skills := -1
 var _was_paused := false
 var _score := 0
 var _high_score := 0
@@ -74,6 +75,11 @@ func _process(delta: float) -> void:
 	var arts = _player.time_arts
 	_energy_label.text = "时能  %d / %d" % [arts.energy, arts.CAPACITY]
 	_clocks.energy = arts.energy
+	if _shown_skills != arts.unlocked_skills:
+		_shown_skills = arts.unlocked_skills
+		_knife_label.get_parent().visible = arts.has_skill(0)
+		_step_label.get_parent().visible = arts.has_skill(1)
+		_field_label.get_parent().visible = arts.has_skill(2)
 	if arts.knife_cast_left > 0.0:
 		_knife_label.text = "离剑之见 · 施法中"
 	elif arts.has_active_knives():
