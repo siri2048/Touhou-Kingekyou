@@ -4,7 +4,7 @@ const ENERGY_PER_CLOCK := 20.0
 const CLOCK_SIZE := 24.0
 const CLOCK_GAP := 6.0
 # One 16px frame per energy point, from 1/20 to a full clock.
-const CLOCKS := preload("res://assets/ui/time_energy_clocks.res")
+const CLOCKS := preload("res://assets/ui/time_energy_clocks.png")
 const FRAME_SIZE := 16
 
 var energy := 0.0:
