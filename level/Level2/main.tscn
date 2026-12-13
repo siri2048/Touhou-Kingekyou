@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" uid="uid://cpi26imydttw3" path="res://level/shared/normal_map_torch.tscn" id="11_torch"]
 [ext_resource type="Texture2D" uid="uid://bgw4j4kf5bm8x" path="res://assets/dungeon_32px.png" id="12_dungeon_diff"]
 [ext_resource type="PackedScene" uid="uid://d30d5a5rhin8c" path="res://enemies/kisume_boss.tscn" id="12_q42v5"]
+[ext_resource type="Script" uid="uid://cmm1u1amiqqeq" path="res://common/skill_pickup.gd" id="12_r4pg4"]
 [ext_resource type="PackedScene" uid="uid://do6xc07alginx" path="res://enemies/kedama.tscn" id="12_rbrjx"]
 [ext_resource type="Texture2D" uid="uid://cto4ig0j6vi50" path="res://assets/dungeon_32px_normal.png" id="13_dungeon_norm"]
 [ext_resource type="PackedScene" uid="uid://ck2d8p2bf35sv" path="res://enemies/ruin_hazard.tscn" id="13_rbrjx"]
@@ -439,6 +440,11 @@ position = Vector2(11459, -28)
 
 [node name="WallTorch33" parent="FixedTorches" unique_id=144185575 instance=ExtResource("11_torch")]
 position = Vector2(11475, 1175)
+
+[node name="StepPickup" type="Node2D" parent="FixedTorches/WallTorch33" unique_id=2070505479]
+position = Vector2(214, 120)
+script = ExtResource("12_r4pg4")
+skill = 1
 
 [node name="WallTorch34" parent="FixedTorches" unique_id=2044187501 instance=ExtResource("11_torch")]
 position = Vector2(10847, 1274)
@@ -2528,6 +2534,11 @@ position = Vector2(2222, 13800)
 
 [node name="NormalMapTorch16" parent="FixedTorches3" unique_id=602620500 instance=ExtResource("11_torch")]
 position = Vector2(2526, 13800)
+
+[node name="FieldPickup" type="Node2D" parent="FixedTorches3/NormalMapTorch16" unique_id=882860273]
+position = Vector2(-165, -118)
+script = ExtResource("12_r4pg4")
+skill = 2
 
 [node name="PassageTeleport" parent="." unique_id=493803077 instance=ExtResource("17_21q12")]
 
