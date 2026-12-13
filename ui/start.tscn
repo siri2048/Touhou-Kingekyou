@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://cp5idet86r1o4" path="res://ui/save_panel.tscn" id="4_save"]
 [ext_resource type="Script" uid="uid://b7hb3eq22ccn4" path="res://ui/keycap_icon.gd" id="11_keycap"]
 [ext_resource type="PackedScene" path="res://ui/settings_page.tscn" id="12_settings"]
+[ext_resource type="PackedScene" path="res://ui/credits.tscn" id="13_credits"]
 
 [node name="Start" type="Control" unique_id=792139343]
 texture_filter = 1
@@ -170,24 +171,29 @@ mouse_filter = 2
 script = ExtResource("11_keycap")
 idle_demo_interval = 1.8
 
-[node name="EmptyPage" type="CenterContainer" parent="Frame/Artwork" unique_id=1333086644]
+[node name="CreditsPage" type="CenterContainer" parent="Frame/Artwork" unique_id=1333086644]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -87.0
-offset_bottom = -41.0
+offset_top = 106.0
 grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
+grow_vertical = 2
 
-[node name="BackButton" type="Button" parent="Frame/Artwork/EmptyPage" unique_id=1089857781]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(234, 46)
+[node name="Column" type="VBoxContainer" parent="Frame/Artwork/CreditsPage"]
 layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Credits" parent="Frame/Artwork/CreditsPage/Column" instance=ExtResource("13_credits")]
+layout_mode = 2
+
+[node name="BackButton" type="Button" parent="Frame/Artwork/CreditsPage/Column" unique_id=1089857781]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(164, 42)
+layout_mode = 2
+size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
 text = "返回"
 
@@ -225,4 +231,4 @@ color = Color(0, 0, 0, 0)
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/StartButton" to="." method="_start_game"]
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/LoadButton" to="." method="_open_save_panel"]
 [connection signal="pressed" from="Frame/Artwork/Menu/BottomArea/Actions/QuitButton" to="." method="_quit_game"]
-[connection signal="pressed" from="Frame/Artwork/EmptyPage/BackButton" to="." method="_close_page"]
+[connection signal="pressed" from="Frame/Artwork/CreditsPage/Column/BackButton" to="." method="_close_page"]
