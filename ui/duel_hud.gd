@@ -36,6 +36,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _invincible_label: Label = _stats.get_node_or_null("InvincibleStatus") as Label
 
 var _shown_skills := -1
+var _locked_icon := ShaderMaterial.new()
 var _was_paused := false
 var _score := 0
 var _high_score := 0
@@ -51,6 +52,15 @@ var _max_heart_flights: Array[Dictionary] = []
 
 
 func _ready() -> void:
+	var grayscale := Shader.new()
+	grayscale.code = """
+shader_type canvas_item;
+void fragment() {
+	float gray = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114)) * 0.65;
+	COLOR = vec4(vec3(gray), COLOR.a);
+}
+"""
+	_locked_icon.shader = grayscale
 	_settings.closed.connect(_resume)
 	_settings.level_select_requested.connect(_return_to_select)
 	_portrait_hit_timer.timeout.connect(_set_portrait_hit.bind(false))
@@ -77,18 +87,28 @@ func _process(delta: float) -> void:
 	_clocks.energy = arts.energy
 	if _shown_skills != arts.unlocked_skills:
 		_shown_skills = arts.unlocked_skills
-		_knife_label.get_parent().visible = arts.has_skill(0)
-		_step_label.get_parent().visible = arts.has_skill(1)
-		_field_label.get_parent().visible = arts.has_skill(2)
-	if arts.knife_cast_left > 0.0:
+		for label: Label in [_knife_label, _step_label, _field_label]:
+			var icon := label.get_node("../Icon") as Control
+			var unlocked: bool = arts.has_skill(icon.get("skill"))
+			icon.material = null if unlocked else _locked_icon
+			label.self_modulate = Color.WHITE if unlocked else Color("999999")
+	if not arts.has_skill(0):
+		_knife_label.text = "未解锁"
+	elif arts.knife_cast_left > 0.0:
 		_knife_label.text = "离剑之见 · 施法中"
 	elif arts.has_active_knives():
 		_knife_label.text = "离剑之见 · 飞刀在场"
 	else:
 		_knife_label.text = "离剑之见 · %d 时能" % arts.knife_cost
-	_step_label.text = "停时瞬步 · 施法中" if arts.step_cast_left > 0.0 \
-		else "停时瞬步 · %.1f s 冲刺" % arts.step_dash_cost
-	if arts.field_cast_left > 0.0:
+	if not arts.has_skill(1):
+		_step_label.text = "未解锁"
+	elif arts.step_cast_left > 0.0:
+		_step_label.text = "停时瞬步 · 施法中"
+	else:
+		_step_label.text = "停时瞬步 · %.1f s 冲刺" % arts.step_dash_cost
+	if not arts.has_skill(2):
+		_field_label.text = "未解锁"
+	elif arts.field_cast_left > 0.0:
 		_field_label.text = "个人空间 · 施法中"
 	elif arts.field_left > 0.0:
 		_field_label.text = "个人空间 · %.1f s" % arts.field_left

@@ -11,6 +11,7 @@ const PARRY_WINDUP_FRAMES := preload("res://assets/vfx/time_arts/parry_windup.tr
 const CAPACITY := 100.0
 const TILE_SIZE := 32.0
 const FALLBACK_AIM_TILES := 1.5
+const KNIFE_SCREEN_RANGE := 1.5
 const KNIFE_COUNT := 3
 const ACTIONS: Array[StringName] = [&"suspend_knives", &"time_step", &"private_square"]
 
@@ -189,9 +190,18 @@ func _deploy_knives() -> void:
 
 
 func _is_lockable_enemy(enemy: Variant) -> bool:
-	return is_instance_valid(enemy) and not enemy.is_queued_for_deletion() \
-		and enemy is EnemyBase and enemy.state != EnemyBase.State.DEAD \
-		and is_instance_valid(enemy.hurtbox)
+	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy is EnemyBase:
+		return false
+	if enemy.state == EnemyBase.State.DEAD or not enemy.is_in_group(&"enemies") \
+			or not enemy.is_ai_engaged() or not is_instance_valid(enemy.hurtbox):
+		return false
+	var target: Hurtbox = enemy.hurtbox
+	if target.is_invincible or not target.monitorable or not target.get_collision_layer_value(7):
+		return false
+	# Expand the real playfield (excluding HUD) around the current camera center.
+	var screen: Rect2 = enemy._screen_rect()
+	var extent := screen.size * KNIFE_SCREEN_RANGE
+	return Rect2(screen.get_center() - extent * 0.5, extent).has_point(target.global_position)
 
 
 func _find_nearest_enemy(center: Vector2) -> EnemyBase:

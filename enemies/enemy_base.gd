@@ -166,6 +166,10 @@ func on_stomped() -> float:
 	return 1.0
 
 
+## Enemies without an aggro gate (including training dummies) are always active.
+func is_ai_engaged() -> bool:
+	return true
+
 func _screen_rect() -> Rect2:
 	var viewport := get_viewport()
 	var view_size := viewport.get_visible_rect().size if viewport != null else Vector2(640.0, 640.0)
