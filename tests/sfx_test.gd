@@ -92,6 +92,8 @@ func _run() -> void:
 		&"generate_fire",
 		&"fire_burning",
 		&"heart_pickup",
+		&"max_health_pickup",
+		&"skill_pickup",
 	]
 	check(sfx.process_mode == Node.PROCESS_MODE_ALWAYS, "Sfx autoload runs during pause/hitstop")
 	for id in expected_ids:

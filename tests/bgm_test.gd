@@ -40,15 +40,12 @@ func _run() -> void:
 		_check(current_scene.scene_file_path == CampaignSave.LEVELS[index], "stage %d" % (index + 1))
 		_expect(["shaft", "wind", "hell"][index])
 		var player := music._current
-		_press(KEY_F5)
+		_press(KEY_ESCAPE)
 		await create_timer(0.4).timeout
 		_check(paused and player == music._current and player.playing and not player.stream_paused
-			and not music._previous.playing, "save menu keeps one song playing")
+			and not music._previous.playing, "pause settings menu keeps one song playing")
 		_press(KEY_ESCAPE)
 		if index == 0:
-			_press(KEY_F5)
-			_press(KEY_J)
-			_press(KEY_ESCAPE)
 			var actor := current_scene.get_node("Player")
 			actor.lives_left = 1
 			actor._on_damaged(AttackData.new(), null, actor.global_position)

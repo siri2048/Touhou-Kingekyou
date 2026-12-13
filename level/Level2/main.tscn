@@ -2,9 +2,9 @@
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
 [ext_resource type="PackedScene" uid="uid://4vn1nni7ocbp" path="res://enemies/enemy_melee.tscn" id="3_melee"]
-[ext_resource type="TileSet" uid="uid://b8bspg1jbu1eu" path="res://level/level2/dungeon_tileset.tres" id="5_tileset"]
+[ext_resource type="TileSet" uid="uid://b8bspg1jbu1eu" path="res://level/Level2/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" uid="uid://mx0shpr6ahbi" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
-[ext_resource type="Script" uid="uid://bfk2qb5kjb4i5" path="res://level/level2/world.gd" id="7_world"]
+[ext_resource type="Script" uid="uid://bfk2qb5kjb4i5" path="res://level/Level2/world.gd" id="7_world"]
 [ext_resource type="PackedScene" uid="uid://7tsg1g2dx2" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
 [ext_resource type="Script" uid="uid://d2i3x1c8u0mg1" path="res://ui/pixel_vfx_filter.gd" id="9_pixel_vfx_filter"]
 [ext_resource type="Script" uid="uid://037dhwlk3ocf" path="res://ui/vertical_follow_camera.gd" id="10_vertical_camera"]
@@ -19,7 +19,7 @@
 [ext_resource type="PackedScene" uid="uid://cbij0a0t0id73" path="res://enemies/ruin_sword.tscn" id="15_cwybd"]
 [ext_resource type="PackedScene" path="res://level/level2/nearby_enemy_door.tscn" id="16_am2ju"]
 [ext_resource type="PackedScene" path="res://level/level2/passage_teleport.tscn" id="17_21q12"]
-[ext_resource type="Script" uid="uid://d2dvf7uyhyjwl" path="res://level/level2/enemy_spawn_marker.gd" id="18_spawn_marker"]
+[ext_resource type="Script" uid="uid://d2dvf7uyhyjwl" path="res://level/Level2/enemy_spawn_marker.gd" id="18_spawn_marker"]
 
 [sub_resource type="Environment" id="Environment_combat"]
 background_mode = 3

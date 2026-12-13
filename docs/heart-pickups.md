@@ -1,6 +1,6 @@
 # 红心道具放置与使用说明
 
-项目提供两种可直接在 Godot 编辑器中拖拽摆放的红心预制场景，共用 `heart_pickup` 拾取音效（`assets/sfx/heart_pickup.wav`）与竖向细长亮红光粒子特效（`HeartPickup.spawn_heal_particles()`）。
+项目提供两种可直接在 Godot 编辑器中拖拽摆放的红心预制场景，共用竖向细长亮红光粒子特效（`HeartPickup.spawn_heal_particles()`），并分别使用 `heart_pickup`（`assets/sfx/heart_pickup.wav`）与 `max_health_pickup`（`assets/sfx/max_health_pickup.wav`）拾取音效。
 
 ## 1. 道具一览
 

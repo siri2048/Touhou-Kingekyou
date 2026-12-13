@@ -22,6 +22,8 @@ const BARREL_BREAK := &"barrel_break"
 const GENERATE_FIRE := &"generate_fire"
 const FIRE_BURNING := &"fire_burning"
 const HEART_PICKUP := &"heart_pickup"
+const MAX_HEALTH_PICKUP := &"max_health_pickup"
+const SKILL_PICKUP := &"skill_pickup"
 
 const POOL_SIZE := 16
 
@@ -144,6 +146,20 @@ const SFX_CONFIG: Dictionary = {
 		"pitch_min": 0.96,
 		"pitch_max": 1.05,
 		"min_interval": 0.04,
+	},
+	MAX_HEALTH_PICKUP: {
+		"streams": [preload("res://assets/sfx/skill_pickup.wav")],
+		"volume_db": 2.0,
+		"pitch_min": 0.98,
+		"pitch_max": 1.03,
+		"min_interval": 0.05,
+	},
+	SKILL_PICKUP: {
+		"streams": [preload("res://assets/sfx/skill_pickup.wav")],
+		"volume_db": 2.0,
+		"pitch_min": 0.98,
+		"pitch_max": 1.03,
+		"min_interval": 0.05,
 	},
 }
 

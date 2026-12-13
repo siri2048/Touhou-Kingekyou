@@ -36,7 +36,15 @@ func _run() -> void:
 			"direct keycap %s loads 19x21 3-frame texture" % k)
 		icon.queue_free()
 
-	for pair in [["ESC", 31], ["F3", 27], ["F5", 27], ["[", 19], ["]", 19]]:
+	for k in ["ESC", "ESCAPE"]:
+		var icon := KeycapIconScript.make(k)
+		host.add_child(icon)
+		check(icon._tex != null and not icon._is_empty_fallback
+			and icon._frame_width == 41 and icon._frame_height == 16 and icon._src_width == 41,
+			"direct keycap %s loads 41x16 3-frame ESC.png" % k)
+		icon.queue_free()
+
+	for pair in [["F3", 27], ["F5", 27], ["[", 19], ["]", 19]]:
 		var k: String = pair[0]
 		var expected_w: int = pair[1]
 		var icon := KeycapIconScript.make(k)

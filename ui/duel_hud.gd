@@ -331,9 +331,8 @@ func restore_score(score: int) -> void:
 	_score = score
 
 
-func enable_save_hint() -> void:
+func enable_campaign_mode() -> void:
 	_campaign_enabled = true
-	_keys.get_node("SaveMenu").show()
 
 
 func show_result(title: String) -> void:
