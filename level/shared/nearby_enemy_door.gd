@@ -40,6 +40,9 @@ func _can_use() -> bool:
 
 func _has_living_enemy_nearby() -> bool:
 	var radius_squared := enemy_clear_radius * enemy_clear_radius
+	# 分帧生成期间，门口排队中的守卫也应阻止通行。
+	if get_parent().has_pending_enemy_near(global_position, radius_squared):
+		return true
 	for enemy in get_tree().get_nodes_in_group(&"enemies"):
 		if enemy is EnemyBase and not enemy is DummyEnemy \
 				and enemy.state != EnemyBase.State.DEAD and not enemy.is_queued_for_deletion() \

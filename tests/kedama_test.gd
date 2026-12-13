@@ -329,8 +329,7 @@ func _check_level1_doors() -> void:
 	await _frames(2)
 	_press_debug_key(KEY_R)
 	check(not paused and not door.get_node(^"Keycap").visible, "living guards block the first door")
-	for guard: Marker2D in world.door_guards:
-		guard.enemy.die()
+	await _defeat_guards(world.door_guards)
 	await _frames(2)
 	check(door.get_node(^"Keycap").visible, "defeating the first guards reveals the R prompt")
 	_press_debug_key(KEY_R)
@@ -346,8 +345,7 @@ func _check_level1_doors() -> void:
 	_press_debug_key(KEY_R)
 	check(not paused and campaign.active_stage == world and not exit_door.get_node(^"Keycap").visible,
 		"living exit guards block the final door")
-	for guard: Marker2D in world.exit_door_guards:
-		guard.enemy.die()
+	await _defeat_guards(world.exit_door_guards)
 	await _frames(2)
 	check(exit_door.get_node(^"Keycap").visible, "defeating the exit guards reveals the R prompt")
 	_press_debug_key(KEY_R)
@@ -357,6 +355,16 @@ func _check_level1_doors() -> void:
 		await physics_frame
 	check(not paused and campaign.get_node_or_null(^"ExitMap/LevelSelect") != null,
 		"pressing R at the unlocked final door opens the exit map")
+
+
+func _defeat_guards(guards: Array) -> void:
+	for frame in 30:
+		if guards.all(func(marker): return is_instance_valid(marker.enemy)):
+			for guard in guards:
+				guard.enemy.die()
+			return
+		await process_frame
+	check(false, "all nearby guards should be active within 30 frames")
 
 
 func _open_debug_panel() -> void:

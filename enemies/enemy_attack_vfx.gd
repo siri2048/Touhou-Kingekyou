@@ -25,28 +25,26 @@ func _ready() -> void:
 
 func advance(phase: int, remaining: float, facing: float) -> void:
 	var enemy := get_parent()
+	var start_swing := phase == 2 and _previous_phase != 2
+	_previous_phase = phase
+	_charge.visible = phase == 1 and enemy.state == 0
+	if not _charge.visible and not start_swing:
+		return
 	var center: Vector2 = enemy.hurtbox.position
-	var direction: Vector2 = enemy.weapon.attack_direction
-	if direction.is_zero_approx():
-		direction = Vector2(facing, 0)
 	var shape := enemy.weapon.get_node("CollisionShape2D").shape as RectangleShape2D
-	var color: Color = enemy._strike_color() if enemy.has_method("_strike_color") else Color(1.0, 0.4, 0.13)
-	_charge.visible = phase == 1 and enemy.state == 0 and enemy.get("custom_windup_glint") != true
 	if _charge.visible:
 		var progress := 1.0 - clampf(remaining / maxf(enemy.windup_time, remaining), 0.0, 1.0)
 		_charge.position = center + Vector2(facing * shape.size.x * 0.55, -8)
 		_charge.scale = Vector2.ONE * lerpf(0.35, 1.2, progress)
 		_charge.rotation = -0.25 + progress * 0.5
 		_charge_material.set_shader_parameter("energy", 0.8 + progress * 2.4)
-	if phase == 2 and _previous_phase != 2 and enemy.get("custom_attack_trail") != true:
+	if start_swing:
+		var direction: Vector2 = enemy.weapon.attack_direction
 		var cut := TRAIL.new()
 		cut.wielder = enemy
-		cut.attack_direction = direction
+		cut.attack_direction = Vector2(facing, 0) if direction.is_zero_approx() else direction
 		cut.reach = shape.size.x
 		cut.half_width = shape.size.y * 0.5
 		cut.duration = maxf(0.04, remaining)
-		cut.tint = color
-		cut.disable_bloom = enemy.get("disable_trail_bloom") == true
 		get_tree().current_scene.add_child(cut)
 		cut.global_position = enemy.global_position + center
-	_previous_phase = phase

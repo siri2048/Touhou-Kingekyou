@@ -231,6 +231,10 @@ func _run() -> void:
 	current_scene.add_child(enemy)
 	enemy.set_physics_process(false)
 	enemy.weapon.set_physics_process(false)
+	var victim := preload("res://enemies/kedama.tscn").instantiate() as EnemyBase
+	victim.position = enemy.position
+	current_scene.add_child(victim)
+	victim.set_physics_process(false)
 	await physics_frame
 	var cast_origin := player.global_position
 	await key(KEY_F)
@@ -252,6 +256,12 @@ func _run() -> void:
 	check(player.hurtbox.is_invincible, "the player is invincible during time stop")
 	enemy.position.x += 220.0
 	check(enemy._time_rate() == 0.0, "distant enemies also freeze")
+	victim.hurtbox.receive_hit(AttackData.new(), player, victim.hurtbox.global_position, Vector2.RIGHT)
+	var pose := get_first_node_in_group(&"enemy_defeat_poses") as Sprite2D
+	check(victim.is_queued_for_deletion() and pose != null, "a frozen enemy leaves a defeat pose on death")
+	await create_timer(0.30).timeout
+	check(arts.field_left > 0.0 and not is_instance_valid(pose),
+		"the defeat pose fades and is freed before time resumes")
 	arts._physics_process(2.0)
 	check(arts.field_left == 0.0 and arts.rate_at(player.position) == 1.0 and not player.hurtbox.is_invincible and enemy.process_mode != Node.PROCESS_MODE_DISABLED, "field expiry restores time rate")
 	await key(KEY_F)

@@ -18,6 +18,11 @@ func needs_tracking() -> bool:
 	return not defeated and (is_instance_valid(enemy) or _expired)
 
 
+func can_spawn(center: Vector2, screen: Vector2) -> bool:
+	return not defeated and enemy_scene != null and not needs_tracking() \
+		and ((global_position - center) / screen).length_squared() <= spawn_screens * spawn_screens
+
+
 func restore_defeated(value: bool) -> void:
 	defeated = value
 	if defeated and is_instance_valid(enemy):
@@ -29,25 +34,24 @@ func restore_defeated(value: bool) -> void:
 func update_spawn(player: Node2D, screen_size: Vector2) -> void:
 	if defeated or enemy_scene == null:
 		return
-	var spawn_distance := ((global_position - player.global_position) / screen_size).length_squared()
-	var spawn_limit := spawn_screens * spawn_screens
-	var unload_limit := maxf(spawn_screens, despawn_screens) ** 2
-	if is_instance_valid(enemy):
+	if needs_tracking():
+		var unload_limit := maxf(spawn_screens, despawn_screens) ** 2
+		if ((global_position - player.global_position) / screen_size).length_squared() < unload_limit:
+			return
+		if _expired:
+			# 离开原区域后，超时消失的鬼火才允许重生。
+			_expired = false
+			return
 		# Boss 登场后保留这一场战斗的血量和阶段。
 		if enemy is KisumeBoss or enemy.state == EnemyBase.State.DEAD or enemy.is_queued_for_deletion():
 			return
 		var distance := ((enemy.global_position - player.global_position) / screen_size).length_squared()
-		if distance >= unload_limit and spawn_distance >= unload_limit:
+		if distance >= unload_limit:
 			var old := enemy
 			enemy = null
 			old.queue_free()
 		return
-	if _expired:
-		# A timed-out wisp rearms only after the player leaves its region.
-		if spawn_distance >= unload_limit:
-			_expired = false
-		return
-	if spawn_distance <= spawn_limit:
+	if can_spawn(player.global_position, screen_size):
 		enemy = enemy_scene.instantiate() as EnemyBase
 		if "kind" in enemy:
 			enemy.kind = enemy_kind

@@ -211,7 +211,7 @@ func _check_defeat_animation(boss: KisumeBoss, world: Node) -> void:
 	await _frames(60)
 	check(is_instance_valid(pose) and pose.frame > 0 and pose.global_position.y > start.y and not result.visible,
 		"The airborne defeat animation settles to the ground before displaying the result")
-	var pose_id := pose.get_instance_id()
+	var pose_id := pose.get_instance_id() if is_instance_valid(pose) else 0
 	await _wait_until(func(): return not is_instance_id_valid(pose_id), 2.5)
 	var powder := get_first_node_in_group(KisumeScript.DEFEAT_VISUAL_GROUP) as SpritePixelDeathVfx
 	check(is_instance_valid(powder) and powder.pixel_count > 0 and not result.visible,

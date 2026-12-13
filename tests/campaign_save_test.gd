@@ -45,9 +45,15 @@ func _run() -> void:
 	var defeated_paths := PackedStringArray()
 	world._duel_hud._high_score = 1000
 	player.global_position = world.get_node(^"GuardedDoor").global_position
-	await process_frame
-	await process_frame
+	for frame in 30:
+		await process_frame
+		if world.door_guards.all(func(marker): return is_instance_valid(marker.enemy)):
+			break
 	for guard: Marker2D in world.door_guards:
+		if not is_instance_valid(guard.enemy):
+			check(false, "nearby guards load before saving their defeat")
+			quit(1)
+			return
 		defeated_paths.append(String(world.get_path_to(guard)))
 		guard.enemy.die()
 	var destination: Vector2 = world.get_node(^"GuardedDoorArrival").global_position

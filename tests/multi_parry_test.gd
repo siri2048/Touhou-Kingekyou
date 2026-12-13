@@ -17,6 +17,14 @@ func check(condition: bool, label: String) -> void:
 		push_error(label)
 
 
+func _parry_key(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_I
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func _run() -> void:
 	change_scene_to_file("res://tests/practice_room.tscn")
 	await scene_changed
@@ -25,7 +33,8 @@ func _run() -> void:
 	actor.set_physics_process(false)
 	actor.get_node("BasicAttack").set_physics_process(false)
 	var juice := root.get_node("Juice")
-	juice.screen_shake_enabled = false
+	juice.screen_shake_enabled = true
+	actor.time_arts.energy = 0.0
 	var enemies: Array[EnemyBase] = []
 	for x in [-40, 40, -50, 42, 100, -200, 14]:
 		var enemy := ENEMY.instantiate() as EnemyBase
@@ -57,11 +66,14 @@ func _run() -> void:
 		parries[0] += 1)
 	for index in [0, 1, 2, 4, 5, 6]:
 		enemies[index].weapon.activate()
-	actor._start_parry()
+	_parry_key(true)
 	var window: float = actor._parry_time
 	# 只推进第一把武器，同一帧另外两把必须已经完成弹反，不能等待顿帧恢复。
 	enemies[0].weapon._physics_process(0.0)
 	check(paused, "first parry triggers real hitstop")
+	check(is_equal_approx(juice.hitstop_remaining, 0.09) and juice.active_shake_count() == 1
+		and get_nodes_in_group(&"parry_effects").size() == 1,
+		"one input creates a single hitstop, flash and shake even with simultaneous attacks")
 	check(parries[0] == 4, "one parry immediately resolves all four attacks, including a body-only hit")
 	for index in [0, 1, 2, 6]:
 		check(enemies[index].state == EnemyBase.State.STAGGERED and not enemies[index].weapon.active,
@@ -75,13 +87,19 @@ func _run() -> void:
 		"batch parry cannot reach through terrain")
 	check(enemies[5].state != EnemyBase.State.STAGGERED and enemies[5].weapon.active,
 		"batch parry cannot reach distant attacks")
-	juice.reset_feedback()
+	juice._poll_actions()
+	_parry_key(false)
+	juice._tick_hitstop(0.09)
+	check(actor.parry_cooldown_left == 0.0, "the triggering press is not replayed after hitstop")
+	check(not paused and not actor.get_node("BasicAttack").locks_movement(),
+		"the first hitstop releases control on time")
 	actor._physics_process(0.02)
 	enemies[3].weapon.activate()
 	enemies[3].weapon._physics_process(0.0)
 	check(parries[0] == 5 and enemies[3].state == EnemyBase.State.STAGGERED,
 		"same window parries a later fourth attack without pressing again")
-	juice.reset_feedback()
+	check(not paused and juice.active_shake_count() == 1 and get_nodes_in_group(&"parry_effects").size() == 1,
+		"later hits in the same parry do not start another freeze or duplicate feedback")
 	check(is_equal_approx(actor.auto_parry_window, 0.2), "auto_parry_window defaults to 0.2s")
 	actor._physics_process(0.18)
 	check(actor._parry_time == 0.0 and actor._auto_parry_time > 0.0 and actor.hurtbox.is_parrying,
@@ -91,17 +109,30 @@ func _run() -> void:
 	check(parries[0] == 6 and enemies[3].state == EnemyBase.State.STAGGERED
 		and is_equal_approx(actor._auto_parry_time, actor.auto_parry_window),
 		"auto-parry triggers on hit and resets the 0.2s timer")
-	juice.reset_feedback()
+	check(not paused, "automatic parry cannot lock the scene again")
 	actor._physics_process(0.15)
 	enemies[3].weapon.activate()
 	enemies[3].weapon._physics_process(0.0)
 	check(parries[0] == 7 and enemies[3].state == EnemyBase.State.STAGGERED
 		and is_equal_approx(actor._auto_parry_time, actor.auto_parry_window),
 		"chained hits keep resetting auto-parry continuously")
-	juice.reset_feedback()
+	check(not paused and actor.time_arts.energy == actor.time_arts.parry_reward
+		and actor.parry_cooldown_left == 0.0, "a chain rewards once and leaves control available")
 	actor._physics_process(actor.auto_parry_window)
 	check(actor._auto_parry_time == 0.0 and not actor.hurtbox.is_parrying,
 		"auto-parry expires after 0.2s without attacks")
+	juice.hitstop(0.02)
+	_parry_key(true)
+	_parry_key(false)
+	juice._tick_hitstop(0.02)
+	check(actor.parry_cooldown_left > 0.0, "a fresh press during hitstop still starts a new parry")
+	enemies[3].weapon.activate()
+	enemies[3].weapon._physics_process(0.0)
+	check(paused and actor.time_arts.energy == 2.0 * actor.time_arts.parry_reward
+		and get_nodes_in_group(&"parry_effects").size() == 2,
+		"a new manual parry has its own hitstop and reward")
+	juice._tick_hitstop(0.09)
+	actor._physics_process(maxf(actor.parry_window, actor.auto_parry_window))
 	enemies[3].weapon.activate()
 	enemies[3].weapon._physics_process(0.0)
 	check(actor.is_dead, "attack after auto-parry expiry still deals lethal damage")

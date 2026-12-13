@@ -45,8 +45,14 @@ func _run() -> void:
 	await process_frame
 	_press(KEY_R)
 	_check(not paused and not portal.get_node(^"Keycap").visible, "living exit guards keep the door locked")
+	# 六个出口守卫至少需要两次更新。先确认门仍锁定，再等待本批守卫就绪。
+	await _until(func() -> bool:
+		return shaft.exit_door_guards.all(func(m): return is_instance_valid(m.enemy)))
 	for marker: Marker2D in shaft.exit_door_guards:
 		_check(is_instance_valid(marker.enemy), "the nearby guard is streamed in")
+		if not is_instance_valid(marker.enemy):
+			quit(1)
+			return
 		marker.enemy.die()
 	await process_frame
 	await process_frame
