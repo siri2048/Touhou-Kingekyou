@@ -55,6 +55,10 @@ func _ready() -> void:
 	hurtbox.trade_weapon = weapon
 	flight_time_left = flight_duration
 	lives_left = life_count
+	_setup_attack_vfx()
+
+
+func _setup_attack_vfx() -> void:
 	_attack_vfx = AttackVfx.new()
 	add_child(_attack_vfx)
 
@@ -82,7 +86,8 @@ func _physics_process(delta: float) -> void:
 		phase = AttackPhase.CHASE
 		velocity.x = 0.0
 	_move_at_time_rate(time_rate)
-	_attack_vfx.advance(phase, _phase_time, _facing)
+	if _attack_vfx != null:
+		_attack_vfx.advance(phase, _phase_time, _facing)
 	queue_redraw()
 
 
