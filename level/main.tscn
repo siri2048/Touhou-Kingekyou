@@ -232,9 +232,10 @@ campaign_stage = 0
 player_lives = 10
 hide_victory_ui = true
 
-[node name="Camera2D" type="Camera2D" parent="Level1" unique_id=165963641 node_paths=PackedStringArray("follow_target")]
+[node name="Camera2D" type="Camera2D" parent="Level1" unique_id=165963641 node_paths=PackedStringArray("follow_target", "shaft_exit_wall")]
 script = ExtResource("s1_10_vertical_camera")
 follow_target = NodePath("../Player")
+shaft_exit_wall = NodePath("../StaticBody2D4/CollisionShape2D")
 
 [node name="Player" parent="Level1" unique_id=32043150 instance=ExtResource("s1_1_fblgx")]
 position = Vector2(250, 250)
