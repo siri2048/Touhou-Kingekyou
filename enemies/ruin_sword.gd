@@ -148,6 +148,9 @@ func _physics_process(delta: float) -> void:
 	_step_afterimages(elapsed)
 
 
+func is_ai_engaged() -> bool:
+	return phase != Phase.IDLE
+
 func _setup_outline() -> void:
 	var outline := Sprite2D.new()
 	outline.name = "Outline"

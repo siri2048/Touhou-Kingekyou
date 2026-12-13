@@ -105,6 +105,15 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 
+func is_ai_engaged() -> bool:
+	match kind:
+		Kind.RED:
+			return _red_alerted
+		Kind.ROLLING:
+			return _roll_started
+		_:
+			return true # Patrol-only variants have no aggro gate.
+
 func _fly_patrol() -> void:
 	if _wall_retreat_left <= 0.0 and (global_position.x - _patrol_origin.x) * _direction >= PATROL_RADIUS:
 		_direction *= -1.0

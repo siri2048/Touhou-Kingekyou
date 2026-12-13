@@ -62,6 +62,7 @@ const RUIN_SWORD_SCENE := preload("res://enemies/ruin_sword.tscn")
 const RUIN_FIGHTER_SCRIPT := preload("res://enemies/ruin_fighter.gd")
 const RUIN_SWORD_SCRIPT := preload("res://enemies/ruin_sword.gd")
 const HEART_PICKUP_SCRIPT := preload("res://common/heart_pickup.gd")
+const HEART_PICKUP_SCENE := preload("res://common/heart_pickup.tscn")
 const OUTLINE_SHADER := preload("res://assets/shaders/kisume_outline_unshaded.gdshader")
 const ZIGZAG_WARNING_TRAIL_SHADER := preload("res://assets/shaders/zigzag_warning_trail.gdshader")
 const TIP_GLOW_SHADER := preload("res://assets/shaders/knife_tip_glow.gdshader")
@@ -213,6 +214,7 @@ const TERRAIN_MASK := 1
 @export var minion_spawn_table: Array[KisumeSpawnEntry] = []
 @export_range(0, 12, 1) var max_active_minions: int = 4
 @export var despawn_minions_on_death: bool = true
+@export var minion_drop_heart_on_death: bool = true
 @export_range(0.0, 1.0, 0.05) var p2_sword_spawn_chance: float = 0.5
 @export_range(16.0, 240.0, 4.0) var minion_sky_spawn_margin: float = 56.0
 @export_range(0.2, 5.0, 0.1) var minion_drop_nocollide_max_time: float = 2.5
@@ -2386,8 +2388,38 @@ func _spawn_minion_from_entry(entry: KisumeSpawnEntry, side: float) -> Node:
 	parent_node.add_child(minion)
 	_register_dropping_minion(minion, floor_y)
 	_spawned_minions.append(minion)
+	if minion_drop_heart_on_death and minion.has_signal(&"died"):
+		minion.connect(&"died", _spawn_minion_heart_drop.bind(minion, weakref(self)), CONNECT_ONE_SHOT)
 	minion_spawned.emit(minion)
 	return minion
+
+
+static func _spawn_minion_heart_drop(minion: Node, boss_ref: WeakRef) -> void:
+	if not is_instance_valid(minion) or not (minion is Node2D):
+		return
+	var boss := boss_ref.get_ref() as KisumeBoss
+	if boss != null and not boss.minion_drop_heart_on_death:
+		return
+	var parent_node: Node = boss._spawn_parent() if boss != null and is_instance_valid(boss) else minion.get_parent()
+	if parent_node == null and minion.get_tree() != null:
+		parent_node = minion.get_tree().current_scene
+	if parent_node == null:
+		return
+	var world_pos: Vector2
+	if minion is EnemyBase and is_instance_valid(minion.hurtbox):
+		world_pos = minion.hurtbox.global_position
+	else:
+		world_pos = (minion as Node2D).global_position + Vector2(0.0, -16.0)
+	if minion.get_script() == RUIN_SWORD_SCRIPT and "_dash_dir" in minion:
+		var dash_dir: Vector2 = minion.get("_dash_dir")
+		if not dash_dir.is_zero_approx():
+			world_pos -= dash_dir.normalized() * 16.0
+	var heart := HEART_PICKUP_SCENE.instantiate() as CharacterBody2D
+	if heart == null:
+		return
+	heart.position = parent_node.to_local(world_pos) if parent_node is Node2D else world_pos
+	heart.velocity = Vector2(randf_range(-40.0, 40.0), -220.0)
+	parent_node.add_child(heart)
 
 
 func _register_dropping_minion(minion: Node2D, floor_y: float) -> void:

@@ -333,7 +333,7 @@ func _on_parried(_data: AttackData, _attacker: Node2D, hit_pos: Vector2) -> void
 
 
 func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void:
-	if is_dead or invincible_mode or _damage_protection_left > 0.0:
+	if is_dead or invincible_mode or _damage_protection_left > 0.0 or time_arts.field_left > 0.0:
 		return
 	var direction := DamageReaction.hit_direction(self, attacker, hurtbox.impact_direction)
 	_damage_reaction.play(animated_sprite, direction, DAMAGE_FLASH_COLOR, damage_flash_duration, damage_visual_recoil)

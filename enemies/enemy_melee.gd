@@ -86,6 +86,9 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+func is_ai_engaged() -> bool:
+	return _engaged
+
 func _tracks_player() -> bool:
 	var distance_limit := maxf(engage_distance, disengage_distance) if _engaged else engage_distance
 	if is_instance_valid(target_player) and not target_player.is_dead \
