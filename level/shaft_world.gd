@@ -3,9 +3,9 @@ extends "res://ui/world.gd"
 const RoomCamera := preload("res://level/shared/shaft_room_camera.gd")
 const SpawnMarker := preload("res://level/shared/enemy_spawn_marker.gd")
 const SpawnRegion := preload("res://level/shared/enemy_spawn_region.gd")
+const TeleportTransition := preload("res://level/shared/teleport_transition.gd")
 const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const DOOR_RANGE := Rect2(-52, -80, 104, 88)
-const TRANSITION_DURATION := 1.0
 
 @export var door_guards: Array[SpawnMarker]
 @export var exit_door_guards: Array[SpawnMarker]
@@ -133,25 +133,18 @@ func _cover_screen(overlay: ColorRect, set_opening: Callable) -> void:
 
 	set_opening.call(1.0)
 	overlay.show()
-	await _tween_transition(overlay, set_opening, 1.0, 0.0).finished
+	await TeleportTransition.tween_opening(overlay, set_opening, 1.0, 0.0).finished
 	# 先绘制一帧全黑，再传送或切换场景。
 	await get_tree().process_frame
 
 
 func _reveal_screen(overlay: ColorRect, set_opening: Callable) -> void:
 	set_opening.call(0.0)
-	await _tween_transition(overlay, set_opening, 0.0, 1.0).finished
+	await TeleportTransition.tween_opening(overlay, set_opening, 0.0, 1.0).finished
 
 	overlay.hide()
 	_transition_active = false
 	get_tree().paused = false
-
-
-func _tween_transition(overlay: ColorRect, set_opening: Callable, from_opening: float, to_opening: float) -> Tween:
-	var tween := overlay.create_tween().set_ignore_time_scale(true)
-	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_method(set_opening, from_opening, to_opening, TRANSITION_DURATION)
-	return tween
 
 
 func _set_iris_opening(opening: float) -> void:
