@@ -23,6 +23,8 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _hit_portrait: TextureRect = _left_contents.get_node("Portrait/Hit")
 @onready var _keys: VBoxContainer = _left_contents.get_node("Keys")
 @onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
+@onready var _berry_icon: TextureRect = _stats.get_node("Strawberries/Icon")
+@onready var _berry_count: Label = _stats.get_node("Strawberries/Count")
 @onready var _riposte_status: Control = _keys.get_node("Controls/Combat/RiposteStatus")
 @onready var _knife_label: Label = _stats.get_node("Skills/Knife/Text")
 @onready var _step_label: Label = _stats.get_node("Skills/Step/Text")
@@ -35,6 +37,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _clocks: Control = _stats.get_node("Meters/TimeEnergy/Clocks")
 @onready var _invincible_label: Label = _stats.get_node_or_null("InvincibleStatus") as Label
 
+var _flying_berries := 0
 var _shown_skills := -1
 var _locked_icon := ShaderMaterial.new()
 var _was_paused := false
@@ -65,6 +68,7 @@ void fragment() {
 	_settings.level_select_requested.connect(_return_to_select)
 	_portrait_hit_timer.timeout.connect(_set_portrait_hit.bind(false))
 	if is_instance_valid(_player):
+		_player.strawberry_collected.connect(_on_strawberry_collected)
 		_player.life_lost.connect(_on_life_lost)
 		_player.max_life_gained.connect(_on_max_life_gained)
 	if _score_config.load(SCORE_PATH) == OK:
@@ -76,6 +80,7 @@ func _process(delta: float) -> void:
 	_advance_max_heart_flights(delta)
 	if not is_instance_valid(_player):
 		return
+	_berry_count.text = "× %d" % (_player.strawberries.size() - _flying_berries)
 	if _invincible_label != null:
 		_invincible_label.visible = _player.invincible_mode
 	_update_invincibility_monitor()
@@ -215,6 +220,26 @@ func _dock_life_status() -> void:
 	_life_status.position = Vector2.ZERO
 	_life_slot.custom_minimum_size.y = 0.0
 	_life_flight_elapsed = -1.0
+
+
+func _on_strawberry_collected(world_pos: Vector2) -> void:
+	_flying_berries += 1
+	var icon := _berry_icon.duplicate() as TextureRect
+	_life_flight.add_child(icon)
+	icon.pivot_offset = icon.size * 0.5
+	icon.global_position = get_viewport().get_canvas_transform() * world_pos - icon.pivot_offset
+	icon.scale = Vector2.ONE * 0.5
+	var pop := icon.global_position + Vector2.UP * 30.0
+	var tween := icon.create_tween()
+	tween.tween_property(icon, "global_position", pop, MAX_HEART_POP_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(icon, "scale", Vector2.ONE * 1.24, MAX_HEART_POP_SECONDS)
+	tween.tween_method(func(t: float) -> void:
+		icon.global_position = _max_heart_flight_position(pop, _berry_icon.global_position, t)
+	, 0.0, 1.0, MAX_HEART_FLY_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(icon, "scale", Vector2.ONE, MAX_HEART_FLY_SECONDS)
+	await tween.finished
+	_flying_berries -= 1
+	icon.queue_free()
 
 
 func _on_max_life_gained(pickup_world_pos: Vector2, amount: int, healed: bool) -> void:

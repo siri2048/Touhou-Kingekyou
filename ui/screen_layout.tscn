@@ -10,6 +10,13 @@
 [ext_resource type="Script" uid="uid://b7hb3eq22ccn4" path="res://ui/keycap_icon.gd" id="8_keycap"]
 [ext_resource type="Script" uid="uid://bhgk6708qtn31" path="res://ui/skill_icon.gd" id="9_skill"]
 
+[ext_resource type="Texture2D" path="res://assets/strawberry.png" id="strawberry"]
+
+[sub_resource type="AtlasTexture" id="StrawberryFirstFrame"]
+atlas = ExtResource("strawberry")
+region = Rect2(0, 0, 10, 13)
+filter_clip = true
+
 [sub_resource type="Gradient" id="Gradient_backdrop"]
 offsets = PackedFloat32Array(0, 0.58, 1)
 colors = PackedColorArray(0.15, 0.23, 0.33, 1, 0.19, 0.27, 0.38, 1, 0.07, 0.11, 0.18, 1)
@@ -309,6 +316,25 @@ offset_top = 10.0
 offset_bottom = -22.0
 mouse_filter = 2
 theme_override_constants/separation = 18
+
+[node name="Strawberries" type="HBoxContainer" parent="Columns/RightHUD/Stats"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Icon" type="TextureRect" parent="Columns/RightHUD/Stats/Strawberries"]
+texture_filter = 1
+custom_minimum_size = Vector2(20, 26)
+layout_mode = 2
+size_flags_vertical = 0
+mouse_filter = 2
+texture = SubResource("StrawberryFirstFrame")
+
+[node name="Count" type="Label" parent="Columns/RightHUD/Stats/Strawberries"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_font_sizes/font_size = 17
+text = "× 0"
 
 [node name="InvincibleStatus" type="Label" parent="Columns/RightHUD/Stats" unique_id=684420974]
 visible = false

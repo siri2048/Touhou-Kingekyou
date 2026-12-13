@@ -17,6 +17,7 @@ signal dash_started(direction: Vector2)
 signal dash_time_changed(remaining: float, capacity: float)
 signal life_lost
 signal max_life_gained(pickup_world_pos: Vector2, amount: int, healed: bool)
+signal strawberry_collected(pickup_world_pos: Vector2)
 signal died
 
 @export_group("Defense")
@@ -175,6 +176,7 @@ var _movement_end := Vector2.ZERO
 var is_dead: bool = false
 var invincible_mode: bool = false
 var life_count: int = 1
+var strawberries := PackedStringArray()
 var lives_left: int = 1
 ## 受击保护无敌帧的剩余时长兼容属性，底层映射到 Hurtbox 的 damage_protection 来源。
 var _damage_protection_left: float:
@@ -377,12 +379,22 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 	died.emit()
 
 
+func collect_strawberry(pickup: Node2D) -> bool:
+	var id := String(get_parent().get_path_to(pickup))
+	if is_dead or strawberries.has(id):
+		return false
+	strawberries.append(id)
+	strawberry_collected.emit(pickup.global_position)
+	return true
+
+
 func capture_progress() -> Dictionary:
 	return {
 		"position": position,
 		"velocity": velocity,
 		"lives": lives_left,
 		"max_lives": life_count,
+		"strawberries": strawberries.duplicate(),
 		"energy": time_arts.energy,
 		"unlocked_skills": time_arts.unlocked_skills,
 		"dash": dash_time_left,
@@ -391,6 +403,10 @@ func capture_progress() -> Dictionary:
 
 
 func restore_progress(data: Dictionary) -> void:
+	strawberries = data.get("strawberries", PackedStringArray())
+	for pickup in get_tree().get_nodes_in_group(&"strawberry_pickups"):
+		if get_parent().is_ancestor_of(pickup) and strawberries.has(String(get_parent().get_path_to(pickup))):
+			pickup.queue_free()
 	position = data["position"]
 	velocity = data["velocity"]
 	life_count = maxi(1, int(data.get("max_lives", life_count)))

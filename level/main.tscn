@@ -1,5 +1,6 @@
 [gd_scene format=4 uid="uid://c7iofdeil1rw6"]
 
+[ext_resource type="PackedScene" path="res://common/strawberry_pickup.tscn" id="strawberry"]
 [ext_resource type="PackedScene" path="res://level/shared/save_point.tscn" id="save_point"]
 [ext_resource type="Script" uid="uid://b07fowgt8xotn" path="res://level/main.gd" id="1_campaign"]
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="s1_1_fblgx"]
@@ -226,6 +227,9 @@ follow_target = NodePath("../Player")
 position = Vector2(250, 250)
 parry_window = 0.18
 parry_cooldown = 0.6
+
+[node name="StrawberryPickup" parent="Level1" instance=ExtResource("strawberry")]
+position = Vector2(76, 2826)
 
 [node name="SavePoints" type="Node2D" parent="Level1"]
 
