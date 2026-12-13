@@ -18,7 +18,8 @@ func update_spawn(player: Node2D, screen_size: Vector2) -> void:
 	var spawn_limit := spawn_screens * spawn_screens
 	var unload_limit := maxf(spawn_screens, despawn_screens) ** 2
 	if is_instance_valid(enemy):
-		if enemy.state == EnemyBase.State.DEAD or enemy.is_queued_for_deletion():
+		# Boss 登场后保留这一场战斗的血量和阶段。
+		if enemy is KisumeBoss or enemy.state == EnemyBase.State.DEAD or enemy.is_queued_for_deletion():
 			return
 		var distance := ((enemy.global_position - player.global_position) / screen_size).length_squared()
 		if distance >= unload_limit and spawn_distance >= unload_limit:
@@ -37,7 +38,12 @@ func update_spawn(player: Node2D, screen_size: Vector2) -> void:
 			enemy.kind = enemy_kind
 		enemy.died.connect(_mark_defeated)
 		enemy.tree_exiting.connect(_on_enemy_exiting.bind(enemy))
-		add_child(enemy)
+		if enemy is KisumeBoss:
+			# Boss 特效使用敌人容器的坐标，保持与预摆时相同的父节点。
+			enemy.transform = transform
+			get_parent().add_child(enemy)
+		else:
+			add_child(enemy)
 
 
 func _mark_defeated() -> void:

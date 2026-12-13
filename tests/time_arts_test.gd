@@ -76,6 +76,58 @@ func _run() -> void:
 	await physics_frame
 
 	var center: Vector2 = player.hurtbox.global_position
+	# A real camera-based 1.5x playfield, not a map-wide target list.
+	var screen := dummy._screen_rect()
+	var original_far_position := farther.global_position
+	farther.global_position += screen.get_center() + Vector2(screen.size.x * 0.8, 0) - farther.hurtbox.global_position
+	check(not arts._is_lockable_enemy(farther), "enemy beyond the expanded playfield cannot be locked")
+	farther.global_position += screen.get_center() + Vector2(screen.size.x * 0.7, 0) - farther.hurtbox.global_position
+	check(arts._is_lockable_enemy(farther), "enemy just outside visible playfield but within 1.5x can be locked")
+	farther.global_position = original_far_position
+	var inactive := preload("res://enemies/enemy_melee.tscn").instantiate()
+	inactive.position = player.position + Vector2(20, 0)
+	current_scene.add_child(inactive)
+	inactive.set_physics_process(false)
+	check(not arts._is_lockable_enemy(inactive), "untriggered melee AI cannot be locked")
+	inactive._engaged = true
+	check(arts._find_nearest_enemy(center) == inactive, "triggered nearby melee AI can be locked")
+	inactive.hurtbox.is_invincible = true
+	check(arts._find_nearest_enemy(center) == dummy, "invincible enemy is skipped")
+	var sword := preload("res://enemies/ruin_sword.tscn").instantiate()
+	sword.position = player.position + Vector2(30, 0)
+	current_scene.add_child(sword)
+	sword.set_physics_process(false)
+	check(not arts._is_lockable_enemy(sword), "idle ancient sword is skipped")
+	sword.phase = sword.Phase.DASH
+	sword.hurtbox.is_invincible = false
+	check(arts._is_lockable_enemy(sword), "vulnerable attacking ancient sword can be locked")
+	sword.hurtbox.is_invincible = true
+	arts._knife_target_enemy = sword
+	arts._resolve_knife_target()
+	check(arts._knife_target_enemy == dummy, "invalidated tracking target reacquires a valid enemy")
+	var wisp := preload("res://enemies/ruin_hazard.tscn").instantiate()
+	wisp.kind = wisp.Kind.WISP
+	wisp.position = player.position + Vector2(130, 0)
+	current_scene.add_child(wisp)
+	wisp.set_physics_process(false)
+	check(not arts._is_lockable_enemy(wisp), "invulnerable wisp is never locked")
+	var red := preload("res://enemies/kedama.tscn").instantiate()
+	red.kind = red.Kind.RED
+	red.position = player.position + Vector2(55, 0)
+	current_scene.add_child(red)
+	red.set_physics_process(false)
+	check(not arts._is_lockable_enemy(red), "unalerted red kedama is skipped")
+	red._red_alerted = true
+	check(arts._is_lockable_enemy(red), "alerted red kedama can be locked")
+	arts._knife_target_enemy = red
+	red.global_position += screen.size * 2.0
+	arts._resolve_knife_target()
+	check(arts._knife_target_enemy == dummy, "tracking target leaving search range is replaced")
+	wisp.queue_free()
+	red.queue_free()
+	inactive.queue_free()
+	sword.queue_free()
+	await physics_frame
 	await key(KEY_E)
 	check(arts.has_node("KnifePlaceWindup") and arts.knife_cast_left > 0.0 and arts.energy == 100.0,
 		"E telegraphs placement before any knife appears")
@@ -137,8 +189,8 @@ func _run() -> void:
 	check(visible_tail_after_exit and not arts.has_active_knives(),
 		"the trail stays after the blade exits and the knives eventually free")
 
-	dummy.queue_free()
-	farther.queue_free()
+	for remaining_enemy in get_nodes_in_group(&"enemies"):
+		remaining_enemy.queue_free()
 	await key(KEY_E)
 	for _frame in range(36):
 		await physics_frame
@@ -160,6 +212,9 @@ func _run() -> void:
 	check(player.position.x > -60.0 and player.position.x <= -48.0 and not player.is_dashing,
 		"Q moves the body up to the first wall")
 	check(is_equal_approx(player.dash_time_left, charge - arts.step_dash_cost), "step spends the specified dash charge")
+	var trail := arts.get_node_or_null("TimeStepTrail") as Node2D
+	check(trail != null and (trail.get_child(0) as Line2D).points[-1].is_equal_approx(player.global_position - step_origin),
+		"step trail ends at actual collision-limited destination")
 	await key(KEY_Q)
 	for i in range(8):
 		await physics_frame
@@ -191,23 +246,14 @@ func _run() -> void:
 		"pressing F again does not restart the windup")
 	for _frame in range(ceili(arts.field_windup * Engine.physics_ticks_per_second) + 2):
 		await physics_frame
-	check(arts.energy == 0.0 and arts.field_left > 0.0, "F spends 60 energy on a timed local field")
-	check(not is_instance_valid(cue) and arts._field_fx.global_position.is_equal_approx(cast_origin),
-		"the windup is removed and the field opens at the previewed point")
-	player.position = cast_origin
-	check(is_equal_approx(enemy._time_rate(), 0.35), "enemy in the field uses 35 percent speed")
-	enemy.phase = enemy.AttackPhase.WINDUP
-	enemy._phase_time = 0.4
-	enemy.velocity = Vector2(100.0, 0.0)
-	var enemy_x := enemy.position.x
-	enemy._physics_process(0.2)
-	check(is_equal_approx(enemy._phase_time, 0.33), "field slows enemy attack timing")
-	check(absf(enemy.position.x - enemy_x - 35.0 / 60.0) < 0.05 and enemy.velocity.x == 100.0,
-		"field scales displacement without permanently reducing the enemy's velocity")
+	check(arts.energy == 0.0 and arts.field_left > 0.0, "F spends 60 energy on global time stop")
+	check(enemy.process_mode == Node.PROCESS_MODE_DISABLED and player.can_process(),
+		"the enemy freezes while the player remains active")
+	check(player.hurtbox.is_invincible, "the player is invincible during time stop")
 	enemy.position.x += 220.0
-	check(enemy._time_rate() == 1.0, "enemy outside the field acts at its regular speed")
+	check(enemy._time_rate() == 0.0, "distant enemies also freeze")
 	arts._physics_process(2.0)
-	check(arts.field_left == 0.0 and arts.rate_at(player.position) == 1.0, "field expiry restores time rate")
+	check(arts.field_left == 0.0 and arts.rate_at(player.position) == 1.0 and not player.hurtbox.is_invincible and enemy.process_mode != Node.PROCESS_MODE_DISABLED, "field expiry restores time rate")
 	await key(KEY_F)
 	check(arts.energy == 0.0 and arts.field_left == 0.0 and arts.field_cast_left == 0.0,
 		"F cannot start a windup without sufficient energy")

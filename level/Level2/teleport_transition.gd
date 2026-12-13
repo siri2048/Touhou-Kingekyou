@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FollowCamera := preload("res://ui/vertical_follow_camera.gd")
+const LevelWorld := preload("world.gd")
 const DURATION := 1.0
 
 
@@ -25,3 +26,6 @@ static func move_player(player: CharacterBody2D, camera: FollowCamera, position:
 	camera.reset_smoothing()
 	camera.reset_physics_interpolation()
 	camera.force_update_scroll()
+	# 亮屏前关卡仍暂停，主动检查传送落点附近的 Boss。
+	var world: LevelWorld = player.get_parent()
+	world.spawn_boss_near_player()

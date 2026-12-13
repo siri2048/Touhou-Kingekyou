@@ -285,6 +285,9 @@ func _physics_process(delta: float) -> void:
 		record_stomp_motion()
 
 
+func is_ai_engaged() -> bool:
+	return kind == Kind.SPIDER and _spider_engaged
+
 func _update_spider(delta: float) -> void:
 	_silk_left = maxf(0.0, _silk_left - delta)
 	velocity.x = 0.0
