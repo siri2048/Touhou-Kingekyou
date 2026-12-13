@@ -43,6 +43,8 @@ func _run() -> void:
 	await process_frame
 	await _check_sword()
 	await _check_fairy()
+	await _check_fairy_cliff_attack()
+	await _check_fairy_astar_navigation()
 	print("RUINS ENEMIES: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -623,7 +625,7 @@ func _check_shield_attack_range() -> void:
 		check(skel._tracks_player(), "skeleton keeps pursuing just inside three screens")
 		_place_player(Vector2(root.get_visible_rect().size.x * 3.0, 0))
 		check(not skel._tracks_player() and not skel._engaged, "skeleton drops pursuit at three screens")
-		_place_player(Vector2(1000, 0))
+		_place_player(Vector2(2400, 0))
 		check(not skel._tracks_player(), "skeleton waits until the player returns to sight")
 		skel.queue_free()
 	await process_frame
@@ -952,8 +954,9 @@ func _check_fairy() -> void:
 	_place_player(Vector2(58, 0))
 	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/self.png")
 		and fairy.hit_flash_sprite.hframes == 1 and fairy.hit_flash_sprite.vframes == 1
-		and fairy._held_weapon.texture == load("res://assets/characters/old-capital-fairy/weapon.png"),
-		"old capital fairy uses self.png and weapon.png on spawn")
+		and fairy._held_weapon.texture == load("res://assets/characters/old-capital-fairy/weapon.png")
+		and fairy.life_count == 3 and fairy.lives_left == 3,
+		"old capital fairy uses self.png and weapon.png with 3 lives on spawn")
 	await _frames(4)
 	check(fairy._strike == fairy.Strike.HEAVY and fairy._windup_total > 0.8,
 		"the fairy starts with the slower gold heavy strike")
@@ -961,45 +964,98 @@ func _check_fairy() -> void:
 		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2
 		and fairy.hit_flash_sprite.frame <= 4 and fairy.hit_flash_sprite.flip_h,
 		"fairy heavy windup plays attack.png preparation frames facing right")
+	check(fairy._tip_glow.visible and not fairy._attack_vfx._charge.visible,
+		"fairy heavy windup shows custom club-head glint instead of generic orange charge")
+	for old_flash in get_nodes_in_group(&"muramasa_flash_effects"):
+		if is_instance_valid(old_flash):
+			old_flash.queue_free()
+	await process_frame
+	fairy._phase_time = 0.14
+	await _frames(2)
+	var heavy_peak_head_y: float = fairy._fairy_weapon_head_local.y
+	var windup_end_angle: float = fairy._fairy_weapon_angle
+	var heavy_flashes := get_nodes_in_group(&"muramasa_flash_effects")
+	check(heavy_flashes.size() == 1
+		and heavy_flashes[0].flash_color.r > 0.9 and heavy_flashes[0].flash_color.g > 0.6 and heavy_flashes[0].flash_color.b < 0.35,
+		"fairy heavy windup fires a gold MuramasaFlashVfx warning")
 	fairy._begin_swing()
 	fairy._update_pose()
+	check(absf(windup_end_angle - fairy._fairy_weapon_angle) < 0.35,
+		"fairy heavy weapon angle transitions continuously from windup to swing")
 	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/attack.png")
 		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2
 		and fairy.hit_flash_sprite.frame >= 5,
 		"fairy heavy swing plays attack.png strike frames")
+	player.hurtbox.is_invincible = true
+	await _frames(9)
+	check(fairy._fairy_impact_triggered and not get_nodes_in_group(&"fairy_impact_dust").is_empty(),
+		"fairy heavy smash spawns ground impact dust particles")
+	player.hurtbox.clear_invincibility()
 	_key(KEY_I)
 	fairy.weapon.parry_by(player.hurtbox)
 	check(fairy.state == EnemyBase.State.STAGGERED, "parrying the heavy strike stuns the fairy")
+	check(fairy._fairy_parried_heavy, "parrying heavy strike triggers self-bonk stagger state")
 	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/self.png")
 		and fairy.hit_flash_sprite.hframes == 1 and fairy.hit_flash_sprite.vframes == 1,
 		"parried fairy switches back to self.png during stagger")
+	await _frames(16)
+	check(fairy._fairy_self_bonk_played, "parried heavy fairy bonks herself dizzy after rebound")
 	fairy.state = EnemyBase.State.IDLE
+	fairy.position = Vector2.ZERO
+	fairy.velocity = Vector2.ZERO
 	fairy.set_physics_process(false)
 	_place_player(Vector2(143, 0))
 	player.animated_sprite.flip_h = false
 	await _frames(3)
+	for old_flash in get_nodes_in_group(&"muramasa_flash_effects"):
+		if is_instance_valid(old_flash):
+			old_flash.queue_free()
+	await process_frame
 	fairy._facing = 1.0
 	fairy._begin_windup(fairy.Strike.SWEEP)
+	fairy._phase_time = 0.14
+	fairy._physics_process(1.0 / 60.0)
+	var sweep_flashes := get_nodes_in_group(&"muramasa_flash_effects")
+	check(fairy._tip_glow.visible
+		and fairy._fairy_weapon_head_local.y > heavy_peak_head_y + 20.0
+		and sweep_flashes.size() == 1
+		and sweep_flashes[0].flash_color.r > 0.9 and sweep_flashes[0].flash_color.g < 0.35,
+		"fairy charged sweep uses a lower rear-coil silhouette with red warning glint and flash")
 	fairy._begin_swing()
 	var lives := int(player.lives_left)
+	player.get_node("BasicAttack")._parry_followup_left = 0.0
 	player.parry_cooldown_left = 0.0
 	player._start_parry()
 	var waves := fairy.get_children().filter(func(node: Node): return node.get_script() == load("res://enemies/ruin_wave.gd"))
 	var wave: Node = waves.back()
+	var wave_light := wave.get_node_or_null(^"AttackPointLight") as PointLight2D
+	check(not wave._strike.attack_data.is_parryable
+		and wave_light != null and wave_light.color.r > 0.9 and wave_light.color.g < 0.35 and wave_light.color.b < 0.35,
+		"妖精远程剑气为红光且标记为不可弹反")
 	wave._strike.parry_by(player.hurtbox)
-	check(player.lives_left == lives and not wave._strike.active and player.get_node("BasicAttack")._parry_followup_left > 0.0,
-		"原本只能防御的白色剑波现在可被现有弹反窗口弹反")
+	var hit_with_parry: bool = player.hurtbox.receive_hit(wave._strike.attack_data, fairy, player.hurtbox.global_position, Vector2.RIGHT, wave._strike)
+	check(hit_with_parry and player.lives_left == lives - 1 and wave._strike.active and is_zero_approx(player.get_node("BasicAttack")._parry_followup_left),
+		"开启弹反窗口时也无法弹反红色剑气，且仍正常造成伤害")
 	player.hurtbox.is_parrying = false
+	player.hurtbox.clear_invincibility()
+	player._damage_protection_left = 0.0
 	fairy._begin_swing()
 	waves = fairy.get_children().filter(func(node: Node): return node.get_script() == load("res://enemies/ruin_wave.gd"))
 	wave = waves.back()
 	player.hurtbox.receive_hit(wave._strike.attack_data, fairy, player.hurtbox.global_position, Vector2.RIGHT, wave._strike)
-	check(player.lives_left == lives - 1, "没有弹反窗口时剑波正常造成伤害")
+	check(player.lives_left == lives - 2, "没有弹反窗口时红色剑气正常造成伤害")
+	for old_flash in get_nodes_in_group(&"muramasa_flash_effects"):
+		if is_instance_valid(old_flash):
+			old_flash.queue_free()
+	await process_frame
+	await physics_frame
 	_place_player(Vector2(0, -70))
 	fairy.phase = fairy.AttackPhase.CHASE
 	fairy._update_attack(1.0 / 60.0)
-	check(fairy._strike == fairy.Strike.UPPERCUT and fairy._windup_total <= 0.15,
-		"the fairy's anti-air has a short windup")
+	fairy._physics_process(1.0 / 60.0)
+	check(fairy._strike == fairy.Strike.UPPERCUT and fairy._windup_total <= 0.15
+		and not fairy._tip_glow.visible and get_nodes_in_group(&"muramasa_flash_effects").is_empty(),
+		"the fairy's anti-air has a short windup with no large telegraph flash")
 	fairy.state = EnemyBase.State.IDLE
 	fairy.phase = fairy.AttackPhase.CHASE
 	fairy.velocity = Vector2(-120.0, 0.0)
@@ -1009,7 +1065,7 @@ func _check_fairy() -> void:
 		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2
 		and not fairy.hit_flash_sprite.flip_h,
 		"grounded moving fairy plays 4x2 walk.png facing left")
-	_place_player(Vector2(1000, 0))
+	_place_player(Vector2(2400, 0))
 	fairy.position = Vector2(0, -120)
 	fairy.velocity = Vector2(-120.0, -40.0)
 	fairy.set_physics_process(true)
@@ -1017,7 +1073,246 @@ func _check_fairy() -> void:
 	check(fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/fly.png")
 		and fairy.hit_flash_sprite.hframes == 4 and fairy.hit_flash_sprite.vframes == 2,
 		"airborne fairy plays 4x2 fly.png")
+
+	# 羽翼缓降滑翔：脱战或未主动飞行时下落速度受限，并继续播放 fly.png
+	fairy.position = Vector2(0, -180)
+	fairy.velocity = Vector2(0.0, 500.0)
+	await _frames(4)
+	check(fairy.velocity.y <= fairy.fairy_glide_max_fall_speed + 20.0
+		and fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/fly.png"),
+		"disengaged airborne fairy glides with capped fall speed and fly.png")
+
+	# 主动起飞追击高处玩家：离开地面并进入飞行状态，播放 4x2 fly.png、机身后倾/前倾与羽翼粒子
+	fairy.position = Vector2(0, 0)
+	fairy.velocity = Vector2.ZERO
+	await _frames(2)
+	_place_player(Vector2(160, -110))
+	var prev_fly_phase: float = fairy._fairy_fly_phase
+	await _frames(18)
+	check(fairy._fairy_flying
+		and fairy.position.y < -10.0
+		and fairy.hit_flash_sprite.texture == load("res://assets/characters/old-capital-fairy/fly.png")
+		and absf(fairy.hit_flash_sprite.rotation) > 0.01
+		and fairy._fairy_wing_particles.emitting
+		and fairy._fairy_fly_phase != prev_fly_phase,
+		"fairy takes off to pursue elevated player with banking fly animation and wing particles")
+
+	# 同层中远距离疾飞突进
+	fairy.position = Vector2(-180, 0)
+	fairy.velocity = Vector2.ZERO
+	fairy._fairy_flying = false
+	fairy.phase = fairy.AttackPhase.CHASE
+	await _frames(2)
+	_place_player(Vector2(140, 0))
+	await _frames(4)
+	check(fairy._fairy_flying,
+		"fairy takes off into winged rush when pursuing from beyond takeoff distance")
+
+	# 旧都妖精拥有 3 点生命：前两次命中扣血不致死且不误触发自砸晕眩，第三次命中死亡
+	var dmg := AttackData.new()
+	dmg.damage = 10
+	fairy.state = EnemyBase.State.IDLE
+	fairy._strike = fairy.Strike.HEAVY
+	fairy.hurtbox.clear_invincibility()
+	fairy._life_invulnerability = 0.0
+	fairy.take_damage(dmg, player)
+	check(fairy.lives_left == 2 and fairy.state != EnemyBase.State.DEAD and not fairy._fairy_parried_heavy,
+		"first hit reduces fairy lives from 3 to 2 without triggering self-bonk")
+	fairy.hurtbox.clear_invincibility()
+	fairy._life_invulnerability = 0.0
+	fairy.take_damage(dmg, player)
+	check(fairy.lives_left == 1 and fairy.state != EnemyBase.State.DEAD,
+		"second hit reduces fairy lives from 2 to 1")
+	fairy.hurtbox.clear_invincibility()
+	fairy._life_invulnerability = 0.0
+	fairy.take_damage(dmg, player)
+	check(fairy.lives_left == 0 and fairy.state == EnemyBase.State.DEAD,
+		"third hit defeats the 3-life fairy")
+	if is_instance_valid(fairy):
+		fairy.queue_free()
+
+
+func _check_fairy_cliff_attack() -> void:
+	var ledge := _solid(Vector2(140, -110), Vector2(180, 24))
+	await _frames(2)
+	_place_player(Vector2(66, -122))
+	player.life_count = 30
+	player.lives_left = 30
+	var start_lives := int(player.lives_left)
+
+	var fairy := _spawn_fighter(2, Vector2(-20, 0))
+	var entered_windup := false
+	for _i in range(180):
+		await physics_frame
+		if fairy.phase == fairy.AttackPhase.WINDUP:
+			entered_windup = true
+			break
+	check(entered_windup and fairy._fairy_air_attack_hover and fairy._fairy_wing_particles.emitting,
+		"fairy flying up to a cliff-edge player hovers with wings instead of dropping during windup")
+
+	var max_y_during_attack := fairy.global_position.y
+	var swing_y := INF
+	var entered_swing := false
+	for _i in range(100):
+		await physics_frame
+		if fairy.phase == fairy.AttackPhase.WINDUP or fairy.phase == fairy.AttackPhase.SWING:
+			max_y_during_attack = maxf(max_y_during_attack, fairy.global_position.y)
+		if fairy.phase == fairy.AttackPhase.SWING and not entered_swing:
+			entered_swing = true
+			swing_y = fairy.global_position.y
+		if fairy.phase == fairy.AttackPhase.RECOVER:
+			break
+	check(entered_swing
+		and max_y_during_attack <= player.global_position.y + 44.0
+		and absf(swing_y - player.global_position.y) < 28.0
+		and player.lives_left < start_lives,
+		"fairy maintains cliff height during windup/swing and lands the attack (max_y=%.1f, swing_y=%.1f, lives=%d/%d)" % [max_y_during_attack, swing_y, player.lives_left, start_lives])
+
+	# 悬空重砸被弹反时退出悬停并受重力下落
 	fairy.queue_free()
+	await process_frame
+	_place_player(Vector2(54, -122))
+	var hover_fairy := _spawn_fighter(2, Vector2(-12, -122))
+	hover_fairy.phase = hover_fairy.AttackPhase.CHASE
+	hover_fairy._facing = 1.0
+	hover_fairy._begin_windup(hover_fairy.Strike.HEAVY)
+	await _frames(2)
+	check(hover_fairy._fairy_air_attack_hover, "mid-air heavy windup enters attack hover")
+	hover_fairy._begin_swing()
+	player.parry_cooldown_left = 0.0
+	player._start_parry()
+	hover_fairy.weapon.parry_by(player.hurtbox)
+	await _frames(10)
+	check(hover_fairy.state == EnemyBase.State.STAGGERED
+		and not hover_fairy._fairy_air_attack_hover
+		and hover_fairy.global_position.y > -118.0,
+		"parrying a hovering fairy clears attack hover so she falls during stagger")
+
+	hover_fairy.queue_free()
+	ledge.queue_free()
+	await process_frame
+
+
+func _check_fairy_astar_navigation() -> void:
+	# 1) 高墙绕飞 + A* 路径点可观测
+	var tall_wall := _solid(Vector2(0, -65), Vector2(24, 130))
+	await _frames(2)
+	_place_player(Vector2(110, 0))
+	var fairy := _spawn_fighter(2, Vector2(-110, 0))
+	var saw_astar_path := false
+	var cleared_wall := false
+	for _i in range(240):
+		await physics_frame
+		if fairy.get_fairy_navigation_path().size() >= 1:
+			saw_astar_path = true
+		if fairy.phase != fairy.AttackPhase.CHASE:
+			cleared_wall = true
+			break
+	check(saw_astar_path and cleared_wall,
+		"fairy A* builds an active path and navigates over a tall dividing wall (saw_path=%s, pos=%s)" % [saw_astar_path, fairy.global_position])
+	fairy.queue_free()
+	tall_wall.queue_free()
+	await process_frame
+
+	# 2) 双层 S 型错位平台迷宫
+	var mid_platform := _solid(Vector2(-60, -108), Vector2(342, 24))
+	var top_platform := _solid(Vector2(60, -216), Vector2(342, 24))
+	await _frames(2)
+	_place_player(Vector2(110, -228))
+	fairy = _spawn_fighter(2, Vector2(-110, 0))
+	var climbed_s_curve := false
+	for _i in range(720):
+		await physics_frame
+		if fairy.phase != fairy.AttackPhase.CHASE:
+			climbed_s_curve = true
+			break
+	check(climbed_s_curve,
+		"fairy A* navigates a 2-floor S-curve maze to engage upper player (end=%s)" % fairy.global_position)
+	fairy.queue_free()
+	mid_platform.queue_free()
+	top_platform.queue_free()
+	await process_frame
+
+	# 3) 目标位于 48px 低矮夹角（妖精 42x61 身体无法重叠终点，仍应在攻击距离内停稳并出招）
+	var mid_barrier := _solid(Vector2(0, -45), Vector2(20, 90))
+	var low_overhang := _solid(Vector2(170, -60), Vector2(122, 24))
+	await _frames(2)
+	_place_player(Vector2(160, 0))
+	fairy = _spawn_fighter(2, Vector2(-110, 0))
+	var reached_nook_range := false
+	for _i in range(360):
+		await physics_frame
+		if fairy.phase != fairy.AttackPhase.CHASE:
+			reached_nook_range = true
+			break
+	check(reached_nook_range,
+		"fairy A* reaches attack range when player sits inside a low-ceiling wall nook (end=%s)" % fairy.global_position)
+	fairy.queue_free()
+	mid_barrier.queue_free()
+	low_overhang.queue_free()
+	await process_frame
+
+	# 4) 移动目标动态重规划不卡死悬停
+	var divider := _solid(Vector2(0, -60), Vector2(24, 120))
+	await _frames(2)
+	var dynamic_targets := [Vector2(80, 0), Vector2(125, 0), Vector2(170, 0), Vector2(125, 0)]
+	_place_player(dynamic_targets[0])
+	fairy = _spawn_fighter(2, Vector2(-140, 0))
+	var caught_moving_target := false
+	for frame_idx in range(480):
+		if frame_idx > 0 and frame_idx % 30 == 0:
+			var slot := int(frame_idx / 30) % dynamic_targets.size()
+			_place_player(dynamic_targets[slot])
+		await physics_frame
+		if fairy.phase != fairy.AttackPhase.CHASE:
+			caught_moving_target = true
+			break
+	check(caught_moving_target,
+		"fairy A* keeps moving and reaches a shifting target across a wall without stalling (end=%s)" % fairy.global_position)
+	fairy.queue_free()
+	divider.queue_free()
+	await process_frame
+
+	# 5) 接战后在三屏内持续追击（突破原 640px 上限），超过三屏才脱战
+	_place_player(Vector2(0, 0))
+	fairy = _spawn_fighter(2, Vector2.ZERO)
+	fairy._engaged = true
+	_place_player(Vector2(1000, 0))
+	check(fairy._tracks_player(), "engaged fairy keeps pursuing beyond 640px (at 1000px)")
+	var screen_width: float = fairy._screen_rect().size.x
+	_place_player(Vector2(screen_width * 3.0 - 1.0, 0))
+	check(fairy._tracks_player(), "engaged fairy keeps pursuing just inside three screens")
+	_place_player(Vector2(screen_width * 3.0, 0))
+	check(not fairy._tracks_player() and not fairy._engaged, "engaged fairy disengages at three screens")
+	fairy.queue_free()
+	await process_frame
+
+	# 6) 远距离（~1100px）跨双高墙追击持续跑动的玩家（不脱战、不在半途悬停卡死）
+	var long_floor := _solid(Vector2(590, -404), Vector2(1420, 32))
+	var wall_a := _solid(Vector2(280, -480), Vector2(24, 120))
+	var wall_b := _solid(Vector2(680, -480), Vector2(24, 120))
+	await _frames(2)
+	_place_player(Vector2(360, -420))
+	fairy = _spawn_fighter(2, Vector2(-40, -420))
+	await _frames(4)
+	_place_player(Vector2(760, -420))
+	var shifted_far := false
+	var caught_long_range := false
+	for frame_idx in range(720):
+		if not shifted_far and frame_idx >= 45:
+			shifted_far = true
+			_place_player(Vector2(1060, -420))
+		await physics_frame
+		if fairy.phase != fairy.AttackPhase.CHASE:
+			caught_long_range = true
+			break
+	check(caught_long_range and fairy._engaged,
+		"fairy A* sustains ~1100px multi-wall pursuit of a running target (pos=%s, engaged=%s)" % [fairy.global_position, fairy._engaged])
+	fairy.queue_free()
+	long_floor.queue_free()
+	wall_a.queue_free()
+	wall_b.queue_free()
+	await process_frame
 
 
 func _check_stomp_ignored(enemy: EnemyBase, body: CollisionShape2D, label: String, offset_x := 0.0) -> void:
