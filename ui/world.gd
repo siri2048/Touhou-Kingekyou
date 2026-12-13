@@ -224,6 +224,28 @@ func _restore_saved_progress() -> void:
 				pickup.queue_free()
 	$Camera2D.snap_follow_center()
 	_duel_hud.restore_score(data["score"])
+	if data.get("fade_in_on_load", false):
+		_reveal_checkpoint()
+
+
+func _reveal_checkpoint() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "CheckpointFade"
+	layer.layer = 102
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var overlay := ColorRect.new()
+	overlay.color = Color.BLACK
+	layer.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	get_tree().paused = true
+	_duel_hud.set_process_unhandled_input(false)
+	await get_tree().create_timer(0.1, true, false, true).timeout
+	await SceneTransition.fade(overlay, 0.0).finished
+	layer.queue_free()
+	_duel_hud.set_process_unhandled_input(true)
+	get_tree().paused = false
 
 
 func set_kedama_counts(counts: PackedInt32Array) -> void:
@@ -519,15 +541,6 @@ func _on_level_exit_entered(body: Node2D) -> void:
 func next_stage_after_exit() -> int:
 	var next_stage := campaign_stage + 1
 	return next_stage if _level_completed and next_stage < CampaignSave.LEVEL_NAMES.size() else -1
-
-
-func resume_music() -> void:
-	if _player.is_dead:
-		_bgm.play(BackgroundMusic.FALL)
-	elif _level_completed or (_opponent_defeated and not hide_victory_ui):
-		_bgm.play(BackgroundMusic.CLEAR)
-	else:
-		_play_battle_music()
 
 
 func _mount_boss_action_panel() -> void:

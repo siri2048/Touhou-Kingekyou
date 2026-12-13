@@ -80,8 +80,10 @@ func _run() -> void:
 		_check(current_scene.has_node(^"CheckpointMap/LevelSelect"), "settings open the checkpoint map")
 		_expect("map")
 		_press(KEY_ESCAPE)
-		await process_frame
-		_expect(["shaft", "wind", "clear"][index], index != 2)
+		await scene_changed
+		_check(not paused and current_scene.scene_file_path == "res://ui/start.tscn",
+			"Escape on the map returns to the active title screen")
+		_expect("title")
 
 	paused = false
 	change_scene_to_file("res://level/shared/exit_map.tscn")

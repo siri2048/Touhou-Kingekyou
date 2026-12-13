@@ -4,7 +4,7 @@
 
 [node name="BeginStory" unique_id=1285818498 instance=ExtResource("1_opening")]
 next_scene_path = "res://level/main.tscn"
-previous_scene_fades_out = true
+fade_in_duration = 1.0
 
 [node name="Line" parent="Dialogue" parent_id_path=PackedInt32Array(2117718347) index="1" unique_id=804347798]
 grow_horizontal = 2

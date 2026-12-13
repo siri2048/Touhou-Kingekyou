@@ -129,7 +129,7 @@ func _run() -> void:
 	world = _active_world()
 	player = world.get_node(^"Player") as CharacterBody2D
 	player.set_physics_process(false)
-	await process_frame
+	await _check_load_fade(world)
 	check(world.campaign_stage == 0 and player.global_position.is_equal_approx(destination)
 		and player.lives_left == 3 and is_equal_approx(player.time_arts.energy, 39.0)
 		and is_equal_approx(player.dash_time_left, 0.42) and player.animated_sprite.flip_h,
@@ -160,11 +160,11 @@ func _run() -> void:
 	_press(KEY_J)
 	await scene_changed
 	world = _active_world()
-	check(not paused and world.campaign_stage == 1 and CampaignSave.active_slot == 2,
-		"loading slot 2 from the title resumes that slot")
 	player = world.get_node(^"Player")
 	player.set_physics_process(false)
-	await process_frame
+	await _check_load_fade(world)
+	check(not paused and world.campaign_stage == 1 and CampaignSave.active_slot == 2,
+		"loading slot 2 from the title resumes that slot")
 	var saved_position: Vector2 = CampaignSave.read_slot(2)["position"]
 	check(player.global_position.is_equal_approx(world.to_global(saved_position))
 		and player.position.is_equal_approx(saved_position) and world.position.x > 0,
@@ -194,6 +194,23 @@ func _run() -> void:
 		DirAccess.remove_absolute(CampaignSave.slot_path(slot))
 	print("CAMPAIGN SAVE: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+
+func _check_load_fade(world: Node) -> void:
+	await process_frame
+	var layer := world.get_node_or_null(^"CheckpointFade") as CanvasLayer
+	check(paused and layer != null and layer.get_child(0).color == Color.BLACK,
+		"loading a title slot starts fully black")
+	var fading := false
+	for frame in 120:
+		if not paused or not is_instance_valid(layer):
+			break
+		var alpha: float = layer.get_child(0).color.a
+		if alpha > 0.0 and alpha < 1.0:
+			fading = true
+		await process_frame
+	check(fading and not paused and not world.has_node(^"CheckpointFade"),
+		"the load fade reveals gameplay and releases pause")
 
 
 func _active_world() -> Node:
