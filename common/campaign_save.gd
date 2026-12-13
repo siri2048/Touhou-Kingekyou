@@ -2,15 +2,18 @@ extends RefCounted
 
 const VERSION := 1
 const SLOT_COUNT := 3
-const LEVELS := [
-	"res://level/Level1/main.tscn",
-	"res://level/Level2/main.tscn",
-	"res://level/Level3/main.tscn",
+const MAIN_SCENE := "res://level/main.tscn"
+# Version 1 saves previously used these paths as their stage identifiers.
+const LEGACY_LEVEL_SCENES := [
+	"res://level/level1/main.tscn",
+	"res://level/level2/main.tscn",
+	"res://level/level3/main.tscn",
 ]
 const LEVEL_NAMES := ["间歇泉竖井", "地底风穴", "灼热地狱"]
 
 static var save_path := "user://campaign.cfg"
 static var active_slot := 0
+static var _entry_stage := 0
 static var _pending: Dictionary = {}
 static var _seen_monsters := PackedStringArray()
 
@@ -19,6 +22,22 @@ static func begin_new_game() -> void:
 	_pending.clear()
 	_seen_monsters.clear()
 	active_slot = 0
+	_entry_stage = 0
+
+
+static func open_stage(tree: SceneTree, index: int) -> Error:
+	if index < 0 or index >= LEVEL_NAMES.size():
+		return ERR_INVALID_PARAMETER
+	var result := tree.change_scene_to_file(MAIN_SCENE)
+	if result == OK:
+		_entry_stage = index
+	return result
+
+
+static func take_entry_stage() -> int:
+	var index := _entry_stage
+	_entry_stage = 0
+	return index
 
 
 static func slot_path(slot: int) -> String:
@@ -38,6 +57,8 @@ static func read_slot(slot: int) -> Dictionary:
 	var data: Variant = file.get_value("save", "progress", {})
 	if not data is Dictionary or not _valid_progress(data):
 		return {}
+	data["stage"] = _progress_stage(data)
+	data["scene"] = MAIN_SCENE
 	var seen: Variant = file.get_value("save", "seen_monsters", PackedStringArray())
 	data["seen_monsters"] = seen if seen is PackedStringArray else PackedStringArray()
 	return data
@@ -48,6 +69,8 @@ static func save(slot: int, progress: Dictionary) -> Error:
 	if path.is_empty() or not _valid_progress(progress):
 		return ERR_INVALID_DATA
 	var data := progress.duplicate()
+	data["stage"] = _progress_stage(data)
+	data["scene"] = MAIN_SCENE
 	data["saved_at"] = Time.get_datetime_string_from_system(false, true)
 	data["save_order"] = _save_order(read_slot(latest_slot())) + 1
 	data["seen_monsters"] = _seen_monsters.duplicate()
@@ -83,7 +106,7 @@ static func load_into(tree: SceneTree, slot: int) -> Error:
 	var data := read_slot(slot)
 	if data.is_empty():
 		return ERR_FILE_CORRUPT if FileAccess.file_exists(path) else ERR_FILE_NOT_FOUND
-	var result := tree.change_scene_to_file(data["scene"])
+	var result := open_stage(tree, data["stage"])
 	if result == OK:
 		_pending = data
 		_seen_monsters = data["seen_monsters"].duplicate()
@@ -92,8 +115,8 @@ static func load_into(tree: SceneTree, slot: int) -> Error:
 	return result
 
 
-static func take_pending(scene_path: String) -> Dictionary:
-	if _pending.get("scene", "") != scene_path:
+static func take_pending(stage: int) -> Dictionary:
+	if _pending.get("stage", -1) != stage:
 		return {}
 	var data := _pending
 	_pending = {}
@@ -118,7 +141,7 @@ static func mark_monster_seen(monster_id: String) -> bool:
 static func _valid_progress(data: Dictionary) -> bool:
 	var position: Variant = data.get("position")
 	var velocity: Variant = data.get("velocity")
-	return data.get("scene", "") in LEVELS \
+	return _progress_stage(data) >= 0 \
 		and position is Vector2 and position.is_finite() \
 		and velocity is Vector2 and velocity.is_finite() \
 		and data.get("lives", 0) is int and data["lives"] > 0 \
@@ -126,6 +149,16 @@ static func _valid_progress(data: Dictionary) -> bool:
 		and data.get("face_right") is bool \
 		and data.get("defeated") is PackedStringArray \
 		and _valid_meter(data.get("energy")) and _valid_meter(data.get("dash"))
+
+
+static func _progress_stage(data: Dictionary) -> int:
+	var scene: Variant = data.get("scene")
+	if not scene is String:
+		return -1
+	if scene == MAIN_SCENE:
+		var stage: Variant = data.get("stage")
+		return stage if stage is int and stage >= 0 and stage < LEVEL_NAMES.size() else -1
+	return LEGACY_LEVEL_SCENES.find(scene.to_lower())
 
 
 static func _valid_meter(value: Variant) -> bool:

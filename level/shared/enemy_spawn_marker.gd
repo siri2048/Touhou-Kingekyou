@@ -1,6 +1,8 @@
 extends Marker2D
 ## Lightweight placement marker; only nearby enemies are instantiated.
 
+signal enemy_defeated
+
 @export var enemy_scene: PackedScene
 @export var enemy_kind := 0
 @export_range(0.5, 5.0, 0.25) var spawn_screens := 2.0
@@ -8,7 +10,20 @@ extends Marker2D
 
 var defeated := false
 var enemy: EnemyBase
+var spawn_as_sibling := false
 var _expired := false
+
+
+func needs_tracking() -> bool:
+	return not defeated and (is_instance_valid(enemy) or _expired)
+
+
+func restore_defeated(value: bool) -> void:
+	defeated = value
+	if defeated and is_instance_valid(enemy):
+		var old := enemy
+		enemy = null
+		old.queue_free()
 
 
 func update_spawn(player: Node2D, screen_size: Vector2) -> void:
@@ -38,9 +53,10 @@ func update_spawn(player: Node2D, screen_size: Vector2) -> void:
 			enemy.kind = enemy_kind
 		enemy.died.connect(_mark_defeated)
 		enemy.tree_exiting.connect(_on_enemy_exiting.bind(enemy))
-		if enemy is KisumeBoss:
+		if enemy is KisumeBoss or spawn_as_sibling:
 			# Boss 特效使用敌人容器的坐标，保持与预摆时相同的父节点。
 			enemy.transform = transform
+			enemy.z_index += z_index
 			get_parent().add_child(enemy)
 		else:
 			add_child(enemy)
@@ -48,6 +64,7 @@ func update_spawn(player: Node2D, screen_size: Vector2) -> void:
 
 func _mark_defeated() -> void:
 	defeated = true
+	enemy_defeated.emit()
 
 
 func _on_enemy_exiting(instance: EnemyBase) -> void:

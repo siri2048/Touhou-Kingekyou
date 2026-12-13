@@ -1,5 +1,7 @@
 extends SceneTree
 
+const CampaignSave := preload("res://common/campaign_save.gd")
+
 var checks := 0
 var failures := 0
 
@@ -118,9 +120,9 @@ func _check_follow_bounds(world: Node2D, camera: Camera2D, player: CharacterBody
 
 
 func _check_guarded_door() -> void:
-	var world := load("res://level/Level1/main.tscn").instantiate() as Node2D
-	root.add_child(world)
-	current_scene = world
+	CampaignSave.open_stage(self, 0)
+	await scene_changed
+	var world: Node2D = current_scene.active_stage
 	await process_frame
 	var camera := world.get_node("Camera2D") as Camera2D
 	var player := world.get_node("Player") as CharacterBody2D
@@ -174,8 +176,6 @@ func _check_guarded_door() -> void:
 	check(is_equal_approx(_visible_playfield(world).end.x, high_wall),
 		"the higher passage uses its nearer static wall")
 	_check_lower_passage(world, camera, player)
-	world.queue_free()
-	await process_frame
 
 
 func _check_lower_passage(world: Node2D, camera: Camera2D, player: CharacterBody2D) -> void:
@@ -222,17 +222,17 @@ func _check_lower_passage(world: Node2D, camera: Camera2D, player: CharacterBody
 
 
 func _check_level_two_camera() -> void:
-	var world := load("res://level/Level2/main.tscn").instantiate() as Node2D
+	CampaignSave.open_stage(self, 1)
+	await scene_changed
+	var world: Node2D = current_scene.active_stage
 	var camera := world.get_node(^"Camera2D") as Camera2D
 	var player := world.get_node(^"Player") as CharacterBody2D
 	var spawn_y := player.position.y
-	root.add_child(world)
-	current_scene = world
 	player.set_physics_process(false)
 	await process_frame
 
 	var left := _wall_rect(world, ^"StaticBody2D3/CollisionShape2D").end.x
-	var right := _wall_rect(world, ^"StaticBody2D/CollisionShape2D").position.x
+	var right := _wall_rect(world, ^"StaticBody2D9/StaticBody2D/CollisionShape2D").position.x
 	var ceiling := _wall_rect(world, ^"StaticBody2D2/CollisionShape2D").end.y
 	var floor := _wall_rect(world, ^"StaticBody2D4/CollisionShape2D").position.y
 	var view := _visible_playfield(world)
@@ -244,13 +244,13 @@ func _check_level_two_camera() -> void:
 	player.position = Vector2(5104.0, 720.0)
 	camera._process(0.5)
 	view = _visible_playfield(world)
-	check(is_equal_approx(view.get_center().x, player.position.x) and view.has_point(player.position),
+	check(is_equal_approx(view.get_center().x, player.global_position.x) and view.has_point(player.global_position),
 		"level two follows into the right-hand shaft")
 
 	player.position = Vector2(3800.0, 1370.0)
 	camera._process(0.5)
 	view = _visible_playfield(world)
-	check(is_equal_approx(view.get_center().x, player.position.x) and view.has_point(player.position),
+	check(is_equal_approx(view.get_center().x, player.global_position.x) and view.has_point(player.global_position),
 		"level two follows across the middle passage")
 
 	player.position = Vector2(2380.0, -780.0)
@@ -268,8 +268,6 @@ func _check_level_two_camera() -> void:
 	check(is_equal_approx(_visible_playfield(world).end.y, floor),
 		"level two stays above the lower air wall during downward shake")
 	camera.set_feedback_offset(Vector2.ZERO)
-	world.queue_free()
-	await process_frame
 
 
 func _run() -> void:

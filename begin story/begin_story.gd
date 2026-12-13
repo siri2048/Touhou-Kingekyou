@@ -12,6 +12,7 @@ const SPEAKER_NAMES := {
 	Story.Actor.SAKUYA: "十六夜咲夜",
 	Story.Actor.REMILIA: "蕾米莉亚",
 	Story.Actor.MEILING: "红美铃",
+	Story.Actor.KISUME: "琪斯美",
 }
 const DIMMED := Color(0.75, 0.72, 0.75)
 
@@ -30,6 +31,7 @@ const DIMMED := Color(0.75, 0.72, 0.75)
 @onready var _menu: MenuButton = %Menu
 @onready var _fade: ColorRect = %SceneFade
 
+var _beats := Story.BEATS
 var _beat_index := 0
 var _reveal: Tween
 var _portrait_motion: Tween
@@ -38,6 +40,15 @@ var _transitioning := true
 
 func _ready() -> void:
 	get_node("/root/Bgm").play(BackgroundMusic.STORY)
+	_setup_dialogue()
+	_reveal.pause()
+	await _fade_to(0.0)
+	_fade.hide()
+	_transitioning = false
+	_reveal.play()
+
+
+func _setup_dialogue() -> void:
 	_next.pressed.connect(_advance)
 	var popup := _menu.get_popup()
 	popup.add_item("继续阅读", MenuItem.RESUME)
@@ -47,11 +58,6 @@ func _ready() -> void:
 	popup.window_input.connect(_on_menu_input)
 	popup.id_pressed.connect(_on_menu_item)
 	_restart()
-	_reveal.pause()
-	await _fade_to(0.0)
-	_fade.hide()
-	_transitioning = false
-	_reveal.play()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -118,7 +124,7 @@ func _advance() -> void:
 		return
 
 	var next_index := _beat_index + 1
-	if next_index == Story.BEATS.size() or Story.BEATS[next_index].get("scene_cut", false):
+	if next_index == _beats.size() or _beats[next_index].get("scene_cut", false):
 		var exiting: Array[TextureRect] = []
 		for portrait in _portraits.values():
 			if portrait.visible:
@@ -134,7 +140,7 @@ func _advance() -> void:
 func _advance_beat() -> void:
 	if _transitioning:
 		return
-	if _beat_index == Story.BEATS.size() - 1:
+	if _beat_index == _beats.size() - 1:
 		_finish_story()
 		return
 
@@ -174,7 +180,7 @@ func _show_beat() -> void:
 	if _reveal != null:
 		_reveal.kill()
 
-	var beat := Story.BEATS[_beat_index]
+	var beat := _beats[_beat_index]
 	var speaker: int = beat.get("speaker", Story.Actor.NARRATOR)
 	var poses: Dictionary = beat.get("poses", {})
 	if _beat_index == 0 or beat.get("scene_cut", false):
@@ -186,7 +192,8 @@ func _show_beat() -> void:
 	for actor in _portraits:
 		var portrait := _portraits[actor]
 		if poses.has(actor):
-			PortraitArt.apply_expression(portrait, actor, poses[actor])
+			if PortraitArt.ART.has(actor):
+				PortraitArt.apply_expression(portrait, actor, poses[actor])
 			if not portrait.visible:
 				entering.append(portrait)
 		elif actor == leaving and portrait.visible:
@@ -199,7 +206,7 @@ func _show_beat() -> void:
 
 	_line.text = beat["text"]
 	_line.visible_ratio = 0.0
-	_next.text = "结束" if _beat_index == Story.BEATS.size() - 1 else "继续  ›"
+	_next.text = "结束" if _beat_index == _beats.size() - 1 else "继续  ›"
 
 	_reveal = create_tween()
 	_reveal.tween_property(_line, "visible_ratio", 1.0, _line.text.length() / CHARACTERS_PER_SECOND)

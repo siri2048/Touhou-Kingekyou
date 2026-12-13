@@ -8,6 +8,7 @@ const TEST_ENEMY_SCENE := preload("res://enemies/enemy_melee.tscn")
 const RUIN_HAZARD := preload("res://enemies/ruin_hazard.tscn")
 const RUIN_FIGHTER := preload("res://enemies/ruin_fighter.tscn")
 const RUIN_SWORD := preload("res://enemies/ruin_sword.tscn")
+const KISUME_DIALOGUE := preload("res://begin story/kisume_dialogue.tscn")
 const KISUME_SCENE := preload("res://enemies/kisume_boss.tscn")
 const BOSS_ACTION_PANEL_SCRIPT := preload("res://ui/boss_action_panel.gd")
 const KEDAMA_LIMIT := 5
@@ -25,6 +26,7 @@ static var _last_wisp_lifetime := 8.0
 
 @export var opponent_scene: PackedScene
 @export var opponent_spawn := Vector2(-210, 0)
+@export_range(-1, 2, 1) var campaign_stage := -1
 @export_group("Combat Test")
 @export_range(0, TEST_ENEMY_LIMIT, 1) var enemy_count: int = 1
 @export_range(1, 10, 1) var enemy_lives: int = 1
@@ -48,6 +50,8 @@ static var _last_wisp_lifetime := 8.0
 
 var _opponent_defeated := false
 var enemies_remaining: int = 0
+var _dialogue_pending := false
+var _dialogue_layer: CanvasLayer
 var _level_completed := false
 var _kedama: Array[Kedama] = []
 var _ruin_enemies: Array[EnemyBase] = []
@@ -66,7 +70,7 @@ func _ready() -> void:
 	_player.life_count = player_lives
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
-	if scene_file_path in CampaignSave.LEVELS:
+	if campaign_stage >= 0:
 		_duel_hud.enable_campaign_mode()
 		_restore_saved_progress.call_deferred()
 	if start_invincible_mode:
@@ -108,15 +112,15 @@ func _ready() -> void:
 
 
 func _play_battle_music() -> void:
-	if get_tree().current_scene != self or _player.is_dead or _level_completed:
+	var scene := get_tree().current_scene
+	if (scene != self and scene != get_parent()) or _player.is_dead or _level_completed:
 		return
 	for opponent in _kisume_bosses + _opponents:
 		if is_instance_valid(opponent) and opponent is KisumeBoss and opponent.state != EnemyBase.State.DEAD:
 			_bgm.play(BackgroundMusic.KISUME)
 			return
-	var stage := CampaignSave.LEVELS.find(scene_file_path)
 	# 练习房和战斗调试场景沿用第一关曲目。
-	_bgm.play(BackgroundMusic.STAGES[maxi(0, stage)])
+	_bgm.play(BackgroundMusic.STAGES[maxi(0, campaign_stage)])
 
 
 func can_save_progress() -> bool:
@@ -125,8 +129,9 @@ func can_save_progress() -> bool:
 
 func capture_save_progress() -> Dictionary:
 	return {
-		"scene": scene_file_path,
-		"position": _player.global_position,
+		"scene": CampaignSave.MAIN_SCENE if campaign_stage >= 0 else scene_file_path,
+		"stage": campaign_stage,
+		"position": _player.position,
 		"velocity": _player.velocity,
 		"lives": _player.lives_left,
 		"max_lives": _player.life_count,
@@ -147,11 +152,11 @@ func _restore_enemy_progress(_defeated: PackedStringArray) -> void:
 
 
 func _restore_saved_progress() -> void:
-	var data := CampaignSave.take_pending(scene_file_path)
+	var data := CampaignSave.take_pending(campaign_stage)
 	if data.is_empty():
 		return
 	_restore_enemy_progress(data["defeated"])
-	_player.global_position = data["position"]
+	_player.position = data["position"]
 	_player.velocity = data["velocity"]
 	if data.has("max_lives"):
 		_player.life_count = maxi(1, int(data["max_lives"]))
@@ -234,6 +239,8 @@ func _add_opponent(opponent: EnemyBase) -> void:
 	if "life_count" in opponent:
 		opponent.life_count = enemy_lives
 	opponent.died.connect(_on_opponent_died)
+	if opponent is KisumeBoss:
+		opponent.died.connect(_on_kisume_defeated)
 	add_child(opponent)
 	_opponents.append(opponent)
 	enemies_remaining += 1
@@ -280,6 +287,7 @@ func _respawn_kisume() -> void:
 			continue
 		boss.position = to_local(spawn)
 		boss.died.connect(_on_opponent_died)
+		boss.died.connect(_on_kisume_defeated)
 		add_child(boss)
 		_kisume_bosses.append(boss)
 		enemies_remaining += 1
@@ -353,7 +361,7 @@ func _respawn_ruins() -> void:
 
 func _find_enemy_spawn(slot: int, body: CollisionShape2D, below := 0.0) -> Variant:
 	var side := -1.0 if slot % 2 == 0 else 1.0
-	var x: float = side * KEDAMA_SPAWN_COLUMNS[floori(slot * 0.5)]
+	var x: float = global_position.x + side * KEDAMA_SPAWN_COLUMNS[floori(slot * 0.5)]
 	var player_position := _player.global_position
 	var columns := [x, x - 16.0, x + 16.0, x - 32.0, x + 32.0, x - 48.0, x + 48.0,
 		x - 64.0, x + 64.0, player_position.x + side * 32.0, player_position.x]
@@ -391,23 +399,49 @@ func _on_opponent_died() -> void:
 	_queue_result()
 
 
+func _on_kisume_defeated() -> void:
+	_dialogue_pending = true
+	_queue_result()
+
+
+func _start_kisume_dialogue() -> void:
+	_dialogue_pending = false
+	_dialogue_layer = CanvasLayer.new()
+	_dialogue_layer.name = "BossDialogue"
+	_dialogue_layer.layer = 100
+	_dialogue_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_dialogue_layer)
+	var dialogue := KISUME_DIALOGUE.instantiate()
+	dialogue.finished.connect(_dialogue_layer.queue_free)
+	_dialogue_layer.tree_exited.connect(_finish_kisume_dialogue)
+	_dialogue_layer.add_child(dialogue)
+
+
+func _finish_kisume_dialogue() -> void:
+	_dialogue_layer = null
+	_queue_result()
+
+
 func _queue_result() -> void:
 	# 两个死亡信号可能来自同一对命中，等这次结算完成再决定文案。
 	_show_result.call_deferred()
 
 
 func _show_result() -> void:
-	if _level_completed or not is_inside_tree():
+	if _level_completed or not is_inside_tree() or _dialogue_layer != null:
 		return
-	if _opponent_defeated and (_player.is_dead or not hide_victory_ui):
+	if _dialogue_pending or (_opponent_defeated and (_player.is_dead or not hide_victory_ui)):
 		var animation := get_tree().get_first_node_in_group(KisumeBoss.DEFEAT_VISUAL_GROUP)
 		if animation != null:
 			if not animation.tree_exited.is_connected(_queue_result):
 				animation.tree_exited.connect(_queue_result, CONNECT_ONE_SHOT)
 			return
 	if _player.is_dead:
+		_dialogue_pending = false
 		_bgm.play(BackgroundMusic.FALL)
 		_duel_hud.show_result("同归于尽" if _opponent_defeated else "你已倒下")
+	elif _dialogue_pending:
+		_start_kisume_dialogue()
 	elif _opponent_defeated and not hide_victory_ui:
 		_bgm.play(BackgroundMusic.CLEAR)
 		_duel_hud.show_result("敌人已击败")

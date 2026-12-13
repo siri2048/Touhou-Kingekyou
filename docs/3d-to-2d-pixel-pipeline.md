@@ -277,7 +277,7 @@ powershell -ExecutionPolicy Bypass -File "c:\Users\Cyrilly\Documents\Touhou-King
   - **`N` 键**：实时一键开关地牢瓦片和玩家角色的全部法线贴图做 A/B 对比（退出时自动恢复）。
   - **`Q / E` 键**：实时调节火把光源高度 `height`。
   - **`C` 键**：切换镜头跟随玩家；滚轮缩放细节看描边和像素网格。
-- **正式关卡场景**。在 Godot 中按 `F5` 从标题开始选关，也可打开 `res://level/Level1/main.tscn` 按 `F6` 直进第 1 关。各关直接复用 `player/player.tscn`，支持自动上台阶与数字键 `0` 像素化开关。
+- **正式关卡场景**。在 Godot 中按 `F5` 从标题开始，经剧情进入第一关，也可打开 `res://level/main.tscn` 按 `F6` 直进第一关。各关直接复用 `player/player.tscn`，支持自动上台阶与数字键 `0` 像素化开关。
 
 ---
 

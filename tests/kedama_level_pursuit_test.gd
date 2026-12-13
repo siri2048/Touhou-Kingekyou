@@ -12,17 +12,17 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.get_node("Juice").hitstop_enabled = false
-	change_scene_to_file("res://level/Level1/main.tscn")
+	change_scene_to_file("res://level/main.tscn")
 	await scene_changed
-	var player := current_scene.get_node("Player") as CharacterBody2D
+	var world: Node2D = current_scene.active_stage
+	var player := world.get_node("Player") as CharacterBody2D
 	player.set_physics_process(false)
 	player.hurtbox.is_invincible = true
-	for enemy in current_scene.get_node(^"Enemies").get_children():
-		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	world.set_process(false)
 
 	# 两点同在下层房间，绕行必须穿过房间内的斜坡和平台。
-	var passage := current_scene.get_node(^"LowerPassageArrival") as Marker2D
-	var exit_door := current_scene.get_node(^"ExitDoor") as Node2D
+	var passage := world.get_node(^"LowerPassageArrival") as Marker2D
+	var exit_door := world.get_node(^"ExitDoor") as Node2D
 	var upper := passage.global_position
 	var bottom := exit_door.global_position
 	var terrain := PhysicsRayQueryParameters2D.create(upper + Vector2(0, -10), bottom + Vector2(0, -10), 1)
@@ -36,7 +36,7 @@ func _run() -> void:
 		var pursuer := KEDAMA.instantiate() as Kedama
 		pursuer.kind = kind
 		pursuer.position = upper - Vector2(72, 0)
-		current_scene.add_child(pursuer)
+		world.add_child(pursuer)
 		for _frame in range(10):
 			await physics_frame
 		check(pursuer._red_alerted or pursuer._roll_started, "variant %d begins tracking near the lower-room entrance" % kind)

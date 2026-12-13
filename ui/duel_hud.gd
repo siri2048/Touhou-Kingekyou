@@ -400,8 +400,13 @@ func _change_scene(scene_path := "") -> void:
 	get_node("/root/Juice").reset_feedback()
 	var was_paused := get_tree().paused
 	get_tree().paused = false
-	var result := get_tree().reload_current_scene() if scene_path.is_empty() \
-		else get_tree().change_scene_to_file(scene_path)
+	var result: Error
+	if not scene_path.is_empty():
+		result = get_tree().change_scene_to_file(scene_path)
+	elif get_tree().current_scene.has_method(&"restart_stage"):
+		result = get_tree().current_scene.restart_stage()
+	else:
+		result = get_tree().reload_current_scene()
 	if result != OK:
 		get_tree().paused = was_paused
 		_scene_change_requested = false

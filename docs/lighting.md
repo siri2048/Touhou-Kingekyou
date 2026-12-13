@@ -36,9 +36,9 @@
 | --- | --- | --- | --- | --- |
 | [tests/normal-map-test.tscn](../tests/normal-map-test.tscn) | `WorldEnvironment` + `AmbientModulate` + 固定/鼠标火把 | `dungeon_tileset.tres` + `Props`（含 `BloomControl`） | 使用单目标 [tests/player_shadow.gd](../tests/player_shadow.gd) | 完整调试与对比场景，带快捷键 HUD |
 | [ui/main.tscn](../ui/main.tscn) | `WorldEnvironment` + `AmbientModulate` + 16 支 `FixedTorches` | `BackgroundWall`（4712 格）+ `SolidBlocks`（`light_mask = 2`）+ 20 个 `Props` | 已接入（玩家 + 除鬼火外全部怪物） | 战斗调试与预览基准场景 |
-| [level/Level1/main.tscn](../level/Level1/main.tscn) | `WorldEnvironment` + `AmbientModulate` + `FixedTorches` | `BackgroundWall` + `SolidBlocks`（`light_mask = 2`）+ 独立 `dungeon_tileset.tres` | 未挂载 | 正式关卡敌人位于 `Enemies` 子容器下 |
-| [level/Level2/main.tscn](../level/Level2/main.tscn) | `WorldEnvironment` + `AmbientModulate` + `FixedTorches` | `BackgroundWall` + `SolidBlocks`（`light_mask = 2`）+ 独立 `dungeon_tileset.tres` | 未挂载 | 同上 |
-| [level/Level3/main.tscn](../level/Level3/main.tscn) | `WorldEnvironment` + `AmbientModulate` + `FixedTorches` | `BackgroundWall` + `SolidBlocks`（`light_mask = 2`）+ 独立 `dungeon_tileset.tres` | 未挂载 | 同上 |
+| [主场景](../level/main.tscn) 的 `Level1` | `WorldEnvironment` + `AmbientModulate` + `FixedTorches` | `BackgroundWall` + `SolidBlocks`（`light_mask = 2`）+ `tilesets/shaft.tres` | `ActorShadows` | 正式关卡敌人位于 `Enemies` 子容器下 |
+| [主场景](../level/main.tscn) 的 `Level2` | `WorldEnvironment` + `AmbientModulate` + `FixedTorches` | `BackgroundWall` + `SolidBlocks`（`light_mask = 2`）+ `tilesets/wind.tres` | 未挂载 | 敌人使用 `Enemies`、`Enemies2`、`Enemies3` |
+| [主场景](../level/main.tscn) 的 `Level3` | `WorldEnvironment` + `AmbientModulate` + `FixedTorches` | `BackgroundWall` + `SolidBlocks`（`light_mask = 2`）+ `tilesets/hell.tres` | 未挂载 | 支持调试刷怪 |
 
 ---
 

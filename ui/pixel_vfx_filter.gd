@@ -137,7 +137,7 @@ func _update_bounds() -> void:
 	var rect := get_viewport_rect()
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
-	var inv := get_viewport().get_canvas_transform().affine_inverse()
+	var inv := get_global_transform_with_canvas().affine_inverse()
 	var corners := [
 		inv * rect.position,
 		inv * Vector2(rect.end.x, rect.position.y),

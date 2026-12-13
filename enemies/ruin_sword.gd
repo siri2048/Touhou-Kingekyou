@@ -499,11 +499,12 @@ func _tick_embedded() -> void:
 
 
 func _embedded_z_index() -> int:
-	var scene := get_tree().current_scene
-	if scene != null:
-		var solid := scene.get_node_or_null(^"SolidBlocks") as CanvasItem
+	var ancestor := get_parent()
+	while ancestor != null:
+		var solid := ancestor.get_node_or_null(^"SolidBlocks") as CanvasItem
 		if solid != null:
 			return solid.z_index - 1
+		ancestor = ancestor.get_parent()
 	return -85
 
 
