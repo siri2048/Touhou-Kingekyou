@@ -7,7 +7,6 @@ const PortraitArt := preload("res://begin story/portraits/portrait_art.gd")
 const CHARACTERS_PER_SECOND := 44.0
 const PORTRAIT_ENTER_SECONDS := 0.55
 const PORTRAIT_EXIT_SECONDS := 0.43
-const SCENE_FADE_SECONDS := 1.0
 const SPEAKER_NAMES := {
 	Story.Actor.SAKUYA: "十六夜咲夜",
 	Story.Actor.REMILIA: "蕾米莉亚",
@@ -17,6 +16,7 @@ const SPEAKER_NAMES := {
 const DIMMED := Color(0.75, 0.72, 0.75)
 
 @export_file("*.tscn") var next_scene_path: String
+@export var previous_scene_fades_out := false
 @export var use_bust_portraits := false
 
 @onready var _background: TextureRect = %Background
@@ -43,7 +43,8 @@ func _ready() -> void:
 	get_node("/root/Bgm").play(BackgroundMusic.STORY)
 	_setup_dialogue()
 	_reveal.pause()
-	await _fade_to(0.0)
+	var duration := SceneTransition.HALF_DURATION if previous_scene_fades_out else SceneTransition.DURATION
+	await SceneTransition.fade(_fade, 0.0, duration).finished
 	_fade.hide()
 	_transitioning = false
 	_reveal.play()
@@ -154,7 +155,7 @@ func _finish_story() -> void:
 		return
 	_transitioning = true
 	_menu.get_popup().hide()
-	await _fade_to(1.0)
+	await SceneTransition.fade(_fade, 1.0).finished
 	# Render the opaque frame before switching scenes.
 	await get_tree().process_frame
 
@@ -165,16 +166,9 @@ func _finish_story() -> void:
 	var result := get_tree().change_scene_to_file(next_scene_path)
 	if result != OK:
 		push_error("Could not open the scene after the story: %s" % error_string(result))
-		await _fade_to(0.0)
+		await SceneTransition.fade(_fade, 0.0).finished
 		_fade.hide()
 		_transitioning = false
-
-
-func _fade_to(opacity: float) -> void:
-	_fade.show()
-	var transition := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	transition.tween_property(_fade, "color:a", opacity, SCENE_FADE_SECONDS)
-	await transition.finished
 
 
 func _show_beat() -> void:

@@ -4,6 +4,7 @@
 
 [node name="BeginStory" unique_id=1285818498 instance=ExtResource("1_opening")]
 next_scene_path = "res://level/main.tscn"
+previous_scene_fades_out = true
 use_bust_portraits = true
 
 [node name="Sakuya" parent="." index="2"]
