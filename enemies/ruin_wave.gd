@@ -28,10 +28,11 @@ func _ready() -> void:
 	_strike.allows_melee_trade = false
 	add_child(_strike)
 	var data := AttackData.new()
-	data.is_parryable = true
+	data.is_parryable = false
 	data.is_clashable = false
 	_strike.attack_direction = direction
 	_strike.activate(data)
+	AttackLight.create(self, Color(1.0, 0.20, 0.16, 1.0), 0.75, 1.1, 22.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -45,10 +46,36 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var alpha := minf(1.0, _life * 8.0)
-	for i in range(9):
-		var t := float(i) / 8.0
-		var y := lerpf(-23.0, 23.0, t)
-		var x := 10.0 - (y * y) / 34.0
-		draw_line(Vector2(x - (9.0 + sin(t * PI) * 12.0), y), Vector2(x, y),
-			Color(0.66, 0.89, 1.18, alpha * 0.53), 3.0)
-	draw_arc(Vector2(-15.0, 0.0), 26.0, -0.94, 0.94, 24, Color(1.3, 1.35, 1.42, alpha), 2.5, true)
+	var steps := 12
+	var front_pts := PackedVector2Array()
+	var back_pts := PackedVector2Array()
+	var mist_back_pts := PackedVector2Array()
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var y := lerpf(-22.0, 22.0, t)
+		var front_x := 12.0 - (y * y) / 38.0
+		var taper := cos((t - 0.5) * PI)
+		front_pts.append(Vector2(front_x, y))
+		if i > 0 and i < steps:
+			back_pts.append(Vector2(front_x - 11.0 * taper, y))
+			mist_back_pts.append(Vector2(front_x - 20.0 * taper, y))
+
+	var mist_poly := PackedVector2Array(front_pts)
+	for i in range(mist_back_pts.size() - 1, -1, -1):
+		mist_poly.append(mist_back_pts[i])
+	draw_colored_polygon(mist_poly, Color(0.95, 0.14, 0.14, alpha * 0.34))
+
+	var blade_poly := PackedVector2Array(front_pts)
+	for i in range(back_pts.size() - 1, -1, -1):
+		blade_poly.append(back_pts[i])
+	draw_colored_polygon(blade_poly, Color(1.08, 0.18, 0.16, alpha * 0.92))
+
+	for i in range(5):
+		var t := float(i + 1) / 6.0
+		var y := lerpf(-18.0, 18.0, t)
+		var x := 10.0 - (y * y) / 38.0
+		var streak_len := 10.0 + sin(t * PI) * 14.0
+		draw_line(Vector2(x - streak_len, y), Vector2(x - 2.0, y),
+			Color(1.05, 0.28, 0.22, alpha * 0.55), 2.0)
+
+	draw_polyline(front_pts, Color(1.45, 0.42, 0.32, alpha), 2.5, true)
