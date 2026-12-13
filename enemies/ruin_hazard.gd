@@ -195,8 +195,6 @@ func _ready() -> void:
 	super._ready()
 	process_physics_priority = -1
 	_origin = global_position
-	_drift_anchor = _origin + Vector2(0, -42 if kind == Kind.BUBBLE else -76)
-	_drift_phase = randf() * TAU
 	_sprite.position = _wisp_sprite_base_pos if kind == Kind.WISP else $Body.position
 	if kind == Kind.SPIDER:
 		_sprite.texture = SPIDER_SHEET
@@ -392,23 +390,9 @@ func _cast_silk() -> bool:
 
 func _update_drift(delta: float) -> void:
 	var is_bubble := kind == Kind.BUBBLE
-	var pace := 0.55 if is_bubble else 1.6
-	var max_speed := 26.0 if is_bubble else 92.0
-	var wander_radius := 24.0 if is_bubble else 60.0
-	var player_bias := bubble_player_bias if is_bubble else wisp_player_bias
-	var repulsion := _compute_terrain_repulsion(global_position + $Body.position)
-	if is_instance_valid(target_player) and not target_player.is_dead and player_bias > 0.0:
-		var player_goal := target_player.global_position + Vector2(0, -48)
-		_drift_anchor = _drift_anchor.move_toward(player_goal, max_speed * player_bias * delta)
-	if not repulsion.is_zero_approx():
-		_drift_anchor += repulsion * (max_speed * 0.65 * delta)
-	var phase_angle := _age * pace + _drift_phase
-	var shift := Vector2(
-		sin(phase_angle) * 0.72 + cos(phase_angle * 2.13 + 0.7) * 0.28,
-		sin(phase_angle * 1.37 + 1.4) * 0.72 + cos(phase_angle * 1.79 - 0.5) * 0.28
-	)
-	var goal := _drift_anchor + shift * wander_radius + repulsion * (36.0 if is_bubble else 72.0)
-	velocity = (goal - global_position).limit_length(max_speed)
+	# Keep the placed origin; only move the collision body vertically.
+	var goal_y := _origin.y + sin(_age * 2.8) * 6.0
+	velocity = Vector2(0.0, (goal_y - global_position.y) / maxf(delta, 0.001))
 	if is_bubble:
 		_sprite.position.y = $Body.position.y + sin(_age * 8.0) * 1.5
 		if _flame_light != null:

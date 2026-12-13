@@ -120,8 +120,8 @@ func _run() -> void:
 		sfx.sfx_played.disconnect(sfx_listener)
 
 	check(not is_instance_valid(pickup), "player basic attack triggers and consumes MaxHealthPickup")
-	check(player.life_count == 4 and player.lives_left == 3,
-		"MaxHealthPickup increases player max lives and current lives by 1 (lives=%d/%d)" % [player.lives_left, player.life_count])
+	check(player.life_count == 4 and player.lives_left == 4,
+		"MaxHealthPickup increases player max lives and fully heals (lives=%d/%d)" % [player.lives_left, player.life_count])
 	check(sfx_events.has(&"heart_pickup"), "MaxHealthPickup plays heart_pickup SFX")
 
 	var fx_nodes := get_nodes_in_group(&"heart_heal_particles")
@@ -138,8 +138,8 @@ func _run() -> void:
 
 	var flying := get_nodes_in_group(&"hud_flying_hearts")
 	check(flying.size() == 1, "basic-attack pickup spawns 1 flying UI heart slot")
-	check(heart_bar.max_lives == 3 and heart_bar.remaining_lives == 2,
-		"HeartBar waits for flying heart slot to arrive before showing the new slot")
+	check(heart_bar.max_lives == 3 and heart_bar.remaining_lives == 3,
+		"HeartBar refills existing hearts immediately but waits for the new slot")
 	if flying.size() == 1:
 		var icon := flying[0] as TextureRect
 		var icon_center := icon.position + icon.size * 0.5
@@ -147,6 +147,15 @@ func _run() -> void:
 			"flying heart slot pops near pickup screen position (icon=%s, expected=%s)" % [icon_center, expected_canvas_start])
 		check(icon.texture == heart_bar.get_full_heart_texture(),
 			"flying heart slot uses full heart texture when also_heal=true")
+
+	var arc_start := Vector2(100.0, 300.0)
+	var arc_end := Vector2(100.0, 30.0)
+	var arc_mid: Vector2 = hud._max_heart_flight_position(arc_start, arc_end, 0.5)
+	check(absf(arc_mid.x - arc_start.x) > 40.0,
+		"heart flight visibly curves even when the target is directly above")
+	check(hud._max_heart_flight_position(arc_start, arc_end, 0.0).is_equal_approx(arc_start)
+		and hud._max_heart_flight_position(arc_start, arc_end, 1.0).is_equal_approx(arc_end),
+		"curved heart flight preserves exact endpoints")
 
 	var deadline_ms := Time.get_ticks_msec() + 2500
 	var last_icon_pos := Vector2.ZERO
@@ -160,8 +169,8 @@ func _run() -> void:
 		"flying heart slot finishes and removes itself on arrival")
 	check(last_icon_pos.distance_to(expected_dest) < 40.0,
 		"flying heart slot travels to the next HeartBar slot position (last=%s, dest=%s)" % [last_icon_pos, expected_dest])
-	check(heart_bar.max_lives == 4 and heart_bar.remaining_lives == 3,
-		"HeartBar updates to 3 / 4 upon arrival of the flying heart slot (got %d / %d)" % [heart_bar.remaining_lives, heart_bar.max_lives])
+	check(heart_bar.max_lives == 4 and heart_bar.remaining_lives == 4,
+		"HeartBar updates to 4 / 4 upon arrival of the flying heart slot (got %d / %d)" % [heart_bar.remaining_lives, heart_bar.max_lives])
 
 	# 5. 验证 also_heal = false 时由普攻触发仅增加上限且飞出空心槽位。
 	basic_attack.cancel_attack()
@@ -175,7 +184,7 @@ func _run() -> void:
 		await physics_frame
 		if not is_instance_valid(empty_pickup):
 			break
-	check(not is_instance_valid(empty_pickup) and player.life_count == 5 and player.lives_left == 3,
+	check(not is_instance_valid(empty_pickup) and player.life_count == 5 and player.lives_left == 4,
 		"also_heal=false increases max lives without healing current lives (lives=%d/%d)" % [player.lives_left, player.life_count])
 	var empty_flying := get_nodes_in_group(&"hud_flying_hearts")
 	check(empty_flying.size() == 1 and (empty_flying[0] as TextureRect).texture == heart_bar.get_empty_heart_texture(),

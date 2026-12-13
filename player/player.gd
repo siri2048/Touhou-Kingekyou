@@ -385,7 +385,7 @@ func increase_max_life(amount: int = 1, heal: bool = true, pickup_world_pos: Vec
 		return false
 	life_count += amount
 	if heal:
-		lives_left = mini(life_count, lives_left + amount)
+		lives_left = life_count
 	max_life_gained.emit(pickup_world_pos, amount, heal)
 	return true
 

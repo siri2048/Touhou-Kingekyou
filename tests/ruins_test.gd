@@ -193,21 +193,22 @@ func _check_hazards() -> void:
 		and distant_wisp._sprite.modulate.a > 0.99,
 		"offscreen wisp survives its configured lifetime without fading")
 	distant_wisp.global_position = Vector2(0, -100)
+	distant_wisp._origin = distant_wisp.global_position
 	await _frames(3)
 	check(distant_wisp._wisp_lifetime_started and distant_wisp._wisp_visible_age > 0.0,
 		"wisp lifetime starts on screen entry")
 	distant_wisp.global_position = Vector2(0, 2000)
+	distant_wisp._origin = distant_wisp.global_position
 	await _frames(40)
 	check(not is_instance_valid(distant_wisp), "wisp lifetime continues after leaving the screen")
 
 	_place_player(Vector2(-180, -140))
 	var wisp := _spawn_hazard(1, Vector2(28, -1), 0.5)
-	wisp._drift_phase = PI
 	var origin := wisp.position
 	check(not wisp.hurtbox.receive_hit(AttackData.new(), player, wisp.hurtbox.global_position),
 		"a cyan wisp rejects a weapon hit")
 	await _frames(12)
-	check(wisp.position.distance_to(origin) > 4.0, "the cyan wisp drifts")
+	check(is_equal_approx(wisp.position.x, origin.x) and absf(wisp.position.y - origin.y) > 2.0, "the cyan wisp bobs vertically at its placed origin")
 	_place_player(wisp.position)
 	lives = player.lives_left
 	await _frames(2)

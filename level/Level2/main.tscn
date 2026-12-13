@@ -4,7 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://4vn1nni7ocbp" path="res://enemies/enemy_melee.tscn" id="3_melee"]
 [ext_resource type="TileSet" uid="uid://b8bspg1jbu1eu" path="res://level/Level2/dungeon_tileset.tres" id="5_tileset"]
 [ext_resource type="PackedScene" uid="uid://mx0shpr6ahbi" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
-[ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
+[ext_resource type="Script" path="res://level/Level2/world.gd" id="7_world"]
+[ext_resource type="Script" path="res://level/Level2/enemy_spawn_marker.gd" id="18_spawn_marker"]
 [ext_resource type="PackedScene" uid="uid://7tsg1g2dx2" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
 [ext_resource type="Script" uid="uid://d2i3x1c8u0mg1" path="res://ui/pixel_vfx_filter.gd" id="9_pixel_vfx_filter"]
 [ext_resource type="Script" uid="uid://037dhwlk3ocf" path="res://ui/vertical_follow_camera.gd" id="10_vertical_camera"]
@@ -413,365 +414,575 @@ position = Vector2(5023, 2200)
 
 [node name="Enemies" type="Node2D" parent="." unique_id=1330632197]
 
-[node name="Kedama" parent="Enemies" unique_id=776092364 instance=ExtResource("12_rbrjx")]
+[node name="Kedama" type="Marker2D" parent="Enemies" unique_id=776092364]
 position = Vector2(2991, -259)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="RuinHazard" parent="Enemies" unique_id=1446885837 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard" type="Marker2D" parent="Enemies" unique_id=1446885837]
 position = Vector2(4155, -546)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="RuinHazard2" parent="Enemies" unique_id=988409704 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard2" type="Marker2D" parent="Enemies" unique_id=988409704]
 position = Vector2(2641, -420)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="RuinFighter" parent="Enemies" unique_id=1429499872 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter" type="Marker2D" parent="Enemies" unique_id=1429499872]
 position = Vector2(3411, -451)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter2" parent="Enemies" unique_id=1334015306 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter2" type="Marker2D" parent="Enemies" unique_id=1334015306]
 position = Vector2(3334, -450)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter3" parent="Enemies" unique_id=367252676 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter3" type="Marker2D" parent="Enemies" unique_id=367252676]
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter4" parent="Enemies" unique_id=1614407287 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter4" type="Marker2D" parent="Enemies" unique_id=1614407287]
 position = Vector2(3061, -651)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter5" parent="Enemies" unique_id=1135475921 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter5" type="Marker2D" parent="Enemies" unique_id=1135475921]
 position = Vector2(2992, -647)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="Kedama2" parent="Enemies" unique_id=231699295 instance=ExtResource("12_rbrjx")]
+[node name="Kedama2" type="Marker2D" parent="Enemies" unique_id=231699295]
 position = Vector2(3616, -539)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama3" parent="Enemies" unique_id=1444968745 instance=ExtResource("12_rbrjx")]
+[node name="Kedama3" type="Marker2D" parent="Enemies" unique_id=1444968745]
 position = Vector2(3582, -755)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama4" parent="Enemies" unique_id=512114699 instance=ExtResource("12_rbrjx")]
+[node name="Kedama4" type="Marker2D" parent="Enemies" unique_id=512114699]
 position = Vector2(3795, -518)
-kind = 3
+enemy_kind = 3
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama5" parent="Enemies" unique_id=150551314 instance=ExtResource("12_rbrjx")]
+[node name="Kedama5" type="Marker2D" parent="Enemies" unique_id=150551314]
 position = Vector2(4090, -548)
-kind = 3
+enemy_kind = 3
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="RuinFighter6" parent="Enemies" unique_id=330602284 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter6" type="Marker2D" parent="Enemies" unique_id=330602284]
 position = Vector2(4025, -395)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter7" parent="Enemies" unique_id=646764624 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter7" type="Marker2D" parent="Enemies" unique_id=646764624]
 position = Vector2(3956, -392)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="Kedama6" parent="Enemies" unique_id=1702428203 instance=ExtResource("12_rbrjx")]
+[node name="Kedama6" type="Marker2D" parent="Enemies" unique_id=1702428203]
 position = Vector2(2739, -425)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="RuinSword" parent="Enemies" unique_id=1474252350 instance=ExtResource("15_cwybd")]
+[node name="RuinSword" type="Marker2D" parent="Enemies" unique_id=1474252350]
 position = Vector2(2420, 1128)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword2" parent="Enemies" unique_id=1985538856 instance=ExtResource("15_cwybd")]
+[node name="RuinSword2" type="Marker2D" parent="Enemies" unique_id=1985538856]
 position = Vector2(3609, 1511)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinFighter8" parent="Enemies" unique_id=193618409 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter8" type="Marker2D" parent="Enemies" unique_id=193618409]
 position = Vector2(3472, 1514)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter9" parent="Enemies" unique_id=642151958 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter9" type="Marker2D" parent="Enemies" unique_id=642151958]
 position = Vector2(3397, 1512)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter10" parent="Enemies" unique_id=8782033 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter10" type="Marker2D" parent="Enemies" unique_id=8782033]
 position = Vector2(3326, 1518)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinSword3" parent="Enemies" unique_id=597405381 instance=ExtResource("15_cwybd")]
+[node name="RuinSword3" type="Marker2D" parent="Enemies" unique_id=597405381]
 position = Vector2(2703, 2727)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="Kedama7" parent="Enemies" unique_id=1100463392 instance=ExtResource("12_rbrjx")]
+[node name="Kedama7" type="Marker2D" parent="Enemies" unique_id=1100463392]
 position = Vector2(2428, 2770)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama8" parent="Enemies" unique_id=1742047775 instance=ExtResource("12_rbrjx")]
+[node name="Kedama8" type="Marker2D" parent="Enemies" unique_id=1742047775]
 position = Vector2(2557, 2757)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="RuinFighter11" parent="Enemies" unique_id=314719080 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter11" type="Marker2D" parent="Enemies" unique_id=314719080]
 position = Vector2(2721, 2297)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter12" parent="Enemies" unique_id=1069674542 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter12" type="Marker2D" parent="Enemies" unique_id=1069674542]
 position = Vector2(2690, 2298)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter13" parent="Enemies" unique_id=641258542 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter13" type="Marker2D" parent="Enemies" unique_id=641258542]
 position = Vector2(3751, 1510)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter14" parent="Enemies" unique_id=1689887941 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter14" type="Marker2D" parent="Enemies" unique_id=1689887941]
 position = Vector2(3836, 1510)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinHazard3" parent="Enemies" unique_id=257554536 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard3" type="Marker2D" parent="Enemies" unique_id=257554536]
 position = Vector2(3894, 1525)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="RuinHazard4" parent="Enemies" unique_id=1384478255 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard4" type="Marker2D" parent="Enemies" unique_id=1384478255]
 position = Vector2(5000, 110)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="RuinHazard5" parent="Enemies" unique_id=1699937076 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard5" type="Marker2D" parent="Enemies" unique_id=1699937076]
 position = Vector2(5204, 109)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="RuinHazard6" parent="Enemies" unique_id=447798901 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard6" type="Marker2D" parent="Enemies" unique_id=447798901]
 position = Vector2(5105, 103)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="RuinSword4" parent="Enemies" unique_id=1077011566 instance=ExtResource("15_cwybd")]
+[node name="RuinSword4" type="Marker2D" parent="Enemies" unique_id=1077011566]
 position = Vector2(5105, 940)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="Kedama9" parent="Enemies" unique_id=1303015853 instance=ExtResource("12_rbrjx")]
+[node name="Kedama9" type="Marker2D" parent="Enemies" unique_id=1303015853]
 position = Vector2(4997, 561)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama10" parent="Enemies" unique_id=1918181470 instance=ExtResource("12_rbrjx")]
+[node name="Kedama10" type="Marker2D" parent="Enemies" unique_id=1918181470]
 position = Vector2(5086, 558)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama11" parent="Enemies" unique_id=1091922166 instance=ExtResource("12_rbrjx")]
+[node name="Kedama11" type="Marker2D" parent="Enemies" unique_id=1091922166]
 position = Vector2(5220, 830)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="RuinFighter15" parent="Enemies" unique_id=966013528 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter15" type="Marker2D" parent="Enemies" unique_id=966013528]
 position = Vector2(5226, 239)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinSword5" parent="Enemies" unique_id=166504013 instance=ExtResource("15_cwybd")]
+[node name="RuinSword5" type="Marker2D" parent="Enemies" unique_id=166504013]
 position = Vector2(3451, -751)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinFighter16" parent="Enemies" unique_id=1648893972 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter16" type="Marker2D" parent="Enemies" unique_id=1648893972]
 position = Vector2(4569, 2285)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter17" parent="Enemies" unique_id=67847695 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter17" type="Marker2D" parent="Enemies" unique_id=67847695]
 position = Vector2(4467, 2289)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter18" parent="Enemies" unique_id=425648707 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter18" type="Marker2D" parent="Enemies" unique_id=425648707]
 position = Vector2(4398, 2295)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter19" parent="Enemies" unique_id=1332353486 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter19" type="Marker2D" parent="Enemies" unique_id=1332353486]
 position = Vector2(4315, 2288)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="Kedama12" parent="Enemies" unique_id=342812924 instance=ExtResource("12_rbrjx")]
+[node name="Kedama12" type="Marker2D" parent="Enemies" unique_id=342812924]
 position = Vector2(4833, 2288)
-kind = 3
+enemy_kind = 3
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama13" parent="Enemies" unique_id=594675350 instance=ExtResource("12_rbrjx")]
+[node name="Kedama13" type="Marker2D" parent="Enemies" unique_id=594675350]
 position = Vector2(4526, 2301)
-kind = 3
+enemy_kind = 3
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama14" parent="Enemies" unique_id=31708203 instance=ExtResource("12_rbrjx")]
+[node name="Kedama14" type="Marker2D" parent="Enemies" unique_id=31708203]
 position = Vector2(4681, 2285)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama15" parent="Enemies" unique_id=488475166 instance=ExtResource("12_rbrjx")]
+[node name="Kedama15" type="Marker2D" parent="Enemies" unique_id=488475166]
 position = Vector2(4730, 2290)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
 [node name="Enemies2" type="Node2D" parent="." unique_id=2013986457]
 
-[node name="RuinSword" parent="Enemies2" unique_id=1286870210 instance=ExtResource("15_cwybd")]
+[node name="RuinSword" type="Marker2D" parent="Enemies2" unique_id=1286870210]
 position = Vector2(7791, 2982)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword2" parent="Enemies2" unique_id=95745323 instance=ExtResource("15_cwybd")]
+[node name="RuinSword2" type="Marker2D" parent="Enemies2" unique_id=95745323]
 position = Vector2(7896, 2977)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword3" parent="Enemies2" unique_id=1126243636 instance=ExtResource("15_cwybd")]
+[node name="RuinSword3" type="Marker2D" parent="Enemies2" unique_id=1126243636]
 position = Vector2(7992, 2982)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword4" parent="Enemies2" unique_id=1275012921 instance=ExtResource("15_cwybd")]
+[node name="RuinSword4" type="Marker2D" parent="Enemies2" unique_id=1275012921]
 position = Vector2(8097, 2977)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword5" parent="Enemies2" unique_id=677013838 instance=ExtResource("15_cwybd")]
+[node name="RuinSword5" type="Marker2D" parent="Enemies2" unique_id=677013838]
 position = Vector2(8205, 2981)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword6" parent="Enemies2" unique_id=2100576035 instance=ExtResource("15_cwybd")]
+[node name="RuinSword6" type="Marker2D" parent="Enemies2" unique_id=2100576035]
 position = Vector2(8310, 2976)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword7" parent="Enemies2" unique_id=975457802 instance=ExtResource("15_cwybd")]
+[node name="RuinSword7" type="Marker2D" parent="Enemies2" unique_id=975457802]
 position = Vector2(8406, 2981)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword8" parent="Enemies2" unique_id=368950015 instance=ExtResource("15_cwybd")]
+[node name="RuinSword8" type="Marker2D" parent="Enemies2" unique_id=368950015]
 position = Vector2(8511, 2976)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword9" parent="Enemies2" unique_id=60127193 instance=ExtResource("15_cwybd")]
+[node name="RuinSword9" type="Marker2D" parent="Enemies2" unique_id=60127193]
 position = Vector2(8647, 2974)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword10" parent="Enemies2" unique_id=1322652696 instance=ExtResource("15_cwybd")]
+[node name="RuinSword10" type="Marker2D" parent="Enemies2" unique_id=1322652696]
 position = Vector2(8752, 2969)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword11" parent="Enemies2" unique_id=1995929155 instance=ExtResource("15_cwybd")]
+[node name="RuinSword11" type="Marker2D" parent="Enemies2" unique_id=1995929155]
 position = Vector2(8848, 2974)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword12" parent="Enemies2" unique_id=272973922 instance=ExtResource("15_cwybd")]
+[node name="RuinSword12" type="Marker2D" parent="Enemies2" unique_id=272973922]
 position = Vector2(8953, 2969)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword13" parent="Enemies2" unique_id=119536376 instance=ExtResource("15_cwybd")]
+[node name="RuinSword13" type="Marker2D" parent="Enemies2" unique_id=119536376]
 position = Vector2(9061, 2973)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword14" parent="Enemies2" unique_id=763444792 instance=ExtResource("15_cwybd")]
+[node name="RuinSword14" type="Marker2D" parent="Enemies2" unique_id=763444792]
 position = Vector2(9166, 2968)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword15" parent="Enemies2" unique_id=12649441 instance=ExtResource("15_cwybd")]
+[node name="RuinSword15" type="Marker2D" parent="Enemies2" unique_id=12649441]
 position = Vector2(9262, 2973)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword16" parent="Enemies2" unique_id=1227562876 instance=ExtResource("15_cwybd")]
+[node name="RuinSword16" type="Marker2D" parent="Enemies2" unique_id=1227562876]
 position = Vector2(9367, 2968)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword17" parent="Enemies2" unique_id=1015182181 instance=ExtResource("15_cwybd")]
+[node name="RuinSword17" type="Marker2D" parent="Enemies2" unique_id=1015182181]
 position = Vector2(9506, 2965)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword18" parent="Enemies2" unique_id=447779718 instance=ExtResource("15_cwybd")]
+[node name="RuinSword18" type="Marker2D" parent="Enemies2" unique_id=447779718]
 position = Vector2(9611, 2960)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword19" parent="Enemies2" unique_id=1397188557 instance=ExtResource("15_cwybd")]
+[node name="RuinSword19" type="Marker2D" parent="Enemies2" unique_id=1397188557]
 position = Vector2(9707, 2965)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword20" parent="Enemies2" unique_id=1868995927 instance=ExtResource("15_cwybd")]
+[node name="RuinSword20" type="Marker2D" parent="Enemies2" unique_id=1868995927]
 position = Vector2(9812, 2960)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword21" parent="Enemies2" unique_id=1420335230 instance=ExtResource("15_cwybd")]
+[node name="RuinSword21" type="Marker2D" parent="Enemies2" unique_id=1420335230]
 position = Vector2(9920, 2964)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword22" parent="Enemies2" unique_id=1516662273 instance=ExtResource("15_cwybd")]
+[node name="RuinSword22" type="Marker2D" parent="Enemies2" unique_id=1516662273]
 position = Vector2(10025, 2959)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword23" parent="Enemies2" unique_id=762958680 instance=ExtResource("15_cwybd")]
+[node name="RuinSword23" type="Marker2D" parent="Enemies2" unique_id=762958680]
 position = Vector2(10121, 2964)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword24" parent="Enemies2" unique_id=1067642047 instance=ExtResource("15_cwybd")]
+[node name="RuinSword24" type="Marker2D" parent="Enemies2" unique_id=1067642047]
 position = Vector2(10226, 2959)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword39" parent="Enemies2" unique_id=1064018399 instance=ExtResource("15_cwybd")]
+[node name="RuinSword39" type="Marker2D" parent="Enemies2" unique_id=1064018399]
 position = Vector2(10073, 654)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword25" parent="Enemies2" unique_id=1658877289 instance=ExtResource("15_cwybd")]
+[node name="RuinSword25" type="Marker2D" parent="Enemies2" unique_id=1658877289]
 position = Vector2(10362, 2957)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword26" parent="Enemies2" unique_id=152813589 instance=ExtResource("15_cwybd")]
+[node name="RuinSword26" type="Marker2D" parent="Enemies2" unique_id=152813589]
 position = Vector2(10467, 2952)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword27" parent="Enemies2" unique_id=1262704304 instance=ExtResource("15_cwybd")]
+[node name="RuinSword27" type="Marker2D" parent="Enemies2" unique_id=1262704304]
 position = Vector2(10563, 2957)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword28" parent="Enemies2" unique_id=1067496364 instance=ExtResource("15_cwybd")]
+[node name="RuinSword28" type="Marker2D" parent="Enemies2" unique_id=1067496364]
 position = Vector2(10668, 2952)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword29" parent="Enemies2" unique_id=1123543022 instance=ExtResource("15_cwybd")]
+[node name="RuinSword29" type="Marker2D" parent="Enemies2" unique_id=1123543022]
 position = Vector2(10776, 2956)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword30" parent="Enemies2" unique_id=1065406511 instance=ExtResource("15_cwybd")]
+[node name="RuinSword30" type="Marker2D" parent="Enemies2" unique_id=1065406511]
 position = Vector2(10881, 2951)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword31" parent="Enemies2" unique_id=1950398136 instance=ExtResource("15_cwybd")]
+[node name="RuinSword31" type="Marker2D" parent="Enemies2" unique_id=1950398136]
 position = Vector2(10977, 2956)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword32" parent="Enemies2" unique_id=1865158382 instance=ExtResource("15_cwybd")]
+[node name="RuinSword32" type="Marker2D" parent="Enemies2" unique_id=1865158382]
 position = Vector2(11082, 2951)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword33" parent="Enemies2" unique_id=1329969062 instance=ExtResource("15_cwybd")]
+[node name="RuinSword33" type="Marker2D" parent="Enemies2" unique_id=1329969062]
 position = Vector2(11170, 2954)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword34" parent="Enemies2" unique_id=1828971205 instance=ExtResource("15_cwybd")]
+[node name="RuinSword34" type="Marker2D" parent="Enemies2" unique_id=1828971205]
 position = Vector2(11275, 2949)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword35" parent="Enemies2" unique_id=1771533733 instance=ExtResource("15_cwybd")]
+[node name="RuinSword35" type="Marker2D" parent="Enemies2" unique_id=1771533733]
 position = Vector2(11383, 2953)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword36" parent="Enemies2" unique_id=2002475792 instance=ExtResource("15_cwybd")]
+[node name="RuinSword36" type="Marker2D" parent="Enemies2" unique_id=2002475792]
 position = Vector2(11488, 2948)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword37" parent="Enemies2" unique_id=578886882 instance=ExtResource("15_cwybd")]
+[node name="RuinSword37" type="Marker2D" parent="Enemies2" unique_id=578886882]
 position = Vector2(11584, 2953)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinSword38" parent="Enemies2" unique_id=529570657 instance=ExtResource("15_cwybd")]
+[node name="RuinSword38" type="Marker2D" parent="Enemies2" unique_id=529570657]
 position = Vector2(11689, 2948)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("15_cwybd")
 
-[node name="RuinFighter" parent="Enemies2" unique_id=277118297 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter" type="Marker2D" parent="Enemies2" unique_id=277118297]
 position = Vector2(9690, 527)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter2" parent="Enemies2" unique_id=693021930 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter2" type="Marker2D" parent="Enemies2" unique_id=693021930]
 position = Vector2(9615, 531)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter3" parent="Enemies2" unique_id=44575952 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter3" type="Marker2D" parent="Enemies2" unique_id=44575952]
 position = Vector2(10550, 531)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter5" parent="Enemies2" unique_id=1592316247 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter5" type="Marker2D" parent="Enemies2" unique_id=1592316247]
 position = Vector2(11557, 1328)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter6" parent="Enemies2" unique_id=1698363208 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter6" type="Marker2D" parent="Enemies2" unique_id=1698363208]
 position = Vector2(11427, 1332)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinFighter4" parent="Enemies2" unique_id=539945911 instance=ExtResource("14_q1i7n")]
+[node name="RuinFighter4" type="Marker2D" parent="Enemies2" unique_id=539945911]
 position = Vector2(10472, 532)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("14_q1i7n")
 
-[node name="RuinHazard" parent="Enemies2" unique_id=1756405483 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard" type="Marker2D" parent="Enemies2" unique_id=1756405483]
 position = Vector2(9330, 437)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="RuinHazard2" parent="Enemies2" unique_id=2074181590 instance=ExtResource("13_rbrjx")]
+[node name="RuinHazard2" type="Marker2D" parent="Enemies2" unique_id=2074181590]
 position = Vector2(10932, 289)
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("13_rbrjx")
 
-[node name="Kedama" parent="Enemies2" unique_id=1331256662 instance=ExtResource("12_rbrjx")]
+[node name="Kedama" type="Marker2D" parent="Enemies2" unique_id=1331256662]
 position = Vector2(8561, 1185)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama2" parent="Enemies2" unique_id=1212541123 instance=ExtResource("12_rbrjx")]
+[node name="Kedama2" type="Marker2D" parent="Enemies2" unique_id=1212541123]
 position = Vector2(8724, 1015)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama3" parent="Enemies2" unique_id=1341966777 instance=ExtResource("12_rbrjx")]
+[node name="Kedama3" type="Marker2D" parent="Enemies2" unique_id=1341966777]
 position = Vector2(8856, 852)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama4" parent="Enemies2" unique_id=1234619011 instance=ExtResource("12_rbrjx")]
+[node name="Kedama4" type="Marker2D" parent="Enemies2" unique_id=1234619011]
 position = Vector2(8779, 856)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama7" parent="Enemies2" unique_id=315132558 instance=ExtResource("12_rbrjx")]
+[node name="Kedama7" type="Marker2D" parent="Enemies2" unique_id=315132558]
 position = Vector2(8347, 1369)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama8" parent="Enemies2" unique_id=648995229 instance=ExtResource("12_rbrjx")]
+[node name="Kedama8" type="Marker2D" parent="Enemies2" unique_id=648995229]
 position = Vector2(8656, 1105)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama9" parent="Enemies2" unique_id=106007778 instance=ExtResource("12_rbrjx")]
+[node name="Kedama9" type="Marker2D" parent="Enemies2" unique_id=106007778]
 position = Vector2(8821, 953)
-kind = 1
+enemy_kind = 1
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama10" parent="Enemies2" unique_id=603824910 instance=ExtResource("12_rbrjx")]
+[node name="Kedama10" type="Marker2D" parent="Enemies2" unique_id=603824910]
 position = Vector2(7917, 594)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama11" parent="Enemies2" unique_id=1190567318 instance=ExtResource("12_rbrjx")]
+[node name="Kedama11" type="Marker2D" parent="Enemies2" unique_id=1190567318]
 position = Vector2(7934, 952)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama12" parent="Enemies2" unique_id=1963220425 instance=ExtResource("12_rbrjx")]
+[node name="Kedama12" type="Marker2D" parent="Enemies2" unique_id=1963220425]
 position = Vector2(7952, 1197)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama13" parent="Enemies2" unique_id=20691716 instance=ExtResource("12_rbrjx")]
+[node name="Kedama13" type="Marker2D" parent="Enemies2" unique_id=20691716]
 position = Vector2(7920, 782)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama5" parent="Enemies2" unique_id=169423957 instance=ExtResource("12_rbrjx")]
+[node name="Kedama5" type="Marker2D" parent="Enemies2" unique_id=169423957]
 position = Vector2(8491, 1181)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
-[node name="Kedama6" parent="Enemies2" unique_id=1063355049 instance=ExtResource("12_rbrjx")]
+[node name="Kedama6" type="Marker2D" parent="Enemies2" unique_id=1063355049]
 position = Vector2(8491, 1181)
-kind = 2
+enemy_kind = 2
+script = ExtResource("18_spawn_marker")
+enemy_scene = ExtResource("12_rbrjx")
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=124327391]
 
