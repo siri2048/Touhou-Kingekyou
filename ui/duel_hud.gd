@@ -6,6 +6,8 @@ const SCORE_PATH := "user://high_score.cfg"
 const LEVEL_SELECT_SCENE := "res://ui/level_select.tscn"
 const LIFE_FOLLOW_SECONDS := 1.0
 const LIFE_RETURN_SECONDS := 0.45
+const MAX_HEART_POP_SECONDS := 0.22
+const MAX_HEART_FLY_SECONDS := 0.50
 
 @onready var _overlay: ColorRect = $PauseOverlay
 @onready var _settings: PanelContainer = $PauseOverlay/Center/SettingsPage
@@ -42,6 +44,9 @@ var _level_navigation_enabled := false
 var _campaign_enabled := false
 var _life_flight_elapsed := -1.0
 var _life_return_start := Vector2.ZERO
+var _hidden_max_life_slots: int = 0
+var _hidden_heal_lives: int = 0
+var _max_heart_flights: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -50,12 +55,14 @@ func _ready() -> void:
 	_portrait_hit_timer.timeout.connect(_set_portrait_hit.bind(false))
 	if is_instance_valid(_player):
 		_player.life_lost.connect(_on_life_lost)
+		_player.max_life_gained.connect(_on_max_life_gained)
 	if _score_config.load(SCORE_PATH) == OK:
 		_high_score = maxi(int(_score_config.get_value("score", "best", 0)), 0)
 
 
 func _process(delta: float) -> void:
 	_advance_life_flight(delta)
+	_advance_max_heart_flights(delta)
 	if not is_instance_valid(_player):
 		return
 	if _invincible_label != null:
@@ -135,7 +142,7 @@ func _update_life(remaining: int, capacity: int) -> void:
 func _on_life_lost() -> void:
 	_set_portrait_hit(true)
 	_portrait_hit_timer.start()
-	_update_life(_player.lives_left, _player.life_count)
+	_update_life(maxi(0, _player.lives_left - _hidden_heal_lives), maxi(1, _player.life_count - _hidden_max_life_slots))
 	if _player.lives_left == 0:
 		_dock_life_status()
 		return
@@ -182,6 +189,94 @@ func _dock_life_status() -> void:
 	_life_status.position = Vector2.ZERO
 	_life_slot.custom_minimum_size.y = 0.0
 	_life_flight_elapsed = -1.0
+
+
+func _on_max_life_gained(pickup_world_pos: Vector2, amount: int, healed: bool) -> void:
+	if not is_instance_valid(_player) or _hearts == null or _life_flight == null:
+		return
+	var tex := _hearts.get_full_heart_texture() if healed else _hearts.get_empty_heart_texture()
+	var heart_sz := _hearts.heart_size
+	var canvas_origin := get_viewport().get_canvas_transform() * pickup_world_pos
+	for i in range(amount):
+		var target_capacity: int = int(_player.life_count) - amount + 1 + i
+		var target_index := target_capacity - 1
+		_hidden_max_life_slots += 1
+		if healed:
+			_hidden_heal_lives += 1
+
+		var icon := TextureRect.new()
+		icon.name = "FlyingHeartSlot"
+		icon.add_to_group(&"hud_flying_hearts")
+		icon.texture = tex
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.size = heart_sz
+		icon.pivot_offset = heart_sz * 0.5
+		icon.scale = Vector2(0.5, 0.5)
+		var start_pos := canvas_origin - heart_sz * 0.5 + Vector2(float(i) * 10.0, 0.0)
+		icon.position = start_pos
+		_life_flight.add_child(icon)
+
+		_max_heart_flights.append({
+			"icon": icon,
+			"start_pos": start_pos,
+			"pop_pos": start_pos + Vector2(0.0, -30.0),
+			"target_index": target_index,
+			"target_capacity": target_capacity,
+			"healed": healed,
+			"elapsed": 0.0,
+		})
+	_update_life(maxi(0, _player.lives_left - _hidden_heal_lives), maxi(1, _player.life_count - _hidden_max_life_slots))
+
+
+func _advance_max_heart_flights(delta: float) -> void:
+	if _max_heart_flights.is_empty():
+		return
+	var remaining: Array[Dictionary] = []
+	for flight in _max_heart_flights:
+		var raw_icon: Variant = flight.get("icon")
+		if not is_instance_valid(raw_icon):
+			_hidden_max_life_slots = maxi(0, _hidden_max_life_slots - 1)
+			if bool(flight.get("healed", false)):
+				_hidden_heal_lives = maxi(0, _hidden_heal_lives - 1)
+			continue
+		var icon := raw_icon as TextureRect
+		var elapsed := float(flight.get("elapsed", 0.0)) + delta
+		flight["elapsed"] = elapsed
+		var start_pos: Vector2 = flight["start_pos"]
+		var pop_pos: Vector2 = flight["pop_pos"]
+		var target_index := int(flight["target_index"])
+		var target_capacity := int(flight["target_capacity"])
+		var dest := _hearts.predict_heart_slot_global_position(target_index, target_capacity)
+
+		if elapsed < MAX_HEART_POP_SECONDS:
+			var t := clampf(elapsed / MAX_HEART_POP_SECONDS, 0.0, 1.0)
+			var ease_t := 1.0 - pow(1.0 - t, 3.0)
+			icon.position = start_pos.lerp(pop_pos, ease_t)
+			var s := lerpf(0.5, 1.24, ease_t)
+			icon.scale = Vector2(s, s)
+			remaining.append(flight)
+		elif elapsed < MAX_HEART_POP_SECONDS + MAX_HEART_FLY_SECONDS:
+			var t := clampf((elapsed - MAX_HEART_POP_SECONDS) / MAX_HEART_FLY_SECONDS, 0.0, 1.0)
+			var ease_t := t * t * (3.0 - 2.0 * t)
+			var mid := (pop_pos + dest) * 0.5 + Vector2(0.0, -48.0)
+			var a := pop_pos.lerp(mid, ease_t)
+			var b := mid.lerp(dest, ease_t)
+			icon.position = a.lerp(b, ease_t)
+			var s := lerpf(1.24, 1.0, ease_t)
+			icon.scale = Vector2(s, s)
+			remaining.append(flight)
+		else:
+			_hidden_max_life_slots = maxi(0, _hidden_max_life_slots - 1)
+			if bool(flight.get("healed", false)):
+				_hidden_heal_lives = maxi(0, _hidden_heal_lives - 1)
+			icon.queue_free()
+			if is_instance_valid(_player):
+				_update_life(maxi(0, _player.lives_left - _hidden_heal_lives), maxi(1, _player.life_count - _hidden_max_life_slots))
+			_hearts.pulse_heart(target_index)
+	_max_heart_flights = remaining
 
 
 func record_defeat() -> void:

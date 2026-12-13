@@ -15,6 +15,7 @@ const JUMP_APEX_PLAYBACK_SPEED := 2.0
 signal dash_started(direction: Vector2)
 signal dash_time_changed(remaining: float, capacity: float)
 signal life_lost
+signal max_life_gained(pickup_world_pos: Vector2, amount: int, healed: bool)
 signal died
 
 @export_group("Defense")
@@ -376,6 +377,16 @@ func heal_life(amount: int = 1) -> bool:
 	if is_dead or amount <= 0 or lives_left >= life_count:
 		return false
 	lives_left = mini(life_count, lives_left + amount)
+	return true
+
+
+func increase_max_life(amount: int = 1, heal: bool = true, pickup_world_pos: Vector2 = global_position) -> bool:
+	if is_dead or amount <= 0:
+		return false
+	life_count += amount
+	if heal:
+		lives_left = mini(life_count, lives_left + amount)
+	max_life_gained.emit(pickup_world_pos, amount, heal)
 	return true
 
 

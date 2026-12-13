@@ -29,6 +29,7 @@
 | 咲夜移动、攻击、时能技 | [player/](../player/) 的 `player.tscn`、`player.gd`、`basic_attack.gd`、`time_arts.gd`。 |
 | 敌人、地面寻路和飞行路径 | [enemies/](../enemies/) 的 `enemy_base.gd`、`enemy_melee`、`kedama`、`ruin_hazard`、`ruin_fighter`、`ruin_sword` 与导航脚本。 |
 | 命中判定、顿帧、输入缓存、音效 | [common/](../common/) 的 `attack_data.gd`、`hitbox.gd`、`hurtbox.gd`，以及 [autoload/](../autoload/) 的 `Juice`、`InputBuffer` 和 `Sfx`。 |
+| 回复红心与最大生命值红心放置 | [红心道具放置与使用说明](heart-pickups.md)（`common/heart_pickup.tscn` 与 `common/max_health_pickup.tscn`）。 |
 | 角色、地图、特效与导入 | [assets/](../assets/) 存放运行资源，[tools/](../tools/) 存放 Blender 导出、Godot 导入和法线生成脚本。 |
 | 回归测试与效果预览 | [tests/](../tests/) 存放独立测试脚本、练习房和画面预览。 |
 
@@ -59,6 +60,6 @@ godot --headless --fixed-fps 60 --path . --script res://tests/bgm_test.gd
 
 - [工程配置、碰撞层和按键](const.md)
 - [玩家动作](player-action.md)、[战斗、技能和调参](combat.md)、[音效系统](audio.md)与[无敌帧系统](invincibility.md)
-- [敌人设计](enemies.md)、[Boss 琪斯美全解析](kisume-boss.md)与[角色和地图尺寸](size-rule.md)
+- [敌人设计](enemies.md)、[Boss 琪斯美全解析](kisume-boss.md)、[红心道具放置与使用说明](heart-pickups.md)与[角色和地图尺寸](size-rule.md)
 - [光照、阴影与法线系统](lighting.md)与[3D 转 2D 动画与法线贴图](3d-to-2d-pixel-pipeline.md)
 - [Game Jam 原始策划与早期快照](archive/game-jam-plan.md)和 [AI 对话记录](ai/conversation.md)
