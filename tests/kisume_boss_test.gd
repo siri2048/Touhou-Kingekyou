@@ -35,6 +35,7 @@ func _run() -> void:
 	await _check_phase2_spiral_wisp()
 	await _check_phase2_swoop_combo()
 	await _check_weighted_table_and_interleaving()
+	await _check_minion_heart_drops()
 	await _check_barrel_sfx()
 	print("KISUME BOSS TEST: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
@@ -1686,6 +1687,139 @@ func _check_weighted_table_and_interleaving() -> void:
 		and ricochet_count > slam_count and ricochet_repeat_rate < 0.35,
 		"Phase 2 600-step mix (slam=%d, ricochet=%d, zigzag=%d, spiral=%d, swoop=%d, repeat=%.3f)" % [slam_count, ricochet_count, zigzag_count, spiral_count, swoop_count, ricochet_repeat_rate])
 	_cleanup_kisume(boss)
+
+
+func _check_minion_heart_drops() -> void:
+	for old_h in get_nodes_in_group(&"heart_pickups"):
+		if is_instance_valid(old_h):
+			old_h.queue_free()
+	await process_frame
+
+	var boss := _spawn_kisume(Vector2(0.0, 0.0))
+	check(boss.minion_drop_heart_on_death == true,
+		"Kisume enables minion_drop_heart_on_death by default")
+
+	# 1. 持剑骷髅小怪被击杀时掉落 res://common/heart_pickup.tscn，玩家未满血触碰可回复生命
+	boss.max_active_minions = 6
+	var skel := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SKELETON, -1.0) as EnemyBase
+	check(skel != null, "spawns RUIN_SKELETON minion for heart drop check")
+	if skel != null:
+		skel.global_position = Vector2(-100.0, 0.0)
+		skel.collision_mask |= 1
+		var expected_pos := skel.hurtbox.global_position
+		skel.die()
+		await _frames(2)
+		var hearts := get_nodes_in_group(&"heart_pickups")
+		check(hearts.size() == 1, "killing Kisume-spawned skeleton drops 1 heart pickup (count=%d)" % hearts.size())
+		if hearts.size() == 1:
+			var heart := hearts[0] as CharacterBody2D
+			check(heart is HeartPickup
+				and heart.scene_file_path == "res://common/heart_pickup.tscn"
+				and heart.velocity.y < 0.0
+				and heart.global_position.distance_to(expected_pos) < 24.0,
+				"dropped heart uses common/heart_pickup.tscn, pops upward, and spawns near minion hurtbox")
+			await _wait_until(func(): return is_instance_valid(heart) and heart.is_on_floor() and heart._age >= heart.pickup_delay, 2.0)
+			player.life_count = 50
+			player.lives_left = 49
+			player.hurtbox.clear_invincibility()
+			player.global_position = heart.global_position
+			await _frames(4)
+			check(not is_instance_valid(heart) and player.lives_left == 50,
+				"player heals when collecting minion-dropped heart pickup")
+		if is_instance_valid(skel):
+			skel.queue_free()
+	for old_h in get_nodes_in_group(&"heart_pickups"):
+		if is_instance_valid(old_h):
+			old_h.queue_free()
+	await process_frame
+
+	# 2. 古剑嵌入墙体死亡时，红心沿冲刺反方向回退以免卡进地形
+	var sw := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SWORD, 1.0) as EnemyBase
+	check(sw != null, "spawns RUIN_SWORD minion for embedded heart drop check")
+	if sw != null:
+		sw.global_position = Vector2(240.0, -80.0)
+		sw.set("_dash_dir", Vector2.RIGHT)
+		var sw_hurt_pos := sw.hurtbox.global_position
+		sw.die()
+		await _frames(2)
+		var sw_hearts := get_nodes_in_group(&"heart_pickups")
+		check(sw_hearts.size() == 1, "killing Kisume-spawned ancient sword drops 1 heart pickup (count=%d)" % sw_hearts.size())
+		if sw_hearts.size() == 1:
+			var sw_heart := sw_hearts[0] as Node2D
+			check(sw_heart.scene_file_path == "res://common/heart_pickup.tscn"
+				and sw_heart.global_position.x < sw_hurt_pos.x - 10.0,
+				"embedded ancient sword heart drop pulls back clear of wall surface")
+	for old_h in get_nodes_in_group(&"heart_pickups"):
+		if is_instance_valid(old_h):
+			old_h.queue_free()
+	await process_frame
+
+	# 3. 关闭 minion_drop_heart_on_death 时不再掉落红心
+	boss.minion_drop_heart_on_death = false
+	var shield := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SHIELD, -1.0) as EnemyBase
+	if shield != null:
+		shield.global_position = Vector2(-80.0, 0.0)
+		shield.die()
+		await _frames(2)
+		check(get_nodes_in_group(&"heart_pickups").is_empty(),
+			"minion_drop_heart_on_death = false suppresses minion heart drops")
+		if is_instance_valid(shield):
+			shield.queue_free()
+	boss.minion_drop_heart_on_death = true
+	await process_frame
+
+	# 4. Boss 死亡连带清理（despawn_minions_on_death = true）时，被清理的小怪不掉落红心
+	var despawn_skel := boss.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SKELETON, 1.0) as EnemyBase
+	check(despawn_skel != null, "spawns minion before boss death despawn check")
+	boss.die()
+	await _frames(2)
+	check(get_nodes_in_group(&"heart_pickups").is_empty(),
+		"despawning minions on boss death does NOT drop heart pickups")
+	_cleanup_kisume(boss if is_instance_valid(boss) else null)
+	await process_frame
+
+	# 5. 非 Kisume 召唤的独立敌人死亡时不掉落红心
+	var standalone := preload("res://enemies/ruin_fighter.tscn").instantiate() as EnemyBase
+	standalone.kind = 0
+	standalone.prepare_variant()
+	standalone.position = Vector2(80.0, 0.0)
+	arena.add_child(standalone)
+	await process_frame
+	standalone.die()
+	await _frames(2)
+	check(get_nodes_in_group(&"heart_pickups").is_empty(),
+		"standalone non-Kisume enemy death does NOT drop heart pickups")
+	if is_instance_valid(standalone):
+		standalone.queue_free()
+	await process_frame
+
+	# 6. despawn_minions_on_death = false 时，Boss 先死且释放后，击杀残留小怪仍会掉落红心
+	var boss2 := _spawn_kisume(Vector2(0.0, 0.0))
+	boss2.despawn_minions_on_death = false
+	boss2.max_active_minions = 6
+	var survivor := boss2.spawn_minion_kind(KisumeSpawnEntry.MinionKind.RUIN_SKELETON, -1.0) as EnemyBase
+	check(survivor != null, "spawns survivor minion with despawn_minions_on_death = false")
+	boss2.die()
+	await _frames(2)
+	if survivor != null:
+		survivor.global_position = Vector2(-60.0, 0.0)
+		survivor.collision_mask |= 1
+		survivor.die()
+		await _frames(2)
+		var post_boss_hearts := get_nodes_in_group(&"heart_pickups")
+		check(post_boss_hearts.size() == 1
+			and post_boss_hearts[0].scene_file_path == "res://common/heart_pickup.tscn",
+			"surviving minion killed after boss frees still drops heart_pickup.tscn (count=%d)" % post_boss_hearts.size())
+		if is_instance_valid(survivor):
+			survivor.queue_free()
+
+	for old_h in get_nodes_in_group(&"heart_pickups"):
+		if is_instance_valid(old_h):
+			old_h.queue_free()
+	for fx in get_nodes_in_group(&"heart_heal_particles"):
+		if is_instance_valid(fx):
+			fx.queue_free()
+	_cleanup_kisume(boss2 if is_instance_valid(boss2) else null)
 
 
 func _check_debris_parry_short_immunity() -> void:

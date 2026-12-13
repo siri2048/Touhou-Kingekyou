@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 	if _invincible_label != null:
 		_invincible_label.visible = _player.invincible_mode
 	_update_invincibility_monitor()
-	_update_life(_player.lives_left, _player.life_count)
+	_update_life(maxi(0, _player.lives_left - _hidden_heal_lives), maxi(1, _player.life_count - _hidden_max_life_slots))
 	var basic_attack := _player.get_node_or_null("BasicAttack") as BasicAttack
 	_riposte_status.visible = basic_attack != null and basic_attack._parry_followup_left > 0.0 and not _player.is_dead
 	var arts = _player.time_arts

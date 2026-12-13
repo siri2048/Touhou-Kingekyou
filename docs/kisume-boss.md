@@ -226,7 +226,8 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 - **数量、防堆怪与生命周期**：
   - **防堆怪上限（`is_minion_spawn_blocked()`）**：扫描场景中存活的 `enemies` 节点，若已存在 **≥ 2 只持剑骷髅**、**≥ 1 只持盾骷髅** 或 **≥ 1 只古剑**（满足其一），本次直接停止出怪。
   - 同时受 `max_active_minions = 4` 总上限限制（自动剔除已销毁或进入 `State.DEAD` 的节点）。
-  - `despawn_minions_on_death = true`：Boss 死亡时自动清理所有由其召唤的小怪。
+  - `despawn_minions_on_death = true`：Boss 死亡时自动清理所有由其召唤的小怪（连带清理不会触发红心掉落）。
+  - `minion_drop_heart_on_death = true`：由琪斯美召唤的小怪在被击杀时（发出 `died` 信号），会在其受击框位置向上弹出 1 颗回复小红心 [common/heart_pickup.tscn](../common/heart_pickup.tscn)（古剑嵌入地形死亡时会沿冲刺反方向回退 `16 px` 避免卡入墙体）。
 - **天降生成与穿墙落入**：
   - X 坐标在目标侧距墙 `36 px`、`68 px`、`104 px` 三个候选点中优先选择距离玩家 ≥ `48 px` 的位置；Y 坐标固定在 `min(camera_top, arena_top) - minion_sky_spawn_margin`（默认 `56 px`），确保小怪从**摄像机上方与井室顶壁之外**落下。
   - **地面实体（持剑/持盾骷髅等）**：生成时临时屏蔽地形碰撞层（`TERRAIN_MASK`）并赋予初始下落速度与垂直锁定，避免被上方墙壁/天花板挡住；下落至距地面 `36 px` 内或超过 `minion_drop_nocollide_max_time`（默认 `2.5s`）时自动恢复原始 `collision_mask` 并稳稳落地（Boss 死亡或退出场景树时也会立即恢复）。
@@ -334,6 +335,7 @@ KisumeBoss (CharacterBody2D, collision_layer = 4)
 | --- | --- | --- | --- |
 | Minion Spawning | `minion_spawn_table` | 见第 7 节 | 一阶段带权小怪列表（默认 70% 持剑骷髅 / 30% 持盾骷髅） |
 | Minion Spawning | `max_active_minions` / `despawn_minions_on_death` | `4` / `true` | 同时存活上限与死后清怪开关 |
+| Minion Spawning | `minion_drop_heart_on_death` | `true` | 召唤小怪被击杀时掉落 1 颗 `common/heart_pickup.tscn` |
 | Minion Spawning | `p2_sword_spawn_chance` | `0.5` | 二阶段刷出 1 只古剑（而非 2 只持剑骷髅）的概率 |
 | Minion Spawning | `minion_sky_spawn_margin` / `minion_drop_nocollide_max_time` | `56.0` / `2.5s` | 天降生成高于镜头/顶壁的余量与临时穿墙最大保护时长 |
 | Minion Spawning | `minion_sword_drop_speed` | `520.0` | 古剑从天降入场内的垂直速度 |
