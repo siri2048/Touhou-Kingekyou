@@ -30,7 +30,6 @@ func spawn_boss_near_player() -> void:
 		_spawn_region.update_at_arrival(_boss_spawn, _player)
 
 
-<<<<<<< HEAD
 func _on_campaign_boss_defeated() -> void:
 	_campaign_boss_defeated = true
 	_on_kisume_defeated()
@@ -51,7 +50,8 @@ func _on_kisume_dialogue_finished() -> void:
 		_level_completed = false
 		push_error("Could not open the ending story: %s" % error_string(result))
 		super._on_kisume_dialogue_finished()
-=======
+
+
 func has_pending_enemy_near(point: Vector2, radius_squared: float) -> bool:
 	for marker in _spawn_region.pending:
 		if marker.enemy_scene == RUIN_HAZARD and marker.enemy_kind != Ruin.SPIDER:
@@ -59,7 +59,6 @@ func has_pending_enemy_near(point: Vector2, radius_squared: float) -> bool:
 		if point.distance_squared_to(marker.global_position) <= radius_squared:
 			return true
 	return false
->>>>>>> 97186e9fddfd5b927fc0be84ef7f5b1c85ac09a4
 
 
 func _saved_enemy_progress() -> PackedStringArray:
