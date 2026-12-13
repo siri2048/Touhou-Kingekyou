@@ -91,6 +91,8 @@ func _run() -> void:
 		"slot 1 reads the existing single-slot file without migration")
 	check(CampaignSave.read_slot(1).get("unlocked_skills") == 0b001,
 		"a legacy shaft save keeps the knife pickup and removes default-only skills")
+	check(CampaignSave.read_slot(1)["collectibles"]["strawberries"] == PackedStringArray(["StrawberryPickup"]),
+		"a legacy root-relative strawberry ID is converted to a campaign path")
 
 	for slot in [2, 3]:
 		CampaignSave.begin_new_game()
@@ -165,22 +167,29 @@ func _run() -> void:
 	await _check_load_fade(world)
 	check(not paused and world.campaign_stage == 1 and CampaignSave.active_slot == 2,
 		"loading slot 2 from the title resumes that slot")
+	check(player.strawberries.is_empty(), "another save slot keeps its own collection")
 	var saved_position: Vector2 = CampaignSave.read_slot(2)["position"]
 	check(player.global_position.is_equal_approx(world.to_global(saved_position))
 		and player.position.is_equal_approx(saved_position) and world.position.x > 0,
 		"level 2 restores its original local checkpoint coordinates inside the merged scene")
 	_kill_player(world)
 	await process_frame
-	check(world.get_node(^"DuelHUD/Result/Center/Card/Copy/Restart").text == "按 R 键读取最近存档",
-		"the death screen advertises loading the latest save")
+	check(world.get_node(^"DuelHUD/Result/Center/Card/Copy/Restart").text == "按 R 键读取当前存档",
+		"the death screen advertises restoring the current slot")
 	_press(KEY_R)
+	await scene_changed
+	await process_frame
+	world = _active_world()
+	check(not paused and world.campaign_stage == 1 and CampaignSave.active_slot == 2,
+		"R after death stays in the current campaign when another slot is newer")
+	CampaignSave.load_into(self, 3)
 	await scene_changed
 	await process_frame
 	world = _active_world()
 	check(not paused and world.campaign_stage == 2
 		and world.get_node(^"Player").lives_left == 6 and world.get_node(^"Player").life_count == 6
 		and CampaignSave.active_slot == 3,
-		"R after death loads the most recently saved checkpoint, even when another slot was active")
+		"loading slot 3 restores its own life upgrades")
 	var copied_progress: Dictionary = world.capture_save_progress()
 	check(CampaignSave.save(2, copied_progress) == OK and CampaignSave.latest_slot() == 2,
 		"overwriting a lower slot makes it the newest save")
@@ -235,6 +244,7 @@ func _write_legacy_slot(slot: int, stage: int) -> void:
 		progress["checkpoints"] = {0: shaft_record}
 	if slot == 1:
 		progress.erase("save_order")
+		progress["strawberries"] = PackedStringArray(["../StrawberryPickup"])
 	legacy.set_value("save", "version", 1)
 	legacy.set_value("save", "progress", progress)
 	legacy.save(path)

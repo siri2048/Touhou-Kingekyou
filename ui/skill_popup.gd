@@ -28,6 +28,7 @@ func present(skill: int, arts: Node, origin: Vector2) -> void:
 	, 0.0, 1.0, 0.95)
 	await flight.finished
 	arts.unlocked_skills |= 1 << skill
+	arts.actor.remember_collected_items()
 	content = CenterContainer.new()
 	add_child(content)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

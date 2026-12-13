@@ -371,7 +371,7 @@ func enable_campaign_mode() -> void:
 func show_result(title: String) -> void:
 	_title.text = title
 	var restart_hint := $Result/Center/Card/Copy/Restart
-	restart_hint.text = "按 R 键读取最近存档" if _can_retry_from_save() and CampaignSave.latest_slot() != 0 \
+	restart_hint.text = "按 R 键读取当前存档" if _can_retry_from_save() \
 		else "按 R 键重新开始"
 	_result.show()
 	if _result_map_button.visible and not _overlay.visible and not _scene_change_requested:
@@ -435,17 +435,15 @@ func _open_map() -> void:
 
 func _restart() -> void:
 	if _can_retry_from_save():
-		var slot := CampaignSave.latest_slot()
-		if slot != 0:
-			var juice := get_node("/root/Juice")
-			if CampaignSave.load_into(get_tree(), slot) == OK:
-				juice.reset_feedback()
-				return
+		var juice := get_node("/root/Juice")
+		if CampaignSave.load_into(get_tree(), CampaignSave.active_slot) == OK:
+			juice.reset_feedback()
+			return
 	_change_scene()
 
 
 func _can_retry_from_save() -> bool:
-	return _campaign_enabled and is_instance_valid(_player) and _player.is_dead
+	return _campaign_enabled and CampaignSave.active_slot != 0 and is_instance_valid(_player) and _player.is_dead
 
 
 func _change_scene(scene_path := "") -> void:

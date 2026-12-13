@@ -11,5 +11,4 @@ func _ready() -> void:
 
 
 func _grant_reward(attacker: Node2D) -> bool:
-	return attacker.has_method(&"increase_max_life") and attacker.call(
-		&"increase_max_life", max_life_bonus, also_heal, global_position)
+	return attacker.has_method(&"collect_max_health") and attacker.collect_max_health(self, max_life_bonus, also_heal)

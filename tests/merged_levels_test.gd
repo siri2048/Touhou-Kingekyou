@@ -52,7 +52,7 @@ func _run() -> void:
 	await _collect_skill(player, ^"KnifePickup")
 	_check(arts.unlocked_skills == 0b001, "the first pickup unlocks only Suspended Knives")
 	var portal := shaft.get_node(^"ExitDoor") as Node2D
-	player.global_position = portal.global_position
+	await _stand_at_door(player, portal)
 	await process_frame
 	await process_frame
 	_press(KEY_R)
@@ -116,10 +116,13 @@ func _run() -> void:
 	_check(player.global_position.is_equal_approx(arrival.get_center() + Vector2(0, 32) - offset),
 		"the passage arrives at the translated lower trigger")
 
-	var boss_door := wind.get_node(^"TeleportDoor4")
 	wind.set_process(false)
-	player.global_position = boss_door.global_position
-	_press(KEY_R)
+	for path in [^"TeleportDoor", ^"TeleportDoor2", ^"TeleportDoor3", ^"TeleportDoor4"]:
+		var door := wind.get_node(path) as Node2D
+		await _stand_at_door(player, door)
+		_check(player.is_on_floor() and door._can_use(), "%s is usable while standing on its floor" % path)
+	var boss_door := wind.get_node(^"TeleportDoor4")
+	_press(KEY_R, 0)
 	_check(paused and boss_door.get_node(^"DoorTransition/Iris").visible,
 		"the second stage's guarded portal keeps the iris transition")
 	await _until(func() -> bool: return is_instance_valid(boss_marker.enemy))
@@ -211,6 +214,15 @@ func _until(condition: Callable) -> void:
 		await physics_frame
 
 
+func _stand_at_door(player: CharacterBody2D, door: Node2D) -> void:
+	player.teleport_to(door.global_position + Vector2(0, -24))
+	player.set_physics_process(true)
+	await physics_frame
+	await physics_frame
+	await _until(func() -> bool: return player.is_on_floor())
+	player.set_physics_process(false)
+
+
 func _collect_skill(player: CharacterBody2D, path: NodePath) -> void:
 	var pickup := player.get_parent().get_node(path) as Node2D
 	var skill: int = pickup.skill
@@ -241,9 +253,11 @@ func _tap_skill_key(code: Key) -> void:
 	await physics_frame
 
 
-func _press(code: Key) -> void:
+func _press(code: Key, device := -1) -> void:
 	for pressed in [true, false]:
 		var event := InputEventKey.new()
+		if device >= 0:
+			event.device = device
 		event.physical_keycode = code
 		event.pressed = pressed
 		Input.parse_input_event(event)

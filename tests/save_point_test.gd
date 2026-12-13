@@ -52,15 +52,19 @@ func _run() -> void:
 		for point: Area2D in points:
 			var pos := point.global_position
 			_check(point.position == POINTS[stage].get(String(point.name)), "Unexpected flag location")
-			var ray := PhysicsRayQueryParameters2D.create(pos - Vector2(0, 72), pos + Vector2(0, 2), 1)
+			var ray := PhysicsRayQueryParameters2D.create(pos - Vector2(0, 72), pos + Vector2(0, 32), 1)
 			var hit := world.get_world_2d().direct_space_state.intersect_ray(ray)
-			_check(not hit.is_empty() and pos.distance_to(hit.position) < 1.0,
-				"Check floor at %s" % point.get_path())
+			var feet: Vector2 = hit.get("position", pos)
+			var body := player.get_node(^"PhysicsBox") as CollisionShape2D
+			var trigger := point.get_node(^"CollisionShape2D") as CollisionShape2D
+			var standing_box := Transform2D(0.0, feet) * body.transform * body.shape.get_rect()
+			_check(not hit.is_empty() and standing_box.intersects(trigger.global_transform * trigger.shape.get_rect()),
+				"A player standing on the floor reaches %s" % point.get_path())
 			_check(point.get_node(^"Pole").visible and not point.get_node(^"Flag").visible,
 				"Unused pole must be empty")
 			_check(not Save.has_checkpoint(order), "Checkpoint remains locked before contact")
 			player.time_arts.energy = 32.0 + order
-			player.global_position = pos + Vector2(12, -8)
+			player.global_position = feet + Vector2(12, 0)
 			await _settle()
 			_check(Save.has_checkpoint(order), "Touching the flag unlocks its map node")
 			order += 1

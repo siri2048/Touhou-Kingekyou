@@ -3,7 +3,6 @@ extends Node2D
 const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const FollowCamera := preload("res://ui/vertical_follow_camera.gd")
 const TeleportTransition := preload("teleport_transition.gd")
-const DOOR_RANGE := Rect2(-52, -80, 104, 88)
 
 @export var arrival: Marker2D
 @export_range(32.0, 2048.0, 16.0, "suffix:px") var enemy_clear_radius := 480.0
@@ -31,7 +30,9 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"restart") and _can_use():
+	var key := event as InputEventKey
+	var pressed_r := key != null and key.pressed and not key.echo and key.physical_keycode == KEY_R
+	if (pressed_r or event.is_action_pressed(&"restart")) and _can_use():
 		get_viewport().set_input_as_handled()
 		_play_transition()
 
@@ -39,7 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _can_use() -> bool:
 	return not _transition_active and is_instance_valid(arrival) \
 		and not _player.is_dead and not _camera.is_free_camera \
-		and DOOR_RANGE.has_point(to_local(_player.global_position)) \
+		and TeleportTransition.is_player_at_door(self, _player_body) \
 		and not _has_living_enemy_nearby()
 
 

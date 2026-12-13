@@ -5,7 +5,6 @@ const SpawnMarker := preload("res://level/shared/enemy_spawn_marker.gd")
 const SpawnRegion := preload("res://level/shared/enemy_spawn_region.gd")
 const TeleportTransition := preload("res://level/shared/teleport_transition.gd")
 const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
-const DOOR_RANGE := Rect2(-52, -80, 104, 88)
 
 @export var door_guards: Array[SpawnMarker]
 @export var exit_door_guards: Array[SpawnMarker]
@@ -98,7 +97,7 @@ func _can_use_door() -> bool:
 func _can_use_guarded_door(door: Node2D, guards_remaining: int) -> bool:
 	return not _transition_active and guards_remaining == 0 \
 		and not _player.is_dead and not _camera.is_free_camera \
-		and DOOR_RANGE.has_point(door.to_local(_player.global_position))
+		and TeleportTransition.is_player_at_door(door, _player_body)
 
 
 func _play_transition(arrival: Marker2D, overlay: ColorRect, set_opening: Callable) -> void:

@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 const PARRY_SUCCESS := preload("res://common/parry_success.gd")
 const DamageReaction := preload("res://common/damage_reaction.gd")
+const CampaignSave := preload("res://common/campaign_save.gd")
 const SakuyaSkinSettings := preload("res://player/sakuya_skin_settings.gd")
 const CLASSIC_ANIMATIONS := preload("res://assets/characters/sakuya/classic/sakuya_animations.tres")
 const DAMAGE_FLASH_COLOR := Color(1.5, 0.32, 0.22)
@@ -177,6 +178,7 @@ var is_dead: bool = false
 var invincible_mode: bool = false
 var life_count: int = 1
 var strawberries := PackedStringArray()
+var _max_health_pickups := PackedStringArray()
 var lives_left: int = 1
 ## 受击保护无敌帧的剩余时长兼容属性，底层映射到 Hurtbox 的 damage_protection 来源。
 var _damage_protection_left: float:
@@ -389,39 +391,84 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 
 
 func collect_strawberry(pickup: Node2D) -> bool:
-	var id := String(get_parent().get_path_to(pickup))
+	var id := String(_pickup_root().get_path_to(pickup))
 	if is_dead or strawberries.has(id):
 		return false
 	strawberries.append(id)
+	remember_collected_items()
 	strawberry_collected.emit(pickup.global_position)
 	return true
 
 
-func capture_progress() -> Dictionary:
+func collect_max_health(pickup: Node2D, amount: int, heal: bool) -> bool:
+	var id := String(_pickup_root().get_path_to(pickup))
+	if _max_health_pickups.has(id) or not increase_max_life(amount, heal, pickup.global_position):
+		return false
+	_max_health_pickups.append(id)
+	remember_collected_items()
+	return true
+
+
+func remember_collected_items() -> void:
+	if _is_campaign_player():
+		CampaignSave.record_collected_items(capture_collected_items())
+
+
+func _is_campaign_player() -> bool:
+	var world := get_parent()
+	return "campaign_stage" in world and world.campaign_stage >= 0
+
+
+func _pickup_root() -> Node:
+	var world := get_parent()
+	return world.get_parent() if _is_campaign_player() else world
+
+
+func capture_collected_items() -> Dictionary:
 	return {
-		"position": position,
-		"velocity": velocity,
-		"lives": lives_left,
 		"max_lives": life_count,
 		"strawberries": strawberries.duplicate(),
-		"energy": time_arts.energy,
+		"max_health_pickups": _max_health_pickups.duplicate(),
 		"unlocked_skills": time_arts.unlocked_skills,
-		"dash": dash_time_left,
-		"face_right": animated_sprite.flip_h,
 	}
 
 
-func restore_progress(data: Dictionary) -> void:
+func capture_progress() -> Dictionary:
+	var data := capture_collected_items()
+	data.merge({
+		"position": position,
+		"velocity": velocity,
+		"lives": lives_left,
+		"energy": time_arts.energy,
+		"dash": dash_time_left,
+		"face_right": animated_sprite.flip_h,
+	})
+	return data
+
+
+func restore_collected_items(data: Dictionary) -> void:
 	strawberries = data.get("strawberries", PackedStringArray())
-	for pickup in get_tree().get_nodes_in_group(&"strawberry_pickups"):
-		if get_parent().is_ancestor_of(pickup) and strawberries.has(String(get_parent().get_path_to(pickup))):
+	_max_health_pickups = data.get("max_health_pickups", PackedStringArray())
+	life_count = maxi(1, int(data.get("max_lives", life_count)))
+	time_arts.unlocked_skills = data.get("unlocked_skills", time_arts.unlocked_skills)
+	var pickup_root := _pickup_root()
+	for pickup in get_tree().get_nodes_in_group(&"persistent_pickups"):
+		if not pickup_root.is_ancestor_of(pickup):
+			continue
+		var id := String(pickup_root.get_path_to(pickup))
+		if strawberries.has(id) or _max_health_pickups.has(id):
 			pickup.queue_free()
+	for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
+		if pickup_root.is_ancestor_of(pickup) and time_arts.has_skill(pickup.skill):
+			pickup.queue_free()
+
+
+func restore_progress(data: Dictionary) -> void:
+	restore_collected_items(data)
 	position = data["position"]
 	velocity = data["velocity"]
-	life_count = maxi(1, int(data.get("max_lives", life_count)))
 	lives_left = mini(data["lives"], life_count)
 	time_arts.energy = clampf(data["energy"], 0.0, time_arts.CAPACITY)
-	time_arts.unlocked_skills = data.get("unlocked_skills", time_arts.unlocked_skills)
 	_set_dash_time(data["dash"])
 	animated_sprite.flip_h = data["face_right"]
 	reset_physics_interpolation()

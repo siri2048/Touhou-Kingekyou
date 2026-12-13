@@ -135,6 +135,8 @@ func _mount_stage(index: int, stage: Node2D, start_paused := false) -> void:
 func _clear_stage() -> void:
 	# Transient combat effects can also be children of the current scene.
 	for child in get_children():
+		if child.owner == self and child.is_in_group(&"persistent_pickups"):
+			continue
 		remove_child(child)
 		child.queue_free()
 	active_stage = null

@@ -208,6 +208,7 @@ func _restore_saved_progress() -> void:
 		return
 	var data := CampaignSave.take_pending(campaign_stage)
 	if data.is_empty():
+		_player.restore_collected_items(CampaignSave.collected_items(_player.capture_collected_items()))
 		return
 	var checkpoint: String = data.get("checkpoint", "")
 	var restored_point: Area2D
@@ -223,11 +224,8 @@ func _restore_saved_progress() -> void:
 		data["position"] = _player.position
 		data["velocity"] = Vector2.ZERO
 	_restore_enemy_progress(data["defeated"])
+	data.merge(CampaignSave.collected_items(data), true)
 	_player.restore_progress(data)
-	if data.has("unlocked_skills"):
-		for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
-			if is_ancestor_of(pickup) and _player.time_arts.has_skill(pickup.skill):
-				pickup.queue_free()
 	$Camera2D.snap_follow_center()
 	_duel_hud.restore_score(data["score"])
 	if data.get("fade_in_on_load", false):

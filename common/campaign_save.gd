@@ -22,12 +22,14 @@ static var _entry_skills := 0
 static var _pending: Dictionary = {}
 static var _seen_monsters := PackedStringArray()
 static var _checkpoints: Dictionary = {}
+static var _collected_items: Dictionary = {}
 
 
 static func begin_new_game() -> void:
 	_pending.clear()
 	_seen_monsters.clear()
 	_checkpoints.clear()
+	_collected_items.clear()
 	active_slot = 0
 	_entry_stage = 0
 	_entry_skills = 0
@@ -81,6 +83,8 @@ static func read_slot(slot: int) -> Dictionary:
 	data["scene"] = MAIN_SCENE
 	if version == 1:
 		_migrate_legacy_skills(data)
+	if version == 1 or not data.get("collectibles") is Dictionary:
+		_migrate_legacy_collectibles(data)
 	var seen: Variant = file.get_value("save", "seen_monsters", PackedStringArray())
 	data["seen_monsters"] = seen if seen is PackedStringArray else PackedStringArray()
 	return data
@@ -98,6 +102,8 @@ static func save(slot: int, progress: Dictionary) -> Error:
 	if index != -1:
 		checkpoints[index] = _checkpoint_snapshot(data)
 	data["checkpoints"] = checkpoints
+	var collectibles := _merge_collected_items(_collected_items, data.get("collectibles", data))
+	data["collectibles"] = collectibles
 	data["saved_at"] = Time.get_datetime_string_from_system(false, true)
 	data["save_order"] = _save_order(read_slot(latest_slot())) + 1
 	data["seen_monsters"] = _seen_monsters.duplicate()
@@ -105,6 +111,7 @@ static func save(slot: int, progress: Dictionary) -> Error:
 	if result == OK:
 		active_slot = slot
 		_checkpoints = checkpoints
+		_collected_items = collectibles
 	return result
 
 
@@ -156,6 +163,9 @@ static func load_into(tree: SceneTree, slot: int, fade_in := false) -> Error:
 		_pending["fade_in_on_load"] = fade_in
 		_seen_monsters = data["seen_monsters"].duplicate()
 		_checkpoints = _read_checkpoints(data)
+		var saved_collectibles: Dictionary = data["collectibles"]
+		_collected_items = _merge_collected_items(saved_collectibles, _collected_items) \
+			if slot == active_slot else saved_collectibles
 		active_slot = slot
 	return result
 
@@ -182,7 +192,7 @@ static func _checkpoint_index(data: Dictionary) -> int:
 static func _checkpoint_snapshot(data: Dictionary) -> Dictionary:
 	var snapshot := data.duplicate()
 	# 快照只包含单个复活点的进度，避免保存时把整份地图历史重复嵌入。
-	for key in ["checkpoints", "seen_monsters", "saved_at", "save_order"]:
+	for key in ["checkpoints", "collectibles", "seen_monsters", "saved_at", "save_order"]:
 		snapshot.erase(key)
 	return snapshot
 
@@ -216,6 +226,62 @@ static func _migrate_legacy_skills(data: Dictionary) -> void:
 		for earlier_stage in _progress_stage(record):
 			record["unlocked_skills"] |= earned_by_stage[earlier_stage]
 	data["checkpoints"] = checkpoints
+
+
+static func _migrate_legacy_collectibles(data: Dictionary) -> void:
+	var checkpoints := _read_checkpoints(data)
+	var records := checkpoints.values()
+	records.append(data)
+	var collectibles := {}
+	for record: Dictionary in records:
+		var paths := PackedStringArray()
+		var saved: Variant = record.get("strawberries")
+		if saved is PackedStringArray:
+			for path: String in saved:
+				if path.begins_with("../"):
+					paths.append(path.trim_prefix("../"))
+				else:
+					paths.append("Level%d/%s" % [_progress_stage(record) + 1, path])
+		record["strawberries"] = paths
+		collectibles = _merge_collected_items(collectibles, record)
+	data["checkpoints"] = checkpoints
+	data["collectibles"] = collectibles
+
+
+static func collected_items(progress: Dictionary) -> Dictionary:
+	return _merge_collected_items(progress, _collected_items)
+
+
+static func record_collected_items(progress: Dictionary) -> void:
+	_collected_items = collected_items(progress)
+	if active_slot == 0:
+		return
+	var data := read_slot(active_slot)
+	if data.is_empty():
+		return
+	# Keep the checkpoint's position, remaining life, and save order intact.
+	data["collectibles"] = _collected_items
+	var result := _write_slot(slot_path(active_slot), data)
+	if result != OK:
+		push_warning("Could not save collected items: %s" % error_string(result))
+
+
+static func _merge_collected_items(first: Dictionary, second: Dictionary) -> Dictionary:
+	var result := {}
+	for key in ["strawberries", "max_health_pickups"]:
+		var paths := PackedStringArray()
+		for record: Dictionary in [first, second]:
+			var saved: Variant = record.get(key)
+			if saved is PackedStringArray:
+				for path: String in saved:
+					if not paths.has(path):
+						paths.append(path)
+		result[key] = paths
+	var max_lives := maxi(int(first.get("max_lives", 0)), int(second.get("max_lives", 0)))
+	if max_lives > 0:
+		result["max_lives"] = max_lives
+	result["unlocked_skills"] = int(first.get("unlocked_skills", 0)) | int(second.get("unlocked_skills", 0))
+	return result
 
 
 static func take_pending(stage: int) -> Dictionary:

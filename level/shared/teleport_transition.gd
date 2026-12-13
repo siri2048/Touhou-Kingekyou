@@ -1,6 +1,11 @@
 extends RefCounted
 
 const FollowCamera := preload("res://ui/vertical_follow_camera.gd")
+const DOOR_RANGE := Rect2(-52, -80, 104, 88)
+
+
+static func is_player_at_door(door: Node2D, body: CollisionShape2D) -> bool:
+	return DOOR_RANGE.has_point(door.to_local(body.global_position))
 
 
 static func tween_opening(overlay: ColorRect, set_opening: Callable,

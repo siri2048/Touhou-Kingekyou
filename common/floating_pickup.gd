@@ -18,6 +18,7 @@ var _hurtbox: Hurtbox
 
 
 func _setup_pickup(texture: Texture2D, frames: int) -> void:
+	add_to_group(&"persistent_pickups")
 	z_index = 4
 	_base_y = position.y
 
