@@ -1,6 +1,6 @@
 extends "res://ui/world.gd"
 
-const SpawnMarker := preload("res://level/Level2/enemy_spawn_marker.gd")
+const SpawnMarker := preload("enemy_spawn_marker.gd")
 var _spawn_markers: Array[SpawnMarker] = []
 
 
