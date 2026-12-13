@@ -35,9 +35,7 @@ func _run() -> void:
 
 	for index in range(3):
 		if index > 0:
-			for step in range(index):
-				_press(KEY_D)
-			_press(KEY_J)
+			CampaignSave.open_stage(self, index)
 			await scene_changed
 		var world: Node = current_scene.active_stage
 		_check(current_scene.scene_file_path == CampaignSave.MAIN_SCENE
@@ -78,9 +76,14 @@ func _run() -> void:
 		for step in range(3):
 			_press(KEY_S)
 		_press(KEY_J)
-		await scene_changed
+		await process_frame
+		_check(current_scene.has_node(^"CheckpointMap/LevelSelect"), "settings open the checkpoint map")
 		_expect("map")
+		_press(KEY_ESCAPE)
+		await process_frame
+		_expect(["shaft", "wind", "clear"][index], index != 2)
 
+	paused = false
 	change_scene_to_file("res://level/shared/exit_map.tscn")
 	await scene_changed
 	_expect("clear", false)

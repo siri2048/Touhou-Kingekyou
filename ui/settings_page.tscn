@@ -137,7 +137,7 @@ focus_neighbor_right = NodePath(".")
 focus_neighbor_bottom = NodePath(".")
 mouse_default_cursor_shape = 2
 theme_override_font_sizes/font_size = 18
-text = "回到选关"
+text = "回到地图"
 
 [connection signal="pressed" from="Content/SkinChoices/ModernSkinButton" to="." method="_select_skin" binds= [false]]
 [connection signal="pressed" from="Content/SkinChoices/ClassicSkinButton" to="." method="_select_skin" binds= [true]]

@@ -47,6 +47,7 @@ static var _last_wisp_lifetime := 8.0
 @onready var _player: CharacterBody2D = $Player
 @onready var _duel_hud: CanvasLayer = $DuelHUD
 @onready var _bgm: BackgroundMusic = get_node("/root/Bgm")
+@onready var _save_points := get_node_or_null(^"SavePoints") as Node2D
 
 var _opponent_defeated := false
 var enemies_remaining: int = 0
@@ -74,8 +75,7 @@ func _ready() -> void:
 	_player.died.connect(_queue_result)
 	if campaign_stage >= 0:
 		_duel_hud.enable_campaign_mode()
-		for point: Area2D in $SavePoints.get_children():
-			point.body_entered.connect(_on_point_entered.bind(point))
+		_configure_save_points()
 		_restore_saved_progress.call_deferred()
 	if start_invincible_mode:
 		set_invincible_mode(true)
@@ -131,6 +131,21 @@ func can_save_progress() -> bool:
 	return not _player.is_dead and not _level_completed
 
 
+func _configure_save_points() -> void:
+	if _save_points == null:
+		return
+	for child in _save_points.get_children():
+		var point := child as Area2D
+		if point == null:
+			continue
+		# Ignore old flags that can reappear when a stale scene is saved in the editor.
+		if [campaign_stage, String(point.name)] not in CampaignSave.MAP_CHECKPOINTS:
+			_save_points.remove_child(point)
+			point.queue_free()
+		else:
+			point.body_entered.connect(_on_point_entered.bind(point))
+
+
 func _on_point_entered(body: Node2D, point: Area2D) -> void:
 	if body != _player or not can_save_progress():
 		return
@@ -175,16 +190,26 @@ func _restore_enemy_progress(_defeated: PackedStringArray) -> void:
 
 
 func _restore_saved_progress() -> void:
+	if not is_inside_tree():
+		return
 	var data := CampaignSave.take_pending(campaign_stage)
 	if data.is_empty():
 		return
+	var checkpoint: String = data.get("checkpoint", "")
+	var restored_point: Area2D
+	if _save_points != null and [campaign_stage, checkpoint] in CampaignSave.MAP_CHECKPOINTS:
+		restored_point = _save_points.get_node_or_null(NodePath(checkpoint)) as Area2D
+	if restored_point != null:
+		data["position"] = to_local(restored_point.global_position)
+		data["velocity"] = Vector2.ZERO
+		_set_active_point(restored_point)
+		_restoring_point = true
+	elif not checkpoint.is_empty():
+		# 旧存档若来自已移除的旗杆，保留进度并从本关入口出发。
+		data["position"] = _player.position
+		data["velocity"] = Vector2.ZERO
 	_restore_enemy_progress(data["defeated"])
 	_player.restore_progress(data)
-	for point: Area2D in $SavePoints.get_children():
-		if String(point.name) == data.get("checkpoint", ""):
-			_set_active_point(point)
-			_restoring_point = true
-			break
 	if data.has("unlocked_skills"):
 		for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
 			if is_ancestor_of(pickup) and _player.time_arts.has_skill(pickup.skill):
@@ -481,6 +506,20 @@ func _on_level_exit_entered(body: Node2D) -> void:
 	get_tree().paused = true
 	_bgm.play(BackgroundMusic.CLEAR)
 	_duel_hud.show_result("关卡完成")
+
+
+func next_stage_after_exit() -> int:
+	var next_stage := campaign_stage + 1
+	return next_stage if _level_completed and next_stage < CampaignSave.LEVEL_NAMES.size() else -1
+
+
+func resume_music() -> void:
+	if _player.is_dead:
+		_bgm.play(BackgroundMusic.FALL)
+	elif _level_completed or (_opponent_defeated and not hide_victory_ui):
+		_bgm.play(BackgroundMusic.CLEAR)
+	else:
+		_play_battle_music()
 
 
 func _mount_boss_action_panel() -> void:

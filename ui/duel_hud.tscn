@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://ui/keycap_icon.gd" id="5_keycap"]
 
 [ext_resource type="PackedScene" path="res://ui/settings_page.tscn" id="6_settings"]
+[ext_resource type="Theme" uid="uid://cwg8er8otmw74" path="res://ui/menu_theme.tres" id="7_menu"]
 
 [node name="DuelHUD" type="CanvasLayer" unique_id=1302000036]
 process_mode = 3
@@ -86,6 +87,16 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.64, 0.84, 0.95, 1)
 theme_override_font_sizes/font_size = 19
 text = "设置"
+
+[node name="MapButton" type="Button" parent="Result/Center/Card/Copy"]
+visible = false
+custom_minimum_size = Vector2(136, 34)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
+theme = ExtResource("7_menu")
+theme_override_font_sizes/font_size = 18
+text = "回到地图"
 
 [node name="InvincibilityMonitor" type="PanelContainer" parent="." unique_id=1203959663]
 visible = false

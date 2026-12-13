@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://cugsmawx4tdgf" path="res://level/shared/dungeon_backdrop.gd" id="1_art"]
+[ext_resource type="Shader" uid="uid://bfnsqfwl1ebfv" path="res://assets/shaders/backdrop_stone.gdshader" id="2_stone"]
+[ext_resource type="Shader" uid="uid://bbj4bqx55a0he" path="res://assets/shaders/backdrop_light.gdshader" id="3_light"]
+
+[sub_resource type="ShaderMaterial" id="Stone"]
+shader = ExtResource("2_stone")
+
+[sub_resource type="ShaderMaterial" id="Light"]
+shader = ExtResource("3_light")
+
+[node name="DungeonBackdrop" type="Node2D"]
+texture_filter = 1
+material = SubResource("Stone")
+script = ExtResource("1_art")
+
+[node name="Light" type="Node2D" parent="."]
+material = SubResource("Light")

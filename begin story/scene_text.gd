@@ -148,24 +148,24 @@ const BEATS: Array[Dictionary] = [
 ]
 
 
-# 琪斯美战后临时台词。
 const KISUME_DEFEAT: Array[Dictionary] = [
 	{
-		"speaker": Actor.SAKUYA,
-		"poses": {Actor.SAKUYA: "deadpan", Actor.KISUME: "peek"},
-		"text": "那只桶……是你故意往我头上扔的？",
+		"poses": {Actor.SAKUYA: "deadpan", Actor.KISUME: "sulky"},
+		"text": "木桶“啪”地裂成两半。琪斯美抱着脑袋蹲在碎木片里，委屈巴巴地嘀咕起来。",
 	},
 	{
 		"speaker": Actor.KISUME,
-		"text": "我敲了三下桶沿，你都没抬头呀。",
-	},
-	{
-		"speaker": Actor.SAKUYA,
-		"poses": {Actor.SAKUYA: "smirk"},
-		"text": "原来如此。下次请先喊一声。往地底走，是这条路吗？",
+		"poses": {Actor.KISUME: "tearful"},
+		"text": "呜哇……只是想吓唬一下路过的人类而已，",
 	},
 	{
 		"speaker": Actor.KISUME,
-		"text": "嗯，顺着风走就到了。还有……能把桶还给我吗？",
+		"poses": {Actor.KISUME: "complaining"},
+		"text": "哪有带着武器往人家桶盖上猛砸的女仆啊……",
+	},
+	{
+		"speaker": Actor.SAKUYA,
+		"poses": {Actor.SAKUYA: "courteous", Actor.KISUME: "sulky"},
+		"text": "抱歉，职业习惯。……把桶给我吧，我替你修好。",
 	},
 ]

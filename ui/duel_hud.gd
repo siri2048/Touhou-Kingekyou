@@ -13,6 +13,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _settings: PanelContainer = $PauseOverlay/Center/SettingsPage
 @onready var _result: Control = $Result
 @onready var _title: Label = $Result/Center/Card/Copy/Title
+@onready var _result_map_button: Button = $Result/Center/Card/Copy/MapButton
 @onready var _invincibility_monitor: PanelContainer = get_node_or_null("InvincibilityMonitor") as PanelContainer
 @onready var _invincibility_monitor_label: Label = get_node_or_null("InvincibilityMonitor/Label") as Label
 @onready var _life_flight: Control = $LifeFlight
@@ -23,8 +24,7 @@ const MAX_HEART_FLY_SECONDS := 0.50
 @onready var _hit_portrait: TextureRect = _left_contents.get_node("Portrait/Hit")
 @onready var _keys: VBoxContainer = _left_contents.get_node("Keys")
 @onready var _stats: VBoxContainer = $"../ScreenLayout/Columns/RightHUD/Stats"
-@onready var _berry_icon: TextureRect = _stats.get_node("Strawberries/Icon")
-@onready var _berry_count: Label = _stats.get_node("Strawberries/Count")
+@onready var _berries: Control = _stats.get_node("Strawberries")
 @onready var _riposte_status: Control = _keys.get_node("Controls/Combat/RiposteStatus")
 @onready var _knife_label: Label = _stats.get_node("Skills/Knife/Text")
 @onready var _step_label: Label = _stats.get_node("Skills/Step/Text")
@@ -54,7 +54,13 @@ var _hidden_heal_lives: int = 0
 var _max_heart_flights: Array[Dictionary] = []
 
 
+func _align_stats() -> void:
+	_stats.offset_top = _stats.position.x
+
+
 func _ready() -> void:
+	_stats.get_parent().resized.connect(_align_stats, CONNECT_DEFERRED)
+	_align_stats()
 	var grayscale := Shader.new()
 	grayscale.code = """
 shader_type canvas_item;
@@ -65,7 +71,8 @@ void fragment() {
 """
 	_locked_icon.shader = grayscale
 	_settings.closed.connect(_resume)
-	_settings.level_select_requested.connect(_return_to_select)
+	_settings.level_select_requested.connect(_return_to_map)
+	_result_map_button.pressed.connect(_return_to_map)
 	_portrait_hit_timer.timeout.connect(_set_portrait_hit.bind(false))
 	if is_instance_valid(_player):
 		_player.strawberry_collected.connect(_on_strawberry_collected)
@@ -80,7 +87,7 @@ func _process(delta: float) -> void:
 	_advance_max_heart_flights(delta)
 	if not is_instance_valid(_player):
 		return
-	_berry_count.text = "× %d" % (_player.strawberries.size() - _flying_berries)
+	_berries.set_count(_player.strawberries.size() - _flying_berries)
 	if _invincible_label != null:
 		_invincible_label.visible = _player.invincible_mode
 	_update_invincibility_monitor()
@@ -224,9 +231,9 @@ func _dock_life_status() -> void:
 
 func _on_strawberry_collected(world_pos: Vector2) -> void:
 	_flying_berries += 1
-	var icon := _berry_icon.duplicate() as TextureRect
+	var count: int = _player.strawberries.size()
+	var icon: TextureRect = _berries.create_icon()
 	_life_flight.add_child(icon)
-	icon.pivot_offset = icon.size * 0.5
 	icon.global_position = get_viewport().get_canvas_transform() * world_pos - icon.pivot_offset
 	icon.scale = Vector2.ONE * 0.5
 	var pop := icon.global_position + Vector2.UP * 30.0
@@ -234,7 +241,8 @@ func _on_strawberry_collected(world_pos: Vector2) -> void:
 	tween.tween_property(icon, "global_position", pop, MAX_HEART_POP_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(icon, "scale", Vector2.ONE * 1.24, MAX_HEART_POP_SECONDS)
 	tween.tween_method(func(t: float) -> void:
-		icon.global_position = _max_heart_flight_position(pop, _berry_icon.global_position, t)
+		var dest: Vector2 = _berries.global_position + _berries.slot_position(count - 1, count)
+		icon.global_position = _max_heart_flight_position(pop, dest, t)
 	, 0.0, 1.0, MAX_HEART_FLY_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tween.parallel().tween_property(icon, "scale", Vector2.ONE, MAX_HEART_FLY_SECONDS)
 	await tween.finished
@@ -366,6 +374,8 @@ func show_result(title: String) -> void:
 	restart_hint.text = "按 R 键读取最近存档" if _can_retry_from_save() and CampaignSave.latest_slot() != 0 \
 		else "按 R 键重新开始"
 	_result.show()
+	if _result_map_button.visible and not _overlay.visible and not _scene_change_requested:
+		_result_map_button.grab_focus()
 
 
 func hide_result() -> void:
@@ -376,6 +386,7 @@ func enable_level_navigation() -> void:
 	_level_navigation_enabled = true
 	_keys.get_node("Settings").show()
 	$Result/Center/Card/Copy/Settings.show()
+	_result_map_button.show()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -389,6 +400,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().paused = true
 		_overlay.show()
 		_settings.open(true)
+	elif _result_map_button.is_visible_in_tree() and event is InputEventKey and event.pressed \
+			and not event.echo and event.physical_keycode == KEY_J:
+		get_viewport().set_input_as_handled()
+		_return_to_map()
 	elif _result.visible and event.is_action_pressed(&"restart"):
 		get_viewport().set_input_as_handled()
 		_scene_change_requested = true
@@ -398,12 +413,32 @@ func _unhandled_input(event: InputEvent) -> void:
 func _resume() -> void:
 	_overlay.hide()
 	get_tree().paused = _was_paused
+	if _result_map_button.is_visible_in_tree():
+		_result_map_button.grab_focus()
 
 
-func _return_to_select() -> void:
+func _return_to_map() -> void:
 	if not _scene_change_requested:
 		_scene_change_requested = true
-		_change_scene.call_deferred(LEVEL_SELECT_SCENE)
+		_open_map.call_deferred()
+
+
+func _open_map() -> void:
+	var scene := get_tree().current_scene
+	if not scene.has_method(&"show_checkpoint_map"):
+		_change_scene(LEVEL_SELECT_SCENE)
+		return
+	_settings.hide()
+	_result_map_button.release_focus()
+	scene.show_checkpoint_map(_close_map)
+
+
+func _close_map() -> void:
+	_scene_change_requested = false
+	if _overlay.visible:
+		_settings.open(true)
+	elif _result_map_button.is_visible_in_tree():
+		_result_map_button.grab_focus()
 
 
 func _restart() -> void:

@@ -213,18 +213,24 @@ func _check_defeat_animation(boss: KisumeBoss, world: Node) -> void:
 		"The airborne defeat animation settles to the ground before displaying the result")
 	var pose_id := pose.get_instance_id() if is_instance_valid(pose) else 0
 	await _wait_until(func(): return not is_instance_id_valid(pose_id), 2.5)
-	var powder := get_first_node_in_group(KisumeScript.DEFEAT_VISUAL_GROUP) as SpritePixelDeathVfx
-	check(is_instance_valid(powder) and powder.pixel_count > 0 and not result.visible,
-		"Kisume and the broken barrel turn into pixel particles before victory")
-	await _wait_until(func(): return world.has_node(^"BossDialogue"), 3.0)
+	check(get_first_node_in_group(KisumeScript.DEFEAT_VISUAL_GROUP) == null and not result.visible,
+		"The broken barrel pose ends without a pixel burst")
+	await _wait_until(func(): return world.has_node(^"BossDialogue"), 0.2)
 	var dialogue := world.get_node_or_null(^"BossDialogue/KisumeDialogue")
-	check(not is_instance_valid(powder) and paused and dialogue != null and not result.visible,
-		"Dialogue pauses combat after the defeat particles clear")
+	check(paused and dialogue != null and not result.visible,
+		"Dialogue pauses combat immediately after the defeat pose")
 	if dialogue != null:
 		var speaker := dialogue.get_node(^"Dialogue/NamePlate/SpeakerName") as Label
-		for expected in ["十六夜咲夜", "琪斯美", "十六夜咲夜", "琪斯美"]:
+		var portrait := dialogue.get_node(^"Kisume") as TextureRect
+		var sakuya := dialogue.get_node(^"Sakuya") as TextureRect
+		for expected in ["", "琪斯美", "琪斯美", "十六夜咲夜"]:
 			await _frames(60)
-			check(paused and speaker.text == expected, "Active speaker is " + expected)
+			check(paused and speaker.text == expected and speaker.get_parent().visible == (expected != ""),
+				"Dialogue shows the correct nameplate for " + ("narration" if expected == "" else expected))
+			check(portrait.visible and portrait.texture is AtlasTexture and portrait.material is ShaderMaterial,
+				"Kisume uses the expressive defeat portrait")
+			check(sakuya.visible and (sakuya.modulate == Color.WHITE) == (expected == "十六夜咲夜"),
+				"Sakuya stays beside Kisume and lights up for her reply")
 			var key := InputEventKey.new()
 			key.physical_keycode = KEY_J
 			key.pressed = true

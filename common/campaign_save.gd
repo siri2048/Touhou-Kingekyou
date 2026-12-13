@@ -10,17 +10,21 @@ const LEGACY_LEVEL_SCENES := [
 	"res://level/level3/main.tscn",
 ]
 const LEVEL_NAMES := ["间歇泉竖井", "地底风穴", "灼热地狱"]
+# 上到下。第二、三个地图节点都回到风穴，一个在入口，一个在出口附近。
+const MAP_CHECKPOINTS := [[0, "Point1"], [1, "Point1"], [1, "Point7"]]
 
 static var save_path := "user://campaign.cfg"
 static var active_slot := 0
 static var _entry_stage := 0
 static var _pending: Dictionary = {}
 static var _seen_monsters := PackedStringArray()
+static var _checkpoints: Dictionary = {}
 
 
 static func begin_new_game() -> void:
 	_pending.clear()
 	_seen_monsters.clear()
+	_checkpoints.clear()
 	active_slot = 0
 	_entry_stage = 0
 
@@ -31,6 +35,8 @@ static func open_stage(tree: SceneTree, index: int) -> Error:
 	var result := tree.change_scene_to_file(MAIN_SCENE)
 	if result == OK:
 		_entry_stage = index
+		_pending = {}
+		tree.paused = false
 	return result
 
 
@@ -71,12 +77,18 @@ static func save(slot: int, progress: Dictionary) -> Error:
 	var data := progress.duplicate()
 	data["stage"] = _progress_stage(data)
 	data["scene"] = MAIN_SCENE
+	var checkpoints := _checkpoints.duplicate()
+	var index := _checkpoint_index(data)
+	if index != -1:
+		checkpoints[index] = _checkpoint_snapshot(data)
+	data["checkpoints"] = checkpoints
 	data["saved_at"] = Time.get_datetime_string_from_system(false, true)
 	data["save_order"] = _save_order(read_slot(latest_slot())) + 1
 	data["seen_monsters"] = _seen_monsters.duplicate()
 	var result := _write_slot(path, data)
 	if result == OK:
 		active_slot = slot
+		_checkpoints = checkpoints
 	return result
 
 
@@ -126,9 +138,49 @@ static func load_into(tree: SceneTree, slot: int) -> Error:
 	if result == OK:
 		_pending = data
 		_seen_monsters = data["seen_monsters"].duplicate()
+		_checkpoints = _read_checkpoints(data)
 		active_slot = slot
-		tree.paused = false
 	return result
+
+
+static func has_checkpoint(index: int) -> bool:
+	return _checkpoints.has(index)
+
+
+static func revive_at_checkpoint(tree: SceneTree, index: int) -> Error:
+	if not has_checkpoint(index):
+		return ERR_DOES_NOT_EXIST
+	var data: Dictionary = _checkpoints[index]
+	var result := open_stage(tree, data["stage"])
+	if result == OK:
+		_pending = data.duplicate(true)
+	return result
+
+
+static func _checkpoint_index(data: Dictionary) -> int:
+	return MAP_CHECKPOINTS.find([data.get("stage"), data.get("checkpoint")])
+
+
+static func _checkpoint_snapshot(data: Dictionary) -> Dictionary:
+	var snapshot := data.duplicate()
+	# 快照只包含单个复活点的进度，避免保存时把整份地图历史重复嵌入。
+	for key in ["checkpoints", "seen_monsters", "saved_at", "save_order"]:
+		snapshot.erase(key)
+	return snapshot
+
+
+static func _read_checkpoints(data: Dictionary) -> Dictionary:
+	var checkpoints := {}
+	var stored: Variant = data.get("checkpoints")
+	if stored is Dictionary:
+		for index in MAP_CHECKPOINTS.size():
+			var snapshot: Variant = stored.get(index)
+			if snapshot is Dictionary and _valid_progress(snapshot) and _checkpoint_index(snapshot) == index:
+				checkpoints[index] = _checkpoint_snapshot(snapshot)
+	var index := _checkpoint_index(data)
+	if index != -1 and not checkpoints.has(index):
+		checkpoints[index] = _checkpoint_snapshot(data)
+	return checkpoints
 
 
 static func take_pending(stage: int) -> Dictionary:

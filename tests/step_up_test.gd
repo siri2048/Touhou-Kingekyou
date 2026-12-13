@@ -114,7 +114,7 @@ func _run() -> void:
 	actor.set_process(false)
 	actor._snap_sprite_to_pixel_grid()
 	var sprite := actor.get_node("Sprite") as Sprite2D
-	var pre_step_sprite_y := sprite.global_position.y + sprite.offset.y
+	var pre_step_sprite_y := sprite.to_global(sprite.offset).y
 	Input.action_press("move_right")
 	var climbed_step := false
 	for _tick in range(25):
@@ -131,7 +131,7 @@ func _run() -> void:
 		"hurtbox.global_position.y teleports immediately with player (got %.3f)" % actor.hurtbox.global_position.y)
 	check(actor.is_on_floor() and not actor.is_on_wall() and actor.velocity.x > 0.0,
 		"player stays grounded, unblocked, and keeps horizontal velocity after step-up")
-	check(absf(actor._step_visual_offset_y - 16.0) < 0.1 and absf(sprite.global_position.y + sprite.offset.y - pre_step_sprite_y) < 1.5,
+	check(absf(actor._step_visual_offset_y - 16.0) < 0.1 and absf(sprite.to_global(sprite.offset).y - pre_step_sprite_y) < 1.5,
 		"immediately after logical teleport, sprite stays near pre-step visual height")
 
 	var dt := 1.0 / 60.0
@@ -139,8 +139,8 @@ func _run() -> void:
 	actor._process(dt)
 	var expected_f1 := lerpf(start_offset, 0.0, clampf(dt / actor.step_up_visual_duration, 0.0, 1.0))
 	# 动画带有逐帧偏移，检查实际绘制位置。
-	var drawn_y := sprite.global_position.y + sprite.offset.y
-	var final_sprite_y: float = roundf(actor.global_position.y + actor._sprite_offset.y + sprite.offset.y)
+	var drawn_y := sprite.to_global(sprite.offset).y
+	var final_sprite_y: float = roundf(actor.global_position.y + actor._sprite_offset.y + sprite.offset.y * sprite.global_scale.y)
 	check(absf(actor._step_visual_offset_y - expected_f1) < 0.01
 		and drawn_y > final_sprite_y and drawn_y < pre_step_sprite_y,
 		"frame 1 interpolates sprite linearly upward")
@@ -152,7 +152,7 @@ func _run() -> void:
 		"frame 2 continues linear interpolation before converging")
 
 	actor._process(dt)
-	drawn_y = sprite.global_position.y + sprite.offset.y
+	drawn_y = sprite.to_global(sprite.offset).y
 	check(is_zero_approx(actor._step_visual_offset_y) and is_equal_approx(drawn_y, final_sprite_y),
 		"frame 3 completes visual interpolation onto %.1f (got %.3f)" % [final_sprite_y, drawn_y])
 	await _clear_obstacles(obstacles)

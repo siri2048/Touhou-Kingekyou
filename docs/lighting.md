@@ -18,6 +18,7 @@
    - `AmbientModulate`（`CanvasModulate`）：统一底色 `Color(0.32, 0.35, 0.44, 1.0)`，压暗环境以凸显火把与攻击光照对比。
 2. **光源系统**
    - 固定火把：[level/shared/normal_map_torch.tscn](../level/shared/normal_map_torch.tscn) 与 [level/shared/normal_map_torch.gd](../level/shared/normal_map_torch.gd)。
+   - 三关背景的窗光和炉光由 [dungeon_backdrop.gd](../level/shared/dungeon_backdrop.gd) 分别控制。拱窗和圆窗的光晕使用 `WINDOW_BRIGHTNESS`（`0.56`），炉光与火把周围的暖光使用默认亮度 `0.95`。第二关竖井两端的 `ReflectedLight` 只照亮 `z_index >= 0` 的物体，方便看清下落的角色。
    - 战斗与特效点光源工厂：[common/attack_light.gd](../common/attack_light.gd)（`AttackLight`）。
    - 敌方自发光实体：如 [enemies/ruin_hazard.gd](../enemies/ruin_hazard.gd) 中的鬼火/泡泡（`_flame_light`）及 [enemies/kisume_wisp_bullet.gd](../enemies/kisume_wisp_bullet.gd)。
 3. **表面法线与地形遮挡**

@@ -44,10 +44,21 @@ func _test_skin(classic: bool) -> void:
 	current_scene = world
 	root.get_node("Juice").hitstop_enabled = false
 
-	check(player._sprite_offset.y == (-45.0 if classic else -46.0)
-		and player.get_node("LifeHudAnchor").position.y == (-68.0 if classic else -96.0),
-		"sprite and life indicator use the selected skin's anchors (classic=%s)" % classic)
 	var anim_player := player.get_node("AnimationPlayer") as AnimationPlayer
+	anim_player.play(&"idle")
+	anim_player.advance(0.0)
+	player._snap_sprite_to_pixel_grid()
+	var sprite := player.get_node("Sprite") as Sprite2D
+	var texture := sprite.texture as CanvasTexture
+	var visible_pixels := texture.diffuse_texture.get_image().get_region(Rect2i(sprite.region_rect)).get_used_rect()
+	var local_bottom := sprite.offset.y + visible_pixels.end.y - sprite.region_rect.size.y * 0.5
+	var feet_y := sprite.to_global(Vector2(0.0, local_bottom)).y
+	check(absf(visible_pixels.size.y * sprite.global_scale.y - 64.0) < 0.01
+		and absf(feet_y - player.global_position.y) <= 0.5,
+		"standing skin has 64px visible height and aligned feet (classic=%s, clip=%s, pixels=%s, scale=%s, foot offset=%s)"
+		% [classic, anim_player.current_animation, visible_pixels, sprite.global_scale, feet_y - player.global_position.y])
+	check(player.get_node("LifeHudAnchor").position.y == -68.0,
+		"life indicator fits the standing height (classic=%s)" % classic)
 	await physics_frame
 	await physics_frame
 	for _i in range(20):

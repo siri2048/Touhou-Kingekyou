@@ -46,9 +46,9 @@ func _run() -> void:
 		and ctex.diffuse_texture.resource_path.ends_with("/sakuya_standing.png"),
 		"Player starts with the front three-quarter standing pose")
 	check(ctex != null and ctex.normal_texture == null, "Standing pose uses a diffuse-only texture")
-	check(sprite.region_rect == Rect2(0, 0, 64, 128) and sprite.scale == Vector2.ONE
-		and sprite.position + sprite.offset == Vector2(0, -46),
-		"Idle displays the original frame at 1:1 with the feet at (32, 110)")
+	check(sprite.region_rect == Rect2(0, 0, 64, 128)
+		and sprite.scale.is_equal_approx(Vector2.ONE * (64.0 / 90.0)),
+		"Modern idle uses the original atlas frame at classic standing height")
 
 	var smat := sprite.material as ShaderMaterial if sprite != null else null
 	check(smat != null and smat.shader != null and smat.shader.resource_path.ends_with("pixel_outline.gdshader"),
@@ -343,9 +343,10 @@ func _run() -> void:
 			var motion: Vector2 = player.motion_this_physics_frame()
 			var target := player.global_position + sprite_origin
 			target.y -= motion.y * (1.0 - Engine.get_physics_interpolation_fraction())
-			target += Vector2(-sprite.offset.x, sprite.offset.y)
+			var frame_offset := sprite.offset * sprite.global_scale
+			target += Vector2(-frame_offset.x, frame_offset.y)
 			fast_fall_samples += 1
-			var drawn := sprite.global_position + sprite.offset
+			var drawn := sprite.to_global(sprite.offset)
 			fall_positions_match = fall_positions_match and drawn.is_equal_approx(target.round())
 		check(fast_fall_samples > 15 and sprite.flip_h and fall_positions_match,
 			"Fast right-facing fall interpolates vertical motion and aligns each current pose")
@@ -392,6 +393,8 @@ func _run() -> void:
 	legacy_apex.normal_texture = preload("res://assets/characters/sakuya/sakuya_jump_apex_atlas_normal.png")
 	legacy_apex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	world._register_player_canvas(legacy_apex)
+	sprite.scale = Vector2.ONE
+	player._sprite_offset = Vector2(0.0, -46.0)
 	sprite.texture = legacy_apex
 	sprite.region_rect = Rect2(0, 0, 44, 63)
 	sprite.offset = Vector2(-5, 9.5)

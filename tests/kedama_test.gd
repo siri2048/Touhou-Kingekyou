@@ -293,8 +293,8 @@ func _check_level_debug_panel() -> void:
 	check(not paused and current_scene.active_stage == world, "Escape closes the debug panel before leaving the level")
 	_leave_via_settings()
 	await _frames(3)
-	check(current_scene != null and current_scene.scene_file_path == "res://ui/level_select.tscn",
-		"The settings button returns to level selection")
+	check(paused and current_scene.has_node(^"CheckpointMap/LevelSelect"),
+		"The settings button opens the checkpoint map")
 	await _check_level1_doors()
 	for level in range(2, 4):
 		CampaignSave.open_stage(self, level - 1)
@@ -308,8 +308,9 @@ func _check_level_debug_panel() -> void:
 			"the player reaches the bottom door and completes level %d" % level)
 		_leave_via_settings()
 		await _frames(3)
-		check(not paused and current_scene != null and current_scene.scene_file_path == "res://ui/level_select.tscn",
-			"leaving the completion result resumes the next scene from level %d" % level)
+		check(paused and current_scene.has_node(^"CheckpointMap/LevelSelect"),
+			"the completion result can open the checkpoint map from level %d" % level)
+	paused = false
 	current_scene.queue_free()
 	await process_frame
 
