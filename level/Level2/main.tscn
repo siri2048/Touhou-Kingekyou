@@ -2422,26 +2422,6 @@ script = ExtResource("18_spawn_marker")
 enemy_scene = ExtResource("14_q1i7n")
 enemy_kind = 2
 
-[node name="RuinFighter3" type="Marker2D" parent="Enemies3" unique_id=136706677]
-position = Vector2(2081, 8261)
-script = ExtResource("18_spawn_marker")
-enemy_scene = ExtResource("14_q1i7n")
-
-[node name="RuinFighter4" type="Marker2D" parent="Enemies3" unique_id=46982990]
-position = Vector2(2028, 8260)
-script = ExtResource("18_spawn_marker")
-enemy_scene = ExtResource("14_q1i7n")
-
-[node name="RuinFighter9" type="Marker2D" parent="Enemies3" unique_id=1396834520]
-position = Vector2(2089, 9282)
-script = ExtResource("18_spawn_marker")
-enemy_scene = ExtResource("14_q1i7n")
-
-[node name="RuinFighter10" type="Marker2D" parent="Enemies3" unique_id=968123681]
-position = Vector2(2036, 9281)
-script = ExtResource("18_spawn_marker")
-enemy_scene = ExtResource("14_q1i7n")
-
 [node name="RuinFighter5" type="Marker2D" parent="Enemies3" unique_id=1658906811]
 position = Vector2(1906, 7719)
 script = ExtResource("18_spawn_marker")
