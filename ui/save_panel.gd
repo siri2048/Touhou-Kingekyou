@@ -111,7 +111,7 @@ func _refresh_slots() -> void:
 func _slot_text(slot: int, has_file: bool, data: Dictionary) -> String:
 	if data.is_empty():
 		return "存档 %d    %s" % [slot, "无法读取" if has_file else "空存档"]
-	var level := CampaignSave.LEVELS.find(data["scene"])
+	var level: int = data["stage"]
 	return "存档 %d    第 %d 关 · %s\n生命 %d 格   ·   %s" % [
 		slot, level + 1, CampaignSave.LEVEL_NAMES[level], data["lives"], str(data.get("saved_at", "")),
 	]

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://level/level2/nearby_enemy_door.gd" id="1_door"]
-[ext_resource type="Shader" path="res://level/level1/door_iris.gdshader" id="2_iris"]
+[ext_resource type="Script" path="res://level/shared/nearby_enemy_door.gd" id="1_door"]
+[ext_resource type="Shader" path="res://level/shared/door_iris.gdshader" id="2_iris"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_prompt"]
 light_mode = 1

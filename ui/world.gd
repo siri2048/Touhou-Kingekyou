@@ -26,6 +26,7 @@ static var _last_wisp_lifetime := 8.0
 
 @export var opponent_scene: PackedScene
 @export var opponent_spawn := Vector2(-210, 0)
+@export_range(-1, 2, 1) var campaign_stage := -1
 @export_group("Combat Test")
 @export_range(0, TEST_ENEMY_LIMIT, 1) var enemy_count: int = 1
 @export_range(1, 10, 1) var enemy_lives: int = 1
@@ -69,7 +70,7 @@ func _ready() -> void:
 	_player.life_count = player_lives
 	_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
-	if scene_file_path in CampaignSave.LEVELS:
+	if campaign_stage >= 0:
 		_duel_hud.enable_campaign_mode()
 		_restore_saved_progress.call_deferred()
 	if start_invincible_mode:
@@ -111,15 +112,15 @@ func _ready() -> void:
 
 
 func _play_battle_music() -> void:
-	if get_tree().current_scene != self or _player.is_dead or _level_completed:
+	var scene := get_tree().current_scene
+	if (scene != self and scene != get_parent()) or _player.is_dead or _level_completed:
 		return
 	for opponent in _kisume_bosses + _opponents:
 		if is_instance_valid(opponent) and opponent is KisumeBoss and opponent.state != EnemyBase.State.DEAD:
 			_bgm.play(BackgroundMusic.KISUME)
 			return
-	var stage := CampaignSave.LEVELS.find(scene_file_path)
 	# 练习房和战斗调试场景沿用第一关曲目。
-	_bgm.play(BackgroundMusic.STAGES[maxi(0, stage)])
+	_bgm.play(BackgroundMusic.STAGES[maxi(0, campaign_stage)])
 
 
 func can_save_progress() -> bool:
@@ -128,8 +129,9 @@ func can_save_progress() -> bool:
 
 func capture_save_progress() -> Dictionary:
 	return {
-		"scene": scene_file_path,
-		"position": _player.global_position,
+		"scene": CampaignSave.MAIN_SCENE if campaign_stage >= 0 else scene_file_path,
+		"stage": campaign_stage,
+		"position": _player.position,
 		"velocity": _player.velocity,
 		"lives": _player.lives_left,
 		"max_lives": _player.life_count,
@@ -150,11 +152,11 @@ func _restore_enemy_progress(_defeated: PackedStringArray) -> void:
 
 
 func _restore_saved_progress() -> void:
-	var data := CampaignSave.take_pending(scene_file_path)
+	var data := CampaignSave.take_pending(campaign_stage)
 	if data.is_empty():
 		return
 	_restore_enemy_progress(data["defeated"])
-	_player.global_position = data["position"]
+	_player.position = data["position"]
 	_player.velocity = data["velocity"]
 	if data.has("max_lives"):
 		_player.life_count = maxi(1, int(data["max_lives"]))
@@ -359,7 +361,7 @@ func _respawn_ruins() -> void:
 
 func _find_enemy_spawn(slot: int, body: CollisionShape2D, below := 0.0) -> Variant:
 	var side := -1.0 if slot % 2 == 0 else 1.0
-	var x: float = side * KEDAMA_SPAWN_COLUMNS[floori(slot * 0.5)]
+	var x: float = global_position.x + side * KEDAMA_SPAWN_COLUMNS[floori(slot * 0.5)]
 	var player_position := _player.global_position
 	var columns := [x, x - 16.0, x + 16.0, x - 32.0, x + 32.0, x - 48.0, x + 48.0,
 		x - 64.0, x + 64.0, player_position.x + side * 32.0, player_position.x]

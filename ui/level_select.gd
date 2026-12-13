@@ -5,10 +5,10 @@ const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const ART_SIZE := Vector2(1672, 941)
 const CampaignSave := preload("res://common/campaign_save.gd")
 const STAGE_NAMES := CampaignSave.LEVEL_NAMES
-const STAGE_SCENES := CampaignSave.LEVELS
 const STAGE_POSITIONS := [Vector2(760, 225), Vector2(900, 465), Vector2(792, 806)]
 
 var _selected_stage := 0
+var open_stage: Callable
 
 @onready var _body_font: Font = get_theme_default_font()
 @onready var _bold_font: FontVariation = _make_bold_font()
@@ -17,15 +17,15 @@ var _confirm_keycap: Control
 
 
 func _ready() -> void:
-	var bgm: BackgroundMusic = get_node("/root/Bgm")
-	if scene_file_path == "res://level/Level1/exit_map.tscn":
-		bgm.play(BackgroundMusic.CLEAR, BackgroundMusic.MAP)
-	else:
-		bgm.play(BackgroundMusic.MAP)
+	_play_map_music(get_node("/root/Bgm"))
 	_confirm_keycap = KEYCAP_SCRIPT.make("J", 1.65, 1.8)
 	add_child(_confirm_keycap)
 	_position_confirm_keycap()
 	resized.connect(_on_resized)
+
+
+func _play_map_music(bgm: BackgroundMusic) -> void:
+	bgm.play(BackgroundMusic.MAP)
 
 
 func _on_resized() -> void:
@@ -53,10 +53,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_selected_stage = mini(STAGE_NAMES.size() - 1, _selected_stage + 1)
 		KEY_J:
 			get_viewport().set_input_as_handled()
-			var scene_path: String = STAGE_SCENES[_selected_stage]
-			var result := get_tree().change_scene_to_file(scene_path)
+			var result: Error = open_stage.call(_selected_stage) if open_stage.is_valid() \
+				else CampaignSave.open_stage(get_tree(), _selected_stage)
 			if result != OK:
-				push_error("Could not open %s: %s" % [scene_path, error_string(result)])
+				push_error("Could not open %s: %s" % [STAGE_NAMES[_selected_stage], error_string(result)])
 			return
 		_:
 			return

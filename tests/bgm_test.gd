@@ -30,14 +30,18 @@ func _run() -> void:
 		await process_frame
 	current_scene._finish_story()
 	await scene_changed
-	_expect("map")
+	_check(current_scene.scene_file_path == CampaignSave.MAIN_SCENE
+		and current_scene.active_stage.campaign_stage == 0, "the opening story leads directly to stage one")
 
 	for index in range(3):
-		for step in range(index):
-			_press(KEY_D)
-		_press(KEY_J)
-		await scene_changed
-		_check(current_scene.scene_file_path == CampaignSave.LEVELS[index], "stage %d" % (index + 1))
+		if index > 0:
+			for step in range(index):
+				_press(KEY_D)
+			_press(KEY_J)
+			await scene_changed
+		var world: Node = current_scene.active_stage
+		_check(current_scene.scene_file_path == CampaignSave.MAIN_SCENE
+			and world.campaign_stage == index, "stage %d uses the merged scene" % (index + 1))
 		_expect(["shaft", "wind", "hell"][index])
 		var player := music._current
 		_press(KEY_ESCAPE)
@@ -46,7 +50,7 @@ func _run() -> void:
 			and not music._previous.playing, "pause settings menu keeps one song playing")
 		_press(KEY_ESCAPE)
 		if index == 0:
-			var actor := current_scene.get_node("Player")
+			var actor := world.get_node("Player")
 			actor.lives_left = 1
 			actor._on_damaged(AttackData.new(), null, actor.global_position)
 			await process_frame
@@ -55,16 +59,16 @@ func _run() -> void:
 			await scene_changed
 			_expect("shaft")
 		elif index == 1:
-			current_scene.set_kisume_count(1)
+			world.set_kisume_count(1)
 			await physics_frame
 			await process_frame
 			_expect("kisume")
-			current_scene.set_kisume_count(0)
+			world.set_kisume_count(0)
 			await physics_frame
 			await process_frame
 			_expect("wind")
 		else:
-			current_scene._on_level_exit_entered(current_scene.get_node("Player"))
+			world._on_level_exit_entered(world.get_node("Player"))
 			_expect("clear", false)
 			await create_timer(0.4).timeout
 			_check(paused and not music._current.stream_paused and not music._previous.playing,
@@ -77,12 +81,12 @@ func _run() -> void:
 		await scene_changed
 		_expect("map")
 
-	change_scene_to_file("res://level/Level1/exit_map.tscn")
+	change_scene_to_file("res://level/shared/exit_map.tscn")
 	await scene_changed
 	_expect("clear", false)
 	music._current.finished.emit()
 	_expect("map")
-	change_scene_to_file("res://level/Level1/exit_map.tscn")
+	change_scene_to_file("res://level/shared/exit_map.tscn")
 	await scene_changed
 	var fanfare := music._current
 	change_scene_to_file("res://tests/boss_test.tscn")

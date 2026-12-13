@@ -1,6 +1,7 @@
 extends SceneTree
 
-const SpawnMarker := preload("res://level/Level2/enemy_spawn_marker.gd")
+const CampaignSave := preload("res://common/campaign_save.gd")
+const SpawnMarker := preload("res://level/shared/enemy_spawn_marker.gd")
 const HAZARD := preload("res://enemies/ruin_hazard.tscn")
 var failures := 0
 
@@ -16,16 +17,19 @@ func check(condition: bool, description: String) -> void:
 
 
 func _run() -> void:
-	change_scene_to_file("res://level/Level2/main.tscn")
+	CampaignSave.open_stage(self, 1)
 	await scene_changed
-	var world = current_scene
+	var world: Node2D = current_scene.active_stage
 	world.set_process(false)
 	var player: Node2D = world.get_node("Player")
 	player.set_physics_process(false)
-	check(world._spawn_markers.size() == 346, "all 346 placements are registered")
+	var placement_count := 0
 	for container in [world.get_node("Enemies"), world.get_node("Enemies2"), world.get_node("Enemies3")]:
 		for child in container.get_children():
+			placement_count += 1
 			check(child is SpawnMarker, "placement is a marker, not an enemy")
+	check(placement_count > 0 and world._spawn_markers.size() == placement_count,
+		"all authored placements are registered")
 	var marker := SpawnMarker.new()
 	marker.enemy_scene = HAZARD
 	marker.enemy_kind = 2

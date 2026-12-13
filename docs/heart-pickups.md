@@ -11,7 +11,7 @@
 
 ## 2. 在关卡中放置红心（推荐方式）
 
-1. 打开目标关卡场景（例如 `level/Level1/main.tscn`、`level/Level2/main.tscn`、`level/Level3/main.tscn`）。
+1. 打开 `level/main.tscn`，在场景树中选中目标关卡的 `Level1`、`Level2` 或 `Level3` 节点。
 2. 建议在场景根节点下创建一个名为 `Pickups` 的 `Node2D` 用于统一收纳道具（非必需）。
 3. 从文件系统面板将以下预制场景直接拖入 `Pickups` 节点（或使用「实例化子场景」`Ctrl+Shift+A`）：
    - 摆回复小红心：`res://common/heart_pickup.tscn`

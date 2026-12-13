@@ -1,13 +1,14 @@
 extends "res://ui/world.gd"
 
-const RoomCamera := preload("room_camera.gd")
-const EXIT_MAP := preload("exit_map.tscn")
+const RoomCamera := preload("res://level/shared/shaft_room_camera.gd")
+const SpawnMarker := preload("res://level/shared/enemy_spawn_marker.gd")
+const SpawnRegion := preload("res://level/shared/enemy_spawn_region.gd")
 const KEYCAP_SCRIPT := preload("res://ui/keycap_icon.gd")
 const DOOR_RANGE := Rect2(-52, -80, 104, 88)
 const TRANSITION_DURATION := 1.0
 
-@export var door_guards: Array[EnemyBase]
-@export var exit_door_guards: Array[EnemyBase]
+@export var door_guards: Array[SpawnMarker]
+@export var exit_door_guards: Array[SpawnMarker]
 
 @onready var _door: Node2D = $GuardedDoor
 @onready var _door_prompt: Panel = $GuardedDoor/Keycap
@@ -29,6 +30,7 @@ var _door_guards_remaining: int
 var _exit_door_guards_remaining: int
 var _transition_active := false
 var _defeated_enemies := PackedStringArray()
+var _spawn_region := SpawnRegion.new()
 
 
 func _ready() -> void:
@@ -50,16 +52,16 @@ func _ready() -> void:
 
 	_door_guards_remaining = door_guards.size()
 	for guard in door_guards:
-		guard.died.connect(_on_door_guard_died, CONNECT_ONE_SHOT)
+		guard.enemy_defeated.connect(_on_door_guard_died, CONNECT_ONE_SHOT)
 	_exit_door_guards_remaining = exit_door_guards.size()
 	for guard in exit_door_guards:
-		guard.died.connect(_on_exit_door_guard_died, CONNECT_ONE_SHOT)
+		guard.enemy_defeated.connect(_on_exit_door_guard_died, CONNECT_ONE_SHOT)
 
-	for enemy in get_tree().get_nodes_in_group(&"enemies"):
-		if enemy is EnemyBase and $Enemies.is_ancestor_of(enemy):
-			enemies_remaining += 1
-			enemy.died.connect(_on_placed_enemy_died.bind(enemy), CONNECT_ONE_SHOT)
-			enemy.tree_exiting.connect(_on_placed_enemy_exiting.bind(enemy), CONNECT_ONE_SHOT)
+	_spawn_region.register($Enemies)
+	enemies_remaining = _spawn_region.markers.size()
+	for marker in _spawn_region.markers:
+		marker.spawn_as_sibling = true
+		marker.enemy_defeated.connect(_on_placed_enemy_died.bind(marker), CONNECT_ONE_SHOT)
 
 
 func _exit_tree() -> void:
@@ -80,6 +82,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _player.is_dead:
+		_spawn_region.update(_player)
 	_door_prompt.visible = _can_use_door()
 	_exit_door_prompt.visible = _can_use_guarded_door(_exit_door, _exit_door_guards_remaining)
 	if _transition_active or _player.is_dead or _camera.is_free_camera:
@@ -119,10 +123,7 @@ func _play_transition(arrival: Marker2D, overlay: ColorRect, set_opening: Callab
 func _play_exit_transition() -> void:
 	await _cover_screen(_door_iris, _set_iris_opening)
 	get_node("/root/Juice").reset_feedback()
-	var result := get_tree().change_scene_to_packed(EXIT_MAP)
-	if result != OK:
-		push_error("Could not open the level map: %s" % error_string(result))
-		await _reveal_screen(_door_iris, _set_iris_opening)
+	get_parent().show_exit_map.call_deferred()
 
 
 func _cover_screen(overlay: ColorRect, set_opening: Callable) -> void:
@@ -177,17 +178,8 @@ func _teleport_player(destination: Vector2) -> void:
 	_camera.snap_follow_center()
 
 
-func _on_placed_enemy_exiting(enemy: EnemyBase) -> void:
-	# 古剑可能自行离场，这种情况只更新剩余敌人数量。
-	if enemy.is_queued_for_deletion() and enemy.state != EnemyBase.State.DEAD:
-		_defeated_enemies.append(String(get_path_to(enemy)))
-		enemies_remaining -= 1
-		_opponent_defeated = enemies_remaining == 0
-		_queue_result()
-
-
-func _on_placed_enemy_died(enemy: EnemyBase) -> void:
-	_defeated_enemies.append(String(get_path_to(enemy)))
+func _on_placed_enemy_died(marker: SpawnMarker) -> void:
+	_defeated_enemies.append(String(get_path_to(marker)))
 	_on_opponent_died()
 
 
@@ -197,16 +189,13 @@ func _saved_enemy_progress() -> PackedStringArray:
 
 func _restore_enemy_progress(defeated: PackedStringArray) -> void:
 	_defeated_enemies = defeated.duplicate()
-	for enemy in $Enemies.get_children():
-		if not (enemy is EnemyBase and String(get_path_to(enemy)) in defeated):
+	for marker in _spawn_region.markers:
+		if not String(get_path_to(marker)) in defeated:
 			continue
-		if enemy in door_guards:
+		marker.restore_defeated(true)
+		if marker in door_guards:
 			_door_guards_remaining -= 1
-			door_guards.erase(enemy)
-		if enemy in exit_door_guards:
+		if marker in exit_door_guards:
 			_exit_door_guards_remaining -= 1
-			exit_door_guards.erase(enemy)
 		enemies_remaining -= 1
-		$Enemies.remove_child(enemy)
-		enemy.queue_free()
 	_opponent_defeated = enemies_remaining == 0
