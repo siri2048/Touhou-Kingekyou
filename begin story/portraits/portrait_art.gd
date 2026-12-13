@@ -62,8 +62,12 @@ const ART := {
 }
 
 
-static func apply_expression(portrait: TextureRect, actor: int, expression: String) -> void:
+static func apply_expression(portrait: TextureRect, actor: int, expression: String, use_bust: bool) -> void:
 	var art: Dictionary = ART[actor]
+	if use_bust and actor != Story.Actor.KISUME:
+		portrait.texture = art["expressions"][expression][0]
+		return
+
 	var material := portrait.material as ShaderMaterial
 	if material == null:
 		portrait.texture = art["body"]
