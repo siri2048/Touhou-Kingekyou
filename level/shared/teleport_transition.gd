@@ -1,14 +1,13 @@
 extends RefCounted
 
 const FollowCamera := preload("res://ui/vertical_follow_camera.gd")
-const DURATION := 1.0
 
 
 static func tween_opening(overlay: ColorRect, set_opening: Callable,
 		from_opening: float, to_opening: float) -> Tween:
 	var tween := overlay.create_tween().set_ignore_time_scale(true)
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_method(set_opening, from_opening, to_opening, DURATION)
+	tween.tween_method(set_opening, from_opening, to_opening, SceneTransition.HALF_DURATION)
 	return tween
 
 
