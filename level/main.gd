@@ -25,6 +25,28 @@ func _enter_tree() -> void:
 			stage.queue_free()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not OS.is_debug_build() or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode in [KEY_6, KEY_KP_6] or event.physical_keycode in [KEY_6, KEY_KP_6]:
+		get_viewport().set_input_as_handled()
+		_debug_jump_to_boss.call_deferred()
+
+
+func _debug_jump_to_boss() -> void:
+	if get_tree().paused or active_stage.get_node(^"Player").is_dead:
+		return
+	if _stage_index != WIND_STAGE:
+		var wind := _instantiate_stage(WIND_STAGE)
+		if wind == null:
+			return
+		get_node("/root/Juice").reset_feedback()
+		_mount_stage(WIND_STAGE, wind)
+	var arrival := active_stage.get_node(^"TeleportDoor4Arrival") as Marker2D
+	TeleportTransition.move_player(active_stage.get_node(^"Player"),
+			active_stage.get_node(^"Camera2D"), arrival.global_position)
+
+
 func restart_stage() -> Error:
 	return CampaignSave.open_stage(get_tree(), _stage_index, _starting_skills)
 
