@@ -145,7 +145,7 @@ func _save_game() -> void:
 
 func _load_game() -> void:
 	var juice := get_node("/root/Juice")
-	var result := CampaignSave.load_into(get_tree(), _selected_slot)
+	var result := CampaignSave.load_into(get_tree(), _selected_slot, true)
 	if result == OK:
 		juice.reset_feedback()
 	else:

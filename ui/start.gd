@@ -2,6 +2,7 @@ extends Control
 
 const OPENING_STORY_SCENE := "res://begin story/begin_story_game.tscn"
 const CampaignSave := preload("res://common/campaign_save.gd")
+const TRANSITION_DURATION := 2.0
 const CHARACTER_FOCUS := Vector2(0.5, 0.5)
 const FINAL_ZOOM := Vector2(2.4, 2.4)
 
@@ -70,8 +71,8 @@ func _start_game() -> void:
 	_fade.show()
 
 	var transition := create_tween().set_parallel().set_ignore_time_scale(true)
-	transition.tween_property(_fade, "color:a", 1.0, SceneTransition.HALF_DURATION)
-	transition.tween_property(_artwork, "scale", FINAL_ZOOM, SceneTransition.HALF_DURATION) \
+	transition.tween_property(_fade, "color:a", 1.0, TRANSITION_DURATION)
+	transition.tween_property(_artwork, "scale", FINAL_ZOOM, TRANSITION_DURATION) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await transition.finished
 

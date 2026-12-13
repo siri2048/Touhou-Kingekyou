@@ -9,7 +9,6 @@ const STAGE_POSITIONS := [Vector2(760, 225), Vector2(900, 465), Vector2(792, 806
 const CONTINUE_TARGET := -2
 
 var continue_route: Callable
-var go_back: Callable
 var _targets: Array[int] = []
 var _selected_stage := -1
 var _leaving := false
@@ -27,8 +26,7 @@ func _ready() -> void:
 	for index in range(STAGE_POSITIONS.size()):
 		if CampaignSave.has_checkpoint(index):
 			_targets.append(index)
-	_back_button.visible = go_back.is_valid()
-	_back_button.pressed.connect(_go_back)
+	_back_button.pressed.connect(_return_to_title)
 	_continue_button.visible = continue_route.is_valid()
 	_continue_button.pressed.connect(_activate.bind(CONTINUE_TARGET))
 	if _continue_button.visible:
@@ -83,7 +81,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_activate(_selected_stage)
 			return
 		KEY_ESCAPE:
-			_go_back()
+			get_viewport().set_input_as_handled()
+			_return_to_title()
+			return
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -126,10 +126,18 @@ func _activate(target: int) -> void:
 		push_error("Could not leave the map: %s" % error_string(result))
 
 
-func _go_back() -> void:
-	if not _leaving and go_back.is_valid():
-		_leaving = true
-		go_back.call_deferred()
+func _return_to_title() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var tree := get_tree()
+	get_node("/root/Juice").reset_feedback()
+	var result := tree.change_scene_to_file("res://ui/start.tscn")
+	if result == OK:
+		tree.paused = false
+	else:
+		_leaving = false
+		push_error("Could not return to title: %s" % error_string(result))
 
 
 func _draw() -> void:

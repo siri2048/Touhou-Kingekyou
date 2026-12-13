@@ -56,13 +56,11 @@ func _reveal_wind_entry(layer: CanvasLayer, iris: ColorRect) -> void:
 	get_tree().paused = false
 
 
-func show_checkpoint_map(on_closed: Callable) -> void:
-	var was_paused := get_tree().paused
+func show_checkpoint_map() -> void:
 	var next_stage: int = active_stage.next_stage_after_exit()
 	var map := CHECKPOINT_MAP.instantiate()
 	if next_stage != -1:
 		map.continue_route = advance_to_stage.bind(next_stage)
-	map.go_back = _close_checkpoint_map.bind(was_paused, on_closed)
 	get_tree().paused = true
 	_mount_map(map, &"CheckpointMap")
 
@@ -74,15 +72,6 @@ func _mount_map(map: Control, layer_name: StringName) -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	layer.add_child(map)
-
-
-func _close_checkpoint_map(was_paused: bool, on_closed: Callable) -> void:
-	var layer := $CheckpointMap
-	remove_child(layer)
-	layer.queue_free()
-	get_tree().paused = was_paused
-	active_stage.resume_music()
-	on_closed.call()
 
 
 func advance_to_stage(index: int) -> Error:

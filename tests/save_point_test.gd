@@ -19,6 +19,20 @@ func _run() -> void:
 	Save.begin_new_game()
 	root.get_node(^"Juice").hitstop_enabled = false
 	_check_authored_layout()
+	Save.open_stage(self, 0)
+	await scene_changed
+	var initial_world: Node2D = current_scene.active_stage
+	var locked_map := await _open_from_settings()
+	_check(locked_map._targets.is_empty(), "A new game starts with every map node locked")
+	_click_node(locked_map, 0)
+	_press(KEY_J)
+	await process_frame
+	_check(is_instance_valid(locked_map) and current_scene.active_stage == initial_world,
+		"Clicking a locked node or pressing J must not respawn")
+	_press(KEY_ESCAPE)
+	await scene_changed
+	_check(not paused and current_scene.scene_file_path == "res://ui/start.tscn",
+		"Escape from the settings map returns to the title")
 	var order := 0
 	for stage in Save.LEVEL_NAMES.size():
 		Save.open_stage(self, stage)
@@ -31,19 +45,6 @@ func _run() -> void:
 		var group := world.get_node_or_null(^"SavePoints")
 		var points: Array = group.get_children() if group != null else []
 		_check(points.size() == POINTS[stage].size(), "Unexpected save point count in stage %d" % stage)
-		if stage == 0:
-			var locked_map := await _open_from_settings()
-			_check(locked_map._targets.is_empty(), "A new game starts with every map node locked")
-			_click_node(locked_map, 0)
-			_press(KEY_J)
-			await process_frame
-			_check(is_instance_valid(locked_map) and current_scene.active_stage == world,
-				"Clicking a locked node or pressing J must not respawn")
-			_press(KEY_ESCAPE)
-			await process_frame
-			_check(paused and not is_instance_valid(locked_map), "Escape returns to the pause menu")
-			_press(KEY_ESCAPE)
-			_check(not paused, "The pause menu can still resume gameplay")
 		if points.is_empty():
 			continue
 		player.time_arts.unlocked_skills = 7
@@ -96,19 +97,35 @@ func _run() -> void:
 		var campaign_id := current_scene.get_instance_id()
 		scene_changed.connect(func() -> void:
 			current_scene.active_stage.get_node(^"Player").set_physics_process(false), CONNECT_ONE_SHOT)
-		_click_node(map, index)
+		if index == 0:
+			_press(KEY_J)
+		else:
+			_click_node(map, index)
 		for tick in 8:
 			await process_frame
 			if current_scene != null and current_scene.get_instance_id() != campaign_id:
 				break
 		var changed := current_scene != null and current_scene.get_instance_id() != campaign_id
-		_check(changed and not paused, "Clicking an unlocked node enters its stage")
+		_check(changed, "Selecting an unlocked node enters its stage")
 		if not changed:
 			quit(1)
 			return
 		var world: Node2D = current_scene.active_stage
 		var player := world.get_node(^"Player") as CharacterBody2D
 		player.set_physics_process(false)
+		var fade := world.get_node_or_null(^"CheckpointFade") as CanvasLayer
+		_check(paused and fade != null and fade.get_child(0).color == Color.BLACK,
+			"Map travel starts fully black")
+		var saw_partial_fade := false
+		for tick in 120:
+			if not paused or not is_instance_valid(fade):
+				break
+			var opacity: float = fade.get_child(0).color.a
+			if opacity > 0.0 and opacity < 1.0:
+				saw_partial_fade = true
+			await process_frame
+		_check(saw_partial_fade and not paused and not world.has_node(^"CheckpointFade"),
+			"Map travel fades in and returns control")
 		await _settle()
 		var checkpoint: Array = Save.MAP_CHECKPOINTS[index]
 		_check(world.campaign_stage == checkpoint[0] and player.position.is_equal_approx(POINTS[checkpoint[0]][checkpoint[1]])
@@ -127,6 +144,10 @@ func _run() -> void:
 		if map == null:
 			quit(1)
 			return
+	_press(KEY_ESCAPE)
+	await scene_changed
+	_check(not paused and current_scene.scene_file_path == "res://ui/start.tscn",
+		"Escape from the death map returns to the title")
 	_check(Save.read_slot(1).get("save_order") == order, "Map travel must not trigger a write")
 	var legacy := ConfigFile.new()
 	legacy.load(Save.slot_path(1))
