@@ -8,7 +8,7 @@ const FINAL_ZOOM := Vector2(2.4, 2.4)
 
 @onready var _menu: Control = %Menu
 @onready var _bgm: BackgroundMusic = get_node("/root/Bgm")
-@onready var _empty_page: CenterContainer = %EmptyPage
+@onready var _credits_page: CenterContainer = %CreditsPage
 @onready var _settings_page: PanelContainer = %SettingsPage
 @onready var _start_button: Button = %StartButton
 @onready var _load_button: Button = %LoadButton
@@ -33,7 +33,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _empty_page.visible and event.is_action_pressed("ui_cancel"):
+	if _credits_page.visible and event.is_action_pressed("ui_cancel"):
 		_close_page()
 		get_viewport().set_input_as_handled()
 		return
@@ -115,12 +115,12 @@ func _open_settings() -> void:
 func _open_credits() -> void:
 	_page_opener = _credits_button
 	_menu.hide()
-	_empty_page.show()
+	_credits_page.show()
 	_back_button.grab_focus()
 
 
 func _close_page() -> void:
-	_empty_page.hide()
+	_credits_page.hide()
 	_menu.show()
 	_page_opener.grab_focus()
 

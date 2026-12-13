@@ -15,6 +15,9 @@ const KEDAMA_LIMIT := 5
 const TEST_ENEMY_LIMIT := 8
 const TERRAIN_MASK := 1
 const SPAWN_CLEARANCE_MASK := TERRAIN_MASK | 2 | 4
+const INVINCIBLE_CODE: Array[Key] = [
+	KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A,
+]
 enum Ruin { SPIDER, WISP, BUBBLE, SKELETON, SHIELD, SWORD, FAIRY }
 const KEDAMA_SPAWN_COLUMNS := [65.0, 105.0, 145.0, 185.0, 225.0, 265.0, 85.0, 125.0, 205.0, 285.0]
 const SPAWN_HEIGHT_OFFSETS := [-32.0, 0.0, 32.0, 64.0, 96.0, 128.0, -96.0, -160.0,
@@ -65,6 +68,7 @@ var _refresh_kedama := false
 var _refresh_ruins := false
 var _refresh_test_enemies := false
 var _refresh_kisume := false
+var _recent_keys: Array[Key] = []
 
 
 func _ready() -> void:
@@ -568,14 +572,21 @@ func toggle_invincibility_monitor() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		var key := event as InputEventKey
-		if key.pressed and not key.echo:
-			if (key.keycode == KEY_7 or key.physical_keycode == KEY_7
-					or key.keycode == KEY_KP_7 or key.physical_keycode == KEY_KP_7):
-				toggle_invincibility_monitor()
-				get_viewport().set_input_as_handled()
-			elif (key.keycode == KEY_8 or key.physical_keycode == KEY_8
-					or key.keycode == KEY_KP_8 or key.physical_keycode == KEY_KP_8):
-				toggle_invincible_mode()
-				get_viewport().set_input_as_handled()
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+
+	# 只匹配最近十次按下，输错后可以直接从头重试。
+	_recent_keys.append(key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode)
+	if _recent_keys.size() > INVINCIBLE_CODE.size():
+		_recent_keys.pop_front()
+
+	if key.keycode in [KEY_7, KEY_KP_7] or key.physical_keycode in [KEY_7, KEY_KP_7]:
+		toggle_invincibility_monitor()
+	elif key.keycode in [KEY_8, KEY_KP_8] or key.physical_keycode in [KEY_8, KEY_KP_8] \
+			or _recent_keys == INVINCIBLE_CODE:
+		toggle_invincible_mode()
+	else:
+		return
+	_recent_keys.clear()
+	get_viewport().set_input_as_handled()
