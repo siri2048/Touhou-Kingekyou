@@ -24,7 +24,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = preload("res://ui/dark_ages/widget_theme.tres")
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_theme_constant_override(&"separation", 8)
+	# 640 px 高的调试视口中，招式面板位于技能栏下方。
+	add_theme_constant_override(&"separation", 2)
 	_build_styles()
 	_build_ui()
 	_refresh_highlight(KisumeBoss.ActionKind.NONE, true)
@@ -76,7 +77,7 @@ func _build_ui() -> void:
 	var list := VBoxContainer.new()
 	list.name = "ActionList"
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	list.add_theme_constant_override(&"separation", 5)
+	list.add_theme_constant_override(&"separation", 2)
 	add_child(list)
 
 	_buttons.clear()
@@ -92,7 +93,7 @@ func _build_ui() -> void:
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		btn.custom_minimum_size = Vector2(0.0, 28.0)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_size_override(&"font_size", 14)
+		btn.add_theme_font_size_override(&"font_size", 13)
 		btn.pressed.connect(_on_action_button_pressed.bind(kind))
 		list.add_child(btn)
 		_buttons[kind] = btn
@@ -101,12 +102,7 @@ func _build_ui() -> void:
 func _process(_delta: float) -> void:
 	var boss := _resolve_boss()
 	var active: int = boss.get_active_action() if boss != null else KisumeBoss.ActionKind.NONE
-	if active != KisumeBoss.ActionKind.NONE:
-		var idx := _action_order.find(active)
-		if idx >= 0:
-			_last_action_index = idx
-	if active != _active_action:
-		_refresh_highlight(active, false)
+	_refresh_highlight(active, false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -142,9 +138,6 @@ func select_action(kind: int) -> bool:
 		return false
 	if not boss.force_action(kind as KisumeBoss.ActionKind):
 		return false
-	var idx := _action_order.find(kind)
-	if idx >= 0:
-		_last_action_index = idx
 	_refresh_highlight(boss.get_active_action(), true)
 	return true
 
@@ -190,6 +183,7 @@ func _refresh_highlight(active_kind: int, force: bool) -> void:
 		var is_active := kind == _active_action and active_kind != KisumeBoss.ActionKind.NONE
 		btn.text = ("▶ %d. %s" if is_active else "   %d. %s") % [i + 1, label_name]
 		if is_active:
+			_last_action_index = i
 			btn.add_theme_stylebox_override(&"normal", _style_active)
 			btn.add_theme_stylebox_override(&"hover", _style_active_hover)
 			btn.add_theme_stylebox_override(&"pressed", _style_active_hover)
