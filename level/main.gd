@@ -97,6 +97,11 @@ func _instantiate_stage(index: int) -> Node2D:
 
 
 func _mount_stage(index: int, stage: Node2D, start_paused := false) -> void:
+	if active_stage != null:
+		var player := active_stage.get_node(^"Player") as CharacterBody2D
+		_starting_skills = player.time_arts.unlocked_skills
+		stage.starting_life_count = player.life_count
+		stage.starting_lives_left = player.lives_left
 	_clear_stage()
 	get_tree().paused = start_paused
 	_stage_index = index
@@ -106,8 +111,6 @@ func _mount_stage(index: int, stage: Node2D, start_paused := false) -> void:
 
 
 func _clear_stage() -> void:
-	if active_stage != null:
-		_starting_skills = active_stage.get_node(^"Player").time_arts.unlocked_skills
 	# Transient combat effects can also be children of the current scene.
 	for child in get_children():
 		remove_child(child)

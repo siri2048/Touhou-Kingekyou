@@ -53,6 +53,8 @@ static var _last_wisp_lifetime := 8.0
 @onready var _save_points := get_node_or_null(^"SavePoints") as Node2D
 
 var starting_skills := 0
+var starting_life_count := 0
+var starting_lives_left := 0
 var _opponent_defeated := false
 var enemies_remaining: int = 0
 var _dialogue_pending := false
@@ -78,8 +80,12 @@ func _ready() -> void:
 		for pickup in get_tree().get_nodes_in_group(&"skill_pickups"):
 			if is_ancestor_of(pickup):
 				_player.time_arts.unlocked_skills &= ~(1 << pickup.skill)
-	_player.life_count = player_lives
-	_player.lives_left = player_lives
+	if starting_lives_left > 0:
+		_player.life_count = starting_life_count
+		_player.lives_left = starting_lives_left
+	else:
+		_player.life_count = player_lives
+		_player.lives_left = player_lives
 	_player.died.connect(_queue_result)
 	if campaign_stage >= 0:
 		_duel_hud.enable_campaign_mode()

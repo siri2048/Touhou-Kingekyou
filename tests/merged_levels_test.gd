@@ -68,6 +68,8 @@ func _run() -> void:
 		marker.enemy.die()
 	await process_frame
 	await process_frame
+	player.life_count = 7
+	player.lives_left = 2
 	_press(KEY_R)
 	var iris := shaft.get_node(^"DoorTransition/Iris") as ColorRect
 	_check(paused and iris.visible, "the first exit still begins with the iris")
@@ -90,6 +92,8 @@ func _run() -> void:
 		and is_zero_approx(arrival_iris.material.get_shader_parameter(&"opening"))
 		and player.position.is_equal_approx(wind_entry),
 		"the closed iris covers the swap to the black entrance door")
+	_check(player.life_count == 7 and player.lives_left == 2,
+		"the door transfer carries remaining and maximum lives into stage two")
 	_press(KEY_ESCAPE)
 	_check(not wind.get_node(^"DuelHUD/PauseOverlay").visible, "settings stay closed during arrival")
 	await _until(func() -> bool: return not paused)
@@ -162,6 +166,8 @@ func _run() -> void:
 	_check(arts.unlocked_skills == 0b111 and arts.field_cast_left > 0.0,
 		"collecting Private Square enables F")
 	arts._clear()
+	player.life_count = 8
+	player.lives_left = 3
 	player.global_position = wind.level_exit.global_position - offset
 	await _until(func() -> bool: return paused)
 	_press(KEY_J)
@@ -178,6 +184,8 @@ func _run() -> void:
 		player = hell.get_node(^"Player")
 		player.set_physics_process(false)
 		_check(player.time_arts.unlocked_skills == 0b111, "stage three carries all collected skills")
+		_check(player.life_count == 8 and player.lives_left == 3,
+			"continuing from the map carries remaining and maximum lives into stage three")
 		body = player.get_node(^"PhysicsBox")
 		exit = hell.level_exit
 		player.global_position = exit.global_position - (body.global_position - player.global_position)

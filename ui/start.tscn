@@ -182,11 +182,11 @@ offset_top = 106.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Column" type="VBoxContainer" parent="Frame/Artwork/CreditsPage"]
+[node name="Column" type="VBoxContainer" parent="Frame/Artwork/CreditsPage" unique_id=1429843130]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Credits" parent="Frame/Artwork/CreditsPage/Column" instance=ExtResource("13_credits")]
+[node name="Credits" parent="Frame/Artwork/CreditsPage/Column" unique_id=642727397 instance=ExtResource("13_credits")]
 layout_mode = 2
 
 [node name="BackButton" type="Button" parent="Frame/Artwork/CreditsPage/Column" unique_id=1089857781]
