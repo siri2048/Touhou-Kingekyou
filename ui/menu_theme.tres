@@ -1,9 +1,9 @@
 [gd_resource type="Theme" format=3 uid="uid://cwg8er8otmw74"]
 
-[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small.tres" id="1_small"]
-[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small_alt.tres" id="2_alt"]
-[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_small_disabled.tres" id="3_disabled"]
-[ext_resource type="StyleBox" path="res://ui/dark_ages/frame_selected.tres" id="4_selected"]
+[ext_resource type="StyleBox" uid="uid://bim346rl3emm8" path="res://ui/dark_ages/frame_small.tres" id="1_small"]
+[ext_resource type="StyleBox" uid="uid://cluhyqk2ah8qt" path="res://ui/dark_ages/frame_small_alt.tres" id="2_alt"]
+[ext_resource type="StyleBox" uid="uid://fjtv0s0nxswk" path="res://ui/dark_ages/frame_small_disabled.tres" id="3_disabled"]
+[ext_resource type="StyleBox" uid="uid://yidatw4gepd5" path="res://ui/dark_ages/frame_selected.tres" id="4_selected"]
 
 [resource]
 default_font_size = 22

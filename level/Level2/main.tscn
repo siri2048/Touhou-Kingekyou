@@ -2,11 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://d32eni4vgc8g" path="res://player/player.tscn" id="1_fblgx"]
 [ext_resource type="PackedScene" uid="uid://4vn1nni7ocbp" path="res://enemies/enemy_melee.tscn" id="3_melee"]
-<<<<<<< HEAD
 [ext_resource type="TileSet" uid="uid://b8bspg1jbu1eu" path="res://level/level2/dungeon_tileset.tres" id="5_tileset"]
-=======
-[ext_resource type="TileSet" uid="uid://b8bspg1jbu1eu" path="res://level/Level2/dungeon_tileset.tres" id="5_tileset"]
->>>>>>> 04489c796f59ac0b358f044270362294972cb805
 [ext_resource type="PackedScene" uid="uid://mx0shpr6ahbi" path="res://ui/screen_layout.tscn" id="6_screen_layout"]
 [ext_resource type="Script" uid="uid://c2vawx14nfw1p" path="res://ui/world.gd" id="7_world"]
 [ext_resource type="PackedScene" uid="uid://7tsg1g2dx2" path="res://ui/duel_hud.tscn" id="8_duel_hud"]
@@ -20,12 +16,7 @@
 [ext_resource type="PackedScene" uid="uid://c5wcfcdbyppq5" path="res://enemies/ruin_fighter.tscn" id="14_q1i7n"]
 [ext_resource type="PackedScene" uid="uid://cbij0a0t0id73" path="res://enemies/ruin_sword.tscn" id="15_cwybd"]
 [ext_resource type="PackedScene" path="res://level/level2/nearby_enemy_door.tscn" id="16_am2ju"]
-<<<<<<< HEAD
 [ext_resource type="PackedScene" path="res://level/level2/passage_teleport.tscn" id="17_21q12"]
-[ext_resource type="Script" uid="uid://drnn1qrt2j8fw" path="res://level/level2/passage_teleport.gd" id="18_q42v5"]
-=======
-[ext_resource type="Script" uid="uid://cg7xbpx5idmf1" path="res://level/Level2/nearby_enemy_door.gd" id="17_21q12"]
->>>>>>> 04489c796f59ac0b358f044270362294972cb805
 
 [sub_resource type="Environment" id="Environment_combat"]
 background_mode = 3
@@ -1854,7 +1845,6 @@ position = Vector2(2300, 10543)
 position = Vector2(2000, 11021)
 
 [node name="PassageTeleport" type="Node2D" parent="." unique_id=493803077 instance=ExtResource("17_21q12")]
-script = ExtResource("18_q42v5")
 
 [node name="StaticBody2D9" type="StaticBody2D" parent="." unique_id=1314506777]
 
