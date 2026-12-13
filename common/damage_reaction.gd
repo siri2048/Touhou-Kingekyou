@@ -56,7 +56,9 @@ static func defeat_pose(sprite: Sprite2D, direction: Vector2, color: Color, flas
 	_flash(pose, direction, color, flash_duration, 0.0)
 	var duration := 0.20
 	var target := pose.global_position + direction * 14.0 + Vector2(0.0, -6.0)
-	var fade := pose.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# 个人空间会禁用被复制的精灵。淡出与闪光一样只随场景树暂停，确保回收残影。
+	var fade := pose.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	fade.set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fade.tween_property(pose, ^"global_position", target, duration)
 	fade.tween_property(pose, ^"scale", pose.scale * 0.86, duration)
 	fade.tween_property(pose, ^"modulate:a", 0.0, duration).set_delay(0.03)
