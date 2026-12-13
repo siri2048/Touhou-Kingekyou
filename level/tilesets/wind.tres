@@ -717,6 +717,31 @@ texture_region_size = Vector2i(32, 32)
 2:17/0 = 0
 11:13/0 = 0
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_shaft_full_blocks"]
+resource_name = "竖井砖墙（整格碰撞）"
+texture = SubResource("CanvasTexture_dungeon32")
+margins = Vector2i(8, 7)
+separation = Vector2i(8, 5)
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+0:1/0 = 0
+0:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:1/0 = 0
+1:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+2:1/0 = 0
+2:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+0:2/0 = 0
+0:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:2/0 = 0
+1:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+2:2/0 = 0
+2:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+
 [resource]
 tile_size = Vector2i(32, 32)
 occlusion_layer_0/light_mask = 1
@@ -731,6 +756,7 @@ terrain_set_0/terrain_2/name = "Background"
 terrain_set_0/terrain_2/color = Color(0.46875, 0.5, 0.25, 1)
 sources/0 = SubResource("TileSetAtlasSource_48nuj")
 sources/2 = SubResource("TileSetAtlasSource_bu6tx")
+sources/3 = SubResource("TileSetAtlasSource_shaft_full_blocks")
 pattern_0 = SubResource("TileMapPattern_48nuj")
 pattern_1 = SubResource("TileMapPattern_bu6tx")
 pattern_2 = SubResource("TileMapPattern_m30xo")
