@@ -377,6 +377,40 @@ func _on_damaged(_data: AttackData, attacker: Node2D, _hit_pos: Vector2) -> void
 	died.emit()
 
 
+func capture_progress() -> Dictionary:
+	return {
+		"position": position,
+		"velocity": velocity,
+		"lives": lives_left,
+		"max_lives": life_count,
+		"energy": time_arts.energy,
+		"dash": dash_time_left,
+		"face_right": animated_sprite.flip_h,
+	}
+
+
+func restore_progress(data: Dictionary) -> void:
+	position = data["position"]
+	velocity = data["velocity"]
+	life_count = maxi(1, int(data.get("max_lives", life_count)))
+	lives_left = mini(data["lives"], life_count)
+	time_arts.energy = clampf(data["energy"], 0.0, time_arts.CAPACITY)
+	_set_dash_time(data["dash"])
+	animated_sprite.flip_h = data["face_right"]
+	reset_physics_interpolation()
+
+
+func teleport_to(destination: Vector2) -> void:
+	juice.reset_feedback()
+	($BasicAttack as BasicAttack).cancel_attack()
+	is_dashing = false
+	dash_timer = 0.0
+	dash_buffer_timer = 0.0
+	velocity = Vector2.ZERO
+	global_position = destination
+	reset_physics_interpolation()
+
+
 func heal_life(amount: int = 1) -> bool:
 	if is_dead or amount <= 0 or lives_left >= life_count:
 		return false

@@ -134,6 +134,13 @@ func _on_playfield_changed() -> void:
 		_update_follow_view()
 
 
+func snap_follow_center() -> void:
+	_snap_follow_y()
+	reset_smoothing()
+	reset_physics_interpolation()
+	force_update_scroll()
+
+
 func _snap_follow_y() -> void:
 	if is_instance_valid(follow_target):
 		_follow_y = roundf(follow_target.global_position.y)

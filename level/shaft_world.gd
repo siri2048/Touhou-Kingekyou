@@ -16,7 +16,6 @@ const TRANSITION_DURATION := 1.0
 @onready var _exit_door: Node2D = $ExitDoor
 @onready var _exit_door_prompt: Panel = $ExitDoor/Keycap
 @onready var _camera: RoomCamera = $Camera2D
-@onready var _basic_attack: BasicAttack = $Player/BasicAttack
 @onready var _player_body: CollisionShape2D = $Player/PhysicsBox
 @onready var _door_iris: ColorRect = $DoorTransition/Iris
 @onready var _door_iris_material: ShaderMaterial = _door_iris.material
@@ -167,14 +166,7 @@ func _set_fade_opening(opening: float) -> void:
 
 
 func _teleport_player(destination: Vector2) -> void:
-	get_node("/root/Juice").reset_feedback()
-	_basic_attack.cancel_attack()
-	_player.is_dashing = false
-	_player.dash_timer = 0.0
-	_player.dash_buffer_timer = 0.0
-	_player.velocity = Vector2.ZERO
-	_player.global_position = destination
-	_player.reset_physics_interpolation()
+	_player.teleport_to(destination)
 	_camera.snap_follow_center()
 
 
