@@ -13,7 +13,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.get_node("Juice").hitstop_enabled = false
-	CampaignSave.save_path = "user://campaign_test_%d.cfg" % OS.get_process_id()
+	CampaignSave.save_path = "res://.godot/campaign_test_%d.cfg" % OS.get_process_id()
 	CampaignSave.begin_new_game()
 	change_scene_to_file(TITLE)
 	await scene_changed
@@ -28,25 +28,28 @@ func _run() -> void:
 	_press(KEY_ESCAPE)
 	check(not panel.visible and current_scene.scene_file_path == TITLE, "Escape closes the title save menu")
 
-	change_scene_to_file(CampaignSave.LEVELS[0])
+	CampaignSave.open_stage(self, 0)
 	await scene_changed
-	var world := current_scene
+	var world := _active_world()
 	_kill_player(world)
 	await process_frame
 	check(world.get_node(^"DuelHUD/Result/Center/Card/Copy/Restart").text == "按 R 键重新开始",
 		"dying without a save shows the ordinary restart hint")
 	_press(KEY_R)
 	await scene_changed
-	world = current_scene
-	check(world.scene_file_path == CampaignSave.LEVELS[0] and not world.get_node(^"Player").is_dead,
+	world = _active_world()
+	check(world.campaign_stage == 0 and not world.get_node(^"Player").is_dead,
 		"the death shortcut restarts the current level when the slots are empty")
 	var player := world.get_node(^"Player") as CharacterBody2D
 	player.set_physics_process(false)
 	var defeated_paths := PackedStringArray()
 	world._duel_hud._high_score = 1000
-	for guard: EnemyBase in world.door_guards:
+	player.global_position = world.get_node(^"GuardedDoor").global_position
+	await process_frame
+	await process_frame
+	for guard: Marker2D in world.door_guards:
 		defeated_paths.append(String(world.get_path_to(guard)))
-		guard.die()
+		guard.enemy.die()
 	var destination: Vector2 = world.get_node(^"GuardedDoorArrival").global_position
 	player.global_position = destination
 	player.lives_left = 4
@@ -63,7 +66,8 @@ func _run() -> void:
 	check(CampaignSave.save(1, world.capture_save_progress()) == OK,
 		"slot 1 saves captured level progress")
 	var saved := CampaignSave.read_slot(1)
-	check(saved.get("position") == destination and saved.get("lives") == 4
+	check(saved.get("scene") == CampaignSave.MAIN_SCENE and saved.get("stage") == 0
+		and saved.get("position") == destination and saved.get("lives") == 4
 		and saved.get("defeated") == defeated_paths and saved.get("score") == 2,
 		"saving writes the position, lives, defeated guards and score")
 	check(CampaignSave.mark_monster_seen("ruin.shield")
@@ -74,24 +78,20 @@ func _run() -> void:
 	check(CampaignSave.save(1, world.capture_save_progress()) == OK
 		and CampaignSave.read_slot(1).get("lives") == 3, "overwriting replaces the checkpoint on disk")
 
-	# 去掉新版本的保存顺序，模拟此前的单槽文件。
-	var legacy := ConfigFile.new()
-	legacy.load(CampaignSave.save_path)
-	var legacy_progress: Dictionary = legacy.get_value("save", "progress")
-	legacy_progress.erase("save_order")
-	legacy.set_value("save", "progress", legacy_progress)
-	legacy.save(CampaignSave.save_path)
+	_write_legacy_slot(1, 0)
 	check(CampaignSave.read_slot(1).get("lives") == 3 and CampaignSave.latest_slot() == 1,
 		"slot 1 reads the existing single-slot file without migration")
 
 	for slot in [2, 3]:
 		CampaignSave.begin_new_game()
-		change_scene_to_file(CampaignSave.LEVELS[slot - 1])
+		CampaignSave.open_stage(self, slot - 1)
 		await scene_changed
-		current_scene.get_node(^"Player").lives_left = slot + 3
+		world = _active_world()
+		world.get_node(^"Player").lives_left = slot + 3
 		CampaignSave.mark_monster_seen("slot_%d.monster" % slot)
-		check(CampaignSave.save(slot, current_scene.capture_save_progress()) == OK,
+		check(CampaignSave.save(slot, world.capture_save_progress()) == OK,
 			"slot %d saves independent campaign progress" % slot)
+		_write_legacy_slot(slot, slot - 1)
 	check(CampaignSave.read_slot(1).get("lives") == 3 and CampaignSave.read_slot(2).get("lives") == 5
 		and CampaignSave.read_slot(3).get("lives") == 6 and CampaignSave.latest_slot() == 3,
 		"the three slots keep independent progress in manual save order")
@@ -109,16 +109,17 @@ func _run() -> void:
 		"the title enables loading an existing checkpoint")
 	_press(KEY_J)
 	await scene_changed
-	world = current_scene
+	world = _active_world()
 	player = world.get_node(^"Player") as CharacterBody2D
 	player.set_physics_process(false)
 	await process_frame
-	check(world.scene_file_path == CampaignSave.LEVELS[0] and player.global_position.is_equal_approx(destination)
+	check(world.campaign_stage == 0 and player.global_position.is_equal_approx(destination)
 		and player.lives_left == 3 and is_equal_approx(player.time_arts.energy, 39.0)
 		and is_equal_approx(player.dash_time_left, 0.42) and player.animated_sprite.flip_h,
 		"loading from the title restores the player state in the saved level")
 	check(world._door_guards_remaining == 0 and world._exit_door_guards_remaining > 0
-		and world._duel_hud.current_score() == 2 and not world.has_node(NodePath(defeated_paths[0])),
+		and world._duel_hud.current_score() == 2 and world.get_node(NodePath(defeated_paths[0])).defeated
+		and world.get_node(NodePath(defeated_paths[0])).enemy == null,
 		"loading restores guard gates and score without re-awarding defeated enemies")
 	check(not CampaignSave.mark_monster_seen("ruin.skeleton") and not CampaignSave.mark_monster_seen("ruin.shield"),
 		"neither monster introduces itself again after reloading")
@@ -141,19 +142,28 @@ func _run() -> void:
 	check(panel._selected_slot == 2 and panel._load_button.has_focus(), "the title save panel can select slot 2")
 	_press(KEY_J)
 	await scene_changed
-	check(not paused and current_scene.scene_file_path == CampaignSave.LEVELS[1] and CampaignSave.active_slot == 2,
+	world = _active_world()
+	check(not paused and world.campaign_stage == 1 and CampaignSave.active_slot == 2,
 		"loading slot 2 from the title resumes that slot")
-	_kill_player(current_scene)
+	player = world.get_node(^"Player")
+	player.set_physics_process(false)
 	await process_frame
-	check(current_scene.get_node(^"DuelHUD/Result/Center/Card/Copy/Restart").text == "按 R 键读取最近存档",
+	var saved_position: Vector2 = CampaignSave.read_slot(2)["position"]
+	check(player.global_position.is_equal_approx(world.to_global(saved_position))
+		and player.position.is_equal_approx(saved_position) and world.position.x > 0,
+		"level 2 restores its original local checkpoint coordinates inside the merged scene")
+	_kill_player(world)
+	await process_frame
+	check(world.get_node(^"DuelHUD/Result/Center/Card/Copy/Restart").text == "按 R 键读取最近存档",
 		"the death screen advertises loading the latest save")
 	_press(KEY_R)
 	await scene_changed
 	await process_frame
-	check(not paused and current_scene.scene_file_path == CampaignSave.LEVELS[2]
-		and current_scene.get_node(^"Player").lives_left == 6 and CampaignSave.active_slot == 3,
+	world = _active_world()
+	check(not paused and world.campaign_stage == 2
+		and world.get_node(^"Player").lives_left == 6 and CampaignSave.active_slot == 3,
 		"R after death loads the most recently saved checkpoint, even when another slot was active")
-	var copied_progress: Dictionary = current_scene.capture_save_progress()
+	var copied_progress: Dictionary = world.capture_save_progress()
 	check(CampaignSave.save(2, copied_progress) == OK and CampaignSave.latest_slot() == 2,
 		"overwriting a lower slot makes it the newest save")
 	check(CampaignSave.read_slot(2)["seen_monsters"] == CampaignSave.read_slot(3)["seen_monsters"]
@@ -166,6 +176,23 @@ func _run() -> void:
 		DirAccess.remove_absolute(CampaignSave.slot_path(slot))
 	print("CAMPAIGN SAVE: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+
+func _active_world() -> Node:
+	return current_scene.active_stage
+
+
+func _write_legacy_slot(slot: int, stage: int) -> void:
+	var legacy := ConfigFile.new()
+	var path := CampaignSave.slot_path(slot)
+	legacy.load(path)
+	var progress: Dictionary = legacy.get_value("save", "progress")
+	progress["scene"] = "res://level/Level%d/main.tscn" % (stage + 1)
+	progress.erase("stage")
+	if slot == 1:
+		progress.erase("save_order")
+	legacy.set_value("save", "progress", progress)
+	legacy.save(path)
 
 
 func _kill_player(world: Node) -> void:

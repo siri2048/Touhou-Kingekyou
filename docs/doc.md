@@ -2,17 +2,17 @@
 
 ## 游戏启动流程
 
-`project.godot` → [标题画面](../ui/start.tscn) → [开场剧情](<../begin story/begin_story_game.tscn>) → [选关地图](../ui/level_select.tscn) → 所选关卡。
+`project.godot` → [标题画面](../ui/start.tscn) → [开场剧情](<../begin story/begin_story_game.tscn>) → [第一关](../level/main.tscn)。
 
-开场文案在 [scene_text.gd](<../begin story/scene_text.gd>)。选关名称和路径由 [level_select.gd](../ui/level_select.gd) 中的 `STAGE_NAMES` 与 `STAGE_SCENES` 按相同索引对应。标题画面的「设置」可以切换咲夜的新版和经典版皮肤，选择会自动保存。制作人员页面目前为占位。
+开场文案在 [scene_text.gd](<../begin story/scene_text.gd>)。第一关出口和关卡内设置可打开 [选关地图](../ui/level_select.tscn)，按名称选择主场景中的关卡。标题画面的「设置」可以切换咲夜的新版和经典版皮肤，选择会自动保存。制作人员页面目前为占位。
 
 正式关卡内不允许实时存档（已移除 **F5** 存读档入口与提示）。标题页可用「读取存档」通过 **W/S** 或方向键选择三个存档槽并回到对应关卡，原有单槽存档可从第 1 槽读取。各槽分别保存玩家位置、生命、时能、冲刺槽、得分、第一关已击败的预摆敌人和 [怪物初见记录](../common/campaign_save.gd)。死亡后按 **R** 读取最近一次保存的进度；没有有效存档时，**R** 会重开当前关卡。
 
-| 选关名称 | 场景 | 关卡配置 |
+| 选关名称 | 主场景节点 | 关卡配置 |
 | --- | --- | --- |
-| 间歇泉竖井 | [Level1/main.tscn](../level/Level1/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
-| 地底风穴 | [Level2/main.tscn](../level/Level2/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
-| 灼热地狱 | [Level3/main.tscn](../level/Level3/main.tscn) | 使用独立场景和 TileSet，进入时为空场。 |
+| 间歇泉竖井 | `Level1` | 剧情结束时进入。守卫和其他预摆敌人接近后出现。 |
+| 地底风穴 | `Level2` | 地图向右平移 8192 像素，由第一关出口的地图默认选中。 |
+| 灼热地狱 | `Level3` | 地图向右平移 24576 像素，使用自己的 TileSet，进入时为空场。 |
 
 [ui/world.gd](../ui/world.gd) 负责三个关卡的刷怪、玩家生命初始化和结算。走到关底门会完成关卡，在关卡内按 **Esc** 打开设置，可继续游戏或回到选关。[ui/main.tscn](../ui/main.tscn) 是战斗调试场景，也是 `tests/practice_room.tscn` 和 `tests/duel_room.tscn` 的底场景。开启 `kedama_enabled` 的场景可按 **F3** 打开刷怪调试面板。
 
@@ -20,7 +20,7 @@
 
 | 改动内容 | 从哪里开始 |
 | --- | --- |
-| 地图、摆怪、关卡数值 | `level/LevelN/main.tscn` 与同目录的 `dungeon_tileset.tres`。各关及战斗调试场景使用的火把在 [level/shared/](../level/shared/)。 |
+| 地图、摆怪、关卡数值 | [level/main.tscn](../level/main.tscn) 的各关节点与 [level/tilesets/](../level/tilesets/)。各关及战斗调试场景使用的火把在 [level/shared/](../level/shared/)。 |
 | 光照、法线、阴影与泛光 | [光照系统架构与接入指南](lighting.md)，含火把（[level/shared/](../level/shared/)）、[AttackLight](../common/attack_light.gd)、[ActorShadow](../common/actor_shadow.gd) 与 [BloomControl](../common/bloom_control.gd)。 |
 | 标题、选关、HUD、相机 | [ui/](../ui/)，重点是 `start`、`level_select`、`duel_hud`、`screen_layout` 和 `vertical_follow_camera.gd`。 |
 | 界面边框样式 | 除开场对话（`begin story/`）外，所有 UI 框都取自 [dark_ages_ui_32px.png](../assets/ui/dark_ages_ui_32px.png)。九宫格样式在 [ui/dark_ages/](../ui/dark_ages/)（`frame_large` 大面板、`frame_small` 按钮与小框、`frame_selected` 选中态、`widget_theme` 调试面板主题）。冲刺条和 Boss 血条用 [framed_progress_bar.gd](../ui/framed_progress_bar.gd)：边框分左端、中段、右端三段拼接，Boss 血条横跨游戏主体宽度。 |
@@ -43,18 +43,19 @@ godot --headless --path . --editor --import
 
 # 加载默认入口和指定关卡。
 godot --headless --path . --quit-after 60
-godot --headless --path . res://level/Level1/main.tscn --quit-after 60
+godot --headless --path . res://level/main.tscn --quit-after 60
 
 # 可独立运行的战斗、敌人及 Boss 回归。
 godot --headless --path . --script res://tests/combat_test.gd
 godot --headless --path . --script res://tests/ruins_test.gd
 godot --headless --path . --script res://tests/kisume_boss_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/bgm_test.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/merged_levels_test.gd
 ```
 
-改动流程时，从标题画面分别进入三关，确认选关映射。改动光照或像素特效时，用图形模式打开 [法线测试场景](../tests/normal-map-test.tscn) 或受影响的新关卡，并检查日志中的脚本和资源加载错误。
+改动流程时，从标题画面完成剧情进入第一关，再通过选关地图验证三关映射。改动光照或像素特效时，用图形模式打开 [法线测试场景](../tests/normal-map-test.tscn) 或受影响的新关卡，并检查日志中的脚本和资源加载错误。
 
-改动字体或中文文案后，用图形模式检查标题、开场和选关，再直接运行 [战斗调试场景](../ui/main.tscn) 查看 HUD 和 **F3** 刷怪面板。在 [第一关](../level/Level1/main.tscn) 确认死亡结算中的「你已倒下」和「按 R 键重新开始」都完整显示。字体配置见 [界面字体](const.md#界面字体)。
+改动字体或中文文案后，用图形模式检查标题、开场和选关，再直接运行 [战斗调试场景](../ui/main.tscn) 查看 HUD 和 **F3** 刷怪面板。在 [主场景](../level/main.tscn) 的第一关确认死亡结算中的「你已倒下」和「按 R 键重新开始」都完整显示。字体配置见 [界面字体](const.md#界面字体)。
 
 ## 专项文档
 

@@ -2,6 +2,7 @@ extends SceneTree
 
 const MOB := preload("res://enemies/kedama.tscn")
 const PLAYER := preload("res://player/player.tscn")
+const CampaignSave := preload("res://common/campaign_save.gd")
 
 var checks := 0
 var failures := 0
@@ -225,22 +226,23 @@ func _check_debug_panel() -> void:
 
 func _check_level_debug_panel() -> void:
 	for level in range(1, 4):
-		change_scene_to_file("res://level/Level%d/main.tscn" % level)
+		CampaignSave.open_stage(self, level - 1)
 		await scene_changed
+		var stage: Node2D = current_scene.active_stage
 		var placed: Array[Node] = []
 		if level == 1:
-			placed = current_scene.get_node(^"Enemies").get_children().filter(
-				func(enemy: Node) -> bool: return enemy is EnemyBase)
+			placed = stage.get_node(^"Enemies").get_children().filter(
+				func(marker: Node) -> bool: return marker is Marker2D)
 		var active := get_nodes_in_group(&"enemies")
-		check(active.size() == placed.size() and active.all(func(enemy: Node) -> bool: return placed.has(enemy))
-			and (level != 1 or not placed.is_empty()),
-			"level %d starts with its scene-placed enemies only" % level)
+		check(active.is_empty() and (level != 1 or not placed.is_empty()),
+			"level %d starts with nearby enemy placements still to be checked" % level)
 		await _frames(3)
-		check(get_nodes_in_group(&"enemies").size() == placed.size()
-			and current_scene.enemies_remaining == placed.size(),
+		var debug_spawns := get_nodes_in_group(&"enemies").filter(
+			func(enemy: Node) -> bool: return enemy.get_parent() == stage)
+		check(debug_spawns.is_empty() and stage.enemies_remaining == placed.size(),
 			"level %d starts without deferred or cached debug spawns" % level)
 
-	var world := current_scene
+	var world: Node2D = current_scene.active_stage
 	var debug := world.get_node("KedamaDebug")
 	var tabs := debug.get_node("%EnemyTabs") as TabContainer
 	var field: SpinBox = debug._test_enemy_field
@@ -280,28 +282,28 @@ func _check_level_debug_panel() -> void:
 			spawns_clear = spawns_clear and not body.shape.collide(body.global_transform,
 				other_body.shape, other_body.global_transform)
 	check(spawns_clear, "orange test enemy spawns do not overlap the kedama")
-	reload_current_scene()
+	current_scene.restart_stage()
 	await scene_changed
 	await _frames(3)
-	check(get_nodes_in_group(&"enemies").is_empty() and current_scene.enemies_remaining == 0,
+	world = current_scene.active_stage
+	check(get_nodes_in_group(&"enemies").is_empty() and world.enemies_remaining == 0,
 		"restarting a level clears all debug enemies")
-	world = current_scene
 	_open_debug_panel()
 	_press_debug_key(KEY_ESCAPE)
-	check(not paused and current_scene == world, "Escape closes the debug panel before leaving the level")
+	check(not paused and current_scene.active_stage == world, "Escape closes the debug panel before leaving the level")
 	_leave_via_settings()
 	await _frames(3)
 	check(current_scene != null and current_scene.scene_file_path == "res://ui/level_select.tscn",
 		"The settings button returns to level selection")
 	await _check_level1_doors()
 	for level in range(2, 4):
-		var level_path := "res://level/Level%d/main.tscn" % level
-		change_scene_to_file(level_path)
+		CampaignSave.open_stage(self, level - 1)
 		await scene_changed
-		var actor := current_scene.get_node("Player") as CharacterBody2D
+		world = current_scene.active_stage
+		var actor := world.get_node("Player") as CharacterBody2D
 		actor.position = Vector2(0, 3090)
 		await _frames(45)
-		var result := current_scene.get_node("DuelHUD/Result/Center/Card/Copy/Title") as Label
+		var result := world.get_node("DuelHUD/Result/Center/Card/Copy/Title") as Label
 		check(paused and result.is_visible_in_tree() and result.text == "关卡完成",
 			"the player reaches the bottom door and completes level %d" % level)
 		_leave_via_settings()
@@ -313,9 +315,10 @@ func _check_level_debug_panel() -> void:
 
 
 func _check_level1_doors() -> void:
-	change_scene_to_file("res://level/Level1/main.tscn")
+	CampaignSave.open_stage(self, 0)
 	await scene_changed
-	var world := current_scene
+	var campaign := current_scene
+	var world: Node2D = campaign.active_stage
 	var actor := world.get_node(^"Player") as CharacterBody2D
 	actor.set_physics_process(false)
 	actor.hurtbox.is_invincible = true
@@ -323,11 +326,11 @@ func _check_level1_doors() -> void:
 	var arrival := world.get_node(^"GuardedDoorArrival") as Marker2D
 	var exit_door := world.get_node(^"ExitDoor") as Node2D
 	actor.global_position = door.global_position
-	await process_frame
+	await _frames(2)
 	_press_debug_key(KEY_R)
 	check(not paused and not door.get_node(^"Keycap").visible, "living guards block the first door")
-	for guard: EnemyBase in world.door_guards:
-		guard.die()
+	for guard: Marker2D in world.door_guards:
+		guard.enemy.die()
 	await _frames(2)
 	check(door.get_node(^"Keycap").visible, "defeating the first guards reveals the R prompt")
 	_press_debug_key(KEY_R)
@@ -341,18 +344,18 @@ func _check_level1_doors() -> void:
 	actor.global_position = exit_door.global_position
 	await _frames(2)
 	_press_debug_key(KEY_R)
-	check(not paused and current_scene == world and not exit_door.get_node(^"Keycap").visible,
+	check(not paused and campaign.active_stage == world and not exit_door.get_node(^"Keycap").visible,
 		"living exit guards block the final door")
-	for guard: EnemyBase in world.exit_door_guards:
-		guard.die()
+	for guard: Marker2D in world.exit_door_guards:
+		guard.enemy.die()
 	await _frames(2)
 	check(exit_door.get_node(^"Keycap").visible, "defeating the exit guards reveals the R prompt")
 	_press_debug_key(KEY_R)
 	for _frame in range(Engine.physics_ticks_per_second * 3):
-		if current_scene != null and current_scene != world:
+		if campaign.active_stage == null:
 			break
 		await physics_frame
-	check(not paused and current_scene != null and current_scene.scene_file_path == "res://level/Level1/exit_map.tscn",
+	check(not paused and campaign.get_node_or_null(^"ExitMap/LevelSelect") != null,
 		"pressing R at the unlocked final door opens the exit map")
 
 
@@ -362,7 +365,7 @@ func _open_debug_panel() -> void:
 
 func _leave_via_settings() -> void:
 	var was_paused := paused
-	var overlay := current_scene.get_node("DuelHUD/PauseOverlay") as Control
+	var overlay := current_scene.active_stage.get_node("DuelHUD/PauseOverlay") as Control
 	_press_debug_key(KEY_ESCAPE)
 	check(paused and overlay.visible, "Escape opens settings and pauses gameplay")
 	_press_debug_key(KEY_ESCAPE)

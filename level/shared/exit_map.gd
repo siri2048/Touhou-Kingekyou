@@ -19,3 +19,7 @@ func _ready() -> void:
 	await tween.finished
 	_arrival_fade.hide()
 	set_process_unhandled_key_input(true)
+
+
+func _play_map_music(bgm: BackgroundMusic) -> void:
+	bgm.play(BackgroundMusic.CLEAR, BackgroundMusic.MAP)
