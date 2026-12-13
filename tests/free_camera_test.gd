@@ -176,6 +176,56 @@ func _check_guarded_door() -> void:
 	check(is_equal_approx(_visible_playfield(world).end.x, high_wall),
 		"the higher passage uses its nearer static wall")
 	_check_lower_passage(world, camera, player)
+	await _check_shaft_opening(world, camera, player)
+
+
+func _check_shaft_opening(world: Node2D, camera: Camera2D, player: CharacterBody2D) -> void:
+	# 从第二根竖井右侧落向火把通道，使用实际碰撞确认落地。
+	world.set_process(false)
+	world._teleport_player(Vector2(3796, 350))
+	player.set_physics_process(true)
+	player.velocity.y = player.max_fall_speed
+	var shaft := _visible_playfield(world)
+	var drift := 0.0
+	for frame in range(120):
+		await physics_frame
+		camera._process(0.0)
+		var view := _visible_playfield(world)
+		drift = maxf(drift, absf(view.get_center().x - shaft.get_center().x))
+		if player.is_on_floor() and player.position.y > 1000.0:
+			break
+	player.set_physics_process(false)
+	check(player.is_on_floor() and player.position.y > 1000.0 and drift < 0.01,
+		"the shaft holds horizontal framing through landing (drift %.1f)" % drift)
+	for frame in range(30):
+		camera._process(1.0 / 60.0)
+	check(is_equal_approx(_visible_playfield(world).get_center().x, shaft.get_center().x),
+		"standing at the landing point does not start a camera pan")
+
+	var previous_x := shaft.get_center().x
+	var east_wall := _wall_rect(world, ^"StaticBody2D5/CollisionShape2D").position.x
+	var largest_step := 0.0
+	var reversed := false
+	for distance: int in [96, -96, 320, -320]:
+		var step := 4 * signi(distance)
+		for frame in range(0, absi(distance), 4):
+			player.position.x += step
+			camera._process(1.0 / 60.0)
+			var center_x := _visible_playfield(world).get_center().x
+			largest_step = maxf(largest_step, absf(center_x - previous_x))
+			reversed = reversed or (center_x - previous_x) * step < -0.01
+			previous_x = center_x
+		if distance == 320:
+			check(is_equal_approx(_visible_playfield(world).end.x, east_wall), "the passage still reaches the east wall")
+		elif step < 0:
+			check(is_equal_approx(previous_x, shaft.get_center().x), "walking back restores the landing view")
+		else:
+			check(previous_x > shaft.get_center().x, "walking right opens the corridor after landing")
+	check(not reversed and largest_step <= 9.0,
+		"horizontal motion pans toward the passage without snapping (largest step %.1f)" % largest_step)
+	world._teleport_player(Vector2(3900, 1120))
+	check(is_equal_approx(_visible_playfield(world).get_center().x, player.position.x),
+		"teleporting clears the previous landing point")
 
 
 func _check_lower_passage(world: Node2D, camera: Camera2D, player: CharacterBody2D) -> void:
