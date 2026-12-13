@@ -31,6 +31,8 @@ func _run() -> void:
 	CampaignSave.open_stage(self, 0)
 	await scene_changed
 	var world := _active_world()
+	var player := world.get_node(^"Player") as CharacterBody2D
+	check(player.life_count == 5 and player.lives_left == 5, "the first stage starts with five full hearts")
 	_kill_player(world)
 	await process_frame
 	check(world.get_node(^"DuelHUD/Result/Center/Card/Copy/Restart").text == "按 R 键重新开始",
@@ -40,7 +42,7 @@ func _run() -> void:
 	world = _active_world()
 	check(world.campaign_stage == 0 and not world.get_node(^"Player").is_dead,
 		"the death shortcut restarts the current level when the slots are empty")
-	var player := world.get_node(^"Player") as CharacterBody2D
+	player = world.get_node(^"Player")
 	player.set_physics_process(false)
 	var defeated_paths := PackedStringArray()
 	world._duel_hud._high_score = 1000
@@ -95,7 +97,11 @@ func _run() -> void:
 		CampaignSave.open_stage(self, slot - 1)
 		await scene_changed
 		world = _active_world()
-		world.get_node(^"Player").lives_left = slot + 3
+		player = world.get_node(^"Player")
+		check(player.life_count == 5 and player.lives_left == 5,
+			"stage %d starts with five full hearts" % slot)
+		player.life_count = slot + 3
+		player.lives_left = player.life_count
 		CampaignSave.mark_monster_seen("slot_%d.monster" % slot)
 		check(CampaignSave.save(slot, world.capture_save_progress()) == OK,
 			"slot %d saves independent campaign progress" % slot)
@@ -172,7 +178,8 @@ func _run() -> void:
 	await process_frame
 	world = _active_world()
 	check(not paused and world.campaign_stage == 2
-		and world.get_node(^"Player").lives_left == 6 and CampaignSave.active_slot == 3,
+		and world.get_node(^"Player").lives_left == 6 and world.get_node(^"Player").life_count == 6
+		and CampaignSave.active_slot == 3,
 		"R after death loads the most recently saved checkpoint, even when another slot was active")
 	var copied_progress: Dictionary = world.capture_save_progress()
 	check(CampaignSave.save(2, copied_progress) == OK and CampaignSave.latest_slot() == 2,
